@@ -1,0 +1,17 @@
+{
+  "name": "cor.win",
+  "short_name": "cor.win",
+  "description": "A personal domain for digital exploration, specialized web utilities, and conceptual technology demos.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0F17",
+  "theme_color": "#0B0F17",
+  "icons": [
+    {
+      "src": "/favicon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
