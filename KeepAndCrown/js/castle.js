@@ -11,66 +11,72 @@
       name: 'Curtain Wall',
       short: 'Wall',
       cost: { gold: 12, stone: 14, timber: 4 },
-      work: 12,
+      work: 8,
       defense: 6,
       barrier: true,
       sound: 'stone',
-      desc: 'Interlocking stone rampart. Enclose your Keep to earn the Enclosure Defense Bonus.'
+      desc: 'Interlocking stone rampart (+6 Def).',
+      tip: 'Form a closed loop around your Keep to earn a huge Enclosure Bonus (+45–110 Def), cut border raid losses by over half, and stop enemy rams from reaching your Keep during sieges!'
     },
     tower: {
       id: 'tower',
       name: 'Corner Tower',
       short: 'Tower',
       cost: { gold: 28, stone: 24, timber: 8 },
-      work: 22,
+      work: 14,
       defense: 14,
       barrier: true,
       sound: 'stone',
-      desc: 'Fortified bastion (+14 Def). Grants +6 flanking missile bonus per adjacent wall or gate.'
+      desc: 'Fortified archer bastion (+14 Def).',
+      tip: 'Grants +6 flanking bonus for every adjacent Wall or Gatehouse. During sieges, Towers rain arrow volleys and boiling pitch onto nearby enemy columns!'
     },
     gatehouse: {
       id: 'gatehouse',
       name: 'Gatehouse',
       short: 'Gate',
       cost: { gold: 32, stone: 22, timber: 14 },
-      work: 24,
+      work: 16,
       defense: 12,
       barrier: true,
       sound: 'stone',
-      desc: 'Portcullis entry (+12 Def). Seals a wall loop and unlocks penalty-free Sally Out during sieges.'
+      desc: 'Portcullis fortress gate (+12 Def).',
+      tip: 'Counts as a sealed wall section AND unlocks bonus-damage "Sally Out" cavalry charges during a Siege without risking your ramparts.'
     },
     moat: {
       id: 'moat',
       name: 'Water Moat',
       short: 'Moat',
       cost: { gold: 18, stone: 4, timber: 6 },
-      work: 16,
+      work: 10,
       defense: 2,
       barrier: false,
       sound: 'water',
-      desc: 'Flooded trench. Placed beside walls or towers, adds +8 anti-sapper defense.'
+      desc: 'Flooded defensive trench (+2 Def).',
+      tip: 'Place directly OUTSIDE your walls or towers (+8 anti-sapper Def each). Slows enemy battering rams during sieges and reduces rubble damage.'
     },
     granary: {
       id: 'granary',
       name: 'Granary',
       short: 'Granary',
       cost: { gold: 24, stone: 8, timber: 18 },
-      work: 16,
+      work: 12,
       defense: 1,
       barrier: false,
       sound: 'wood',
-      desc: 'Dry grain storehouse. Cuts seasonal food spoilage by 18% each (up to 72%) and adds +12 Autumn grain.'
+      desc: 'Dry grain storehouse (+16 Autumn Food).',
+      tip: 'Cuts seasonal food spoilage by 18% each (up to 72%) and preserves extra harvest grain so your people survive harsh Winters.'
     },
     barracks: {
       id: 'barracks',
       name: 'Barracks',
       short: 'Barracks',
       cost: { gold: 30, stone: 14, timber: 18 },
-      work: 20,
+      work: 14,
       defense: 4,
       barrier: false,
       sound: 'wood',
-      desc: 'Garrison hall. Raises Manpower cap by +28, adds +3 levy growth/season, and +5% battle morale.'
+      desc: 'Garrison hall (+28 Manpower Cap).',
+      tip: 'Raises your maximum Builders/Garrison cap by +28, adds +3 free levy growth per season, and boosts army battle morale by +5%.'
     }
   };
 
@@ -79,14 +85,14 @@
       tier: 2,
       name: 'Fortified Donjon (Tier II)',
       cost: { gold: 130, stone: 85, timber: 45 },
-      work: 56,
+      work: 36,
       defense: 55
     },
     3: {
       tier: 3,
       name: 'Royal Citadel Keep (Tier III)',
       cost: { gold: 250, stone: 145, timber: 80 },
-      work: 88,
+      work: 58,
       defense: 95
     }
   };
@@ -568,8 +574,18 @@
     }
   }
 
-  function applySiegeDamage(grid, count, rng) {
+  function applySiegeDamage(grid, count, rng, preferredTiles) {
     var candidates = [];
+    if (preferredTiles && preferredTiles.length) {
+      preferredTiles.forEach(function (pt) {
+        if (inBounds(pt.r, pt.c)) {
+          var cell = grid[pt.r][pt.c];
+          if (cell && cell.type !== 'keep' && cell.type !== 'grass' && cell.type !== 'moat' && cell.type !== 'rubble') {
+            candidates.push({ r: pt.r, c: pt.c, prio: 4 });
+          }
+        }
+      });
+    }
     for (var r = 0; r < GRID_SIZE; r++) {
       for (var c = 0; c < GRID_SIZE; c++) {
         var cell = grid[r][c];
@@ -583,12 +599,118 @@
     var shuffled = rng ? rng.shuffle(candidates) : candidates;
     shuffled.sort(function (a, b) { return b.prio - a.prio; });
     var damaged = 0;
-    for (var i = 0; i < Math.min(count, shuffled.length); i++) {
+    var seen = {};
+    for (var i = 0; i < shuffled.length && damaged < count; i++) {
       var target = shuffled[i];
+      var key = target.r + ',' + target.c;
+      if (seen[key]) continue;
+      seen[key] = true;
       grid[target.r][target.c] = makeCell('rubble');
       damaged++;
     }
     return damaged;
+  }
+
+  // Weighted BFS pathfinder so enemy columns march along the player's actual 10x10 Castle layout
+  function findAssaultPath(grid, startR, startC) {
+    var dist = [];
+    var prev = [];
+    for (var r = 0; r < GRID_SIZE; r++) {
+      dist.push(new Array(GRID_SIZE).fill(9999));
+      prev.push(new Array(GRID_SIZE).fill(null));
+    }
+    dist[startR][startC] = 0;
+    var open = [{ r: startR, c: startC, d: 0 }];
+    var dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    var endCell = null;
+
+    while (open.length) {
+      open.sort(function (a, b) { return a.d - b.d; });
+      var cur = open.shift();
+      if (cur.d > dist[cur.r][cur.c]) continue;
+      if (grid[cur.r][cur.c].type === 'keep') {
+        endCell = { r: cur.r, c: cur.c };
+        break;
+      }
+      for (var i = 0; i < 4; i++) {
+        var nr = cur.r + dirs[i][0];
+        var nc = cur.c + dirs[i][1];
+        if (!inBounds(nr, nc)) continue;
+        var cell = grid[nr][nc];
+        var stepCost = 1;
+        if (cell.type === 'keep') stepCost = 1;
+        else if (!cell.underConstruction && cell.type === 'wall') stepCost = 10;
+        else if (!cell.underConstruction && cell.type === 'gatehouse') stepCost = 9;
+        else if (!cell.underConstruction && cell.type === 'tower') stepCost = 15;
+        else if (!cell.underConstruction && cell.type === 'moat') stepCost = 4;
+        var nd = cur.d + stepCost;
+        if (nd < dist[nr][nc]) {
+          dist[nr][nc] = nd;
+          prev[nr][nc] = { r: cur.r, c: cur.c };
+          open.push({ r: nr, c: nc, d: nd });
+        }
+      }
+    }
+
+    var path = [];
+    var node = endCell || { r: 4, c: 4 };
+    while (node) {
+      path.unshift(node);
+      node = prev[node.r][node.c];
+    }
+    return path;
+  }
+
+  function computeSiegePlan(grid, isCrusade) {
+    var spawns = isCrusade
+      ? [{ r: 0, c: 4, name: 'Northern Ram' }, { r: 5, c: 9, name: 'Eastern Column' }, { r: 9, c: 4, name: 'Southern Host' }]
+      : [{ r: 0, c: 5, name: 'Vanguard Ram' }, { r: 4, c: 0, name: 'Flank Raiders' }];
+
+    var columns = spawns.map(function (sp) {
+      var fullPath = findAssaultPath(grid, sp.r, sp.c);
+      var blockedAt = null;
+      var crossedMoat = false;
+      for (var i = 0; i < fullPath.length; i++) {
+        var pt = fullPath[i];
+        var cell = grid[pt.r][pt.c];
+        if (cell.type === 'moat' && !cell.underConstruction) crossedMoat = true;
+        if (!blockedAt && isBarrier(cell) && cell.type !== 'keep') {
+          blockedAt = { r: pt.r, c: pt.c, type: cell.type, pathIndex: i };
+        }
+      }
+      return {
+        name: sp.name,
+        path: fullPath,
+        blockedAt: blockedAt,
+        crossedMoat: crossedMoat
+      };
+    });
+
+    // Identify towers within range (<=2 tiles) of any enemy path and gatehouses
+    var activeTowers = [];
+    var activeGates = [];
+    var activeMoats = [];
+    for (var r = 0; r < GRID_SIZE; r++) {
+      for (var c = 0; c < GRID_SIZE; c++) {
+        var cell = grid[r][c];
+        if (cell.underConstruction) continue;
+        if (cell.type === 'tower') activeTowers.push({ r: r, c: c });
+        else if (cell.type === 'gatehouse') activeGates.push({ r: r, c: c });
+        else if (cell.type === 'moat') activeMoats.push({ r: r, c: c });
+      }
+    }
+
+    var contactTiles = columns.filter(function (col) { return !!col.blockedAt; }).map(function (col) { return col.blockedAt; });
+    var exposedColumns = columns.filter(function (col) { return !col.blockedAt; }).length;
+
+    return {
+      columns: columns,
+      contactTiles: contactTiles,
+      exposedColumns: exposedColumns,
+      activeTowers: activeTowers,
+      activeGates: activeGates,
+      activeMoats: activeMoats
+    };
   }
 
   KC.Castle = {
@@ -606,6 +728,7 @@
     advanceConstruction: advanceConstruction,
     instantFinishAll: instantFinishAll,
     setKeepTier: setKeepTier,
-    applySiegeDamage: applySiegeDamage
+    applySiegeDamage: applySiegeDamage,
+    computeSiegePlan: computeSiegePlan
   };
 })(window);

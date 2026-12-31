@@ -130,6 +130,19 @@
       }
       applied.masonryBoost = deltas.masonryBoost;
     }
+    if (deltas.weakenRival && deltas.weakenRival > 0) {
+      var targets = state.provinces.filter(function (p) { return p.owner !== 'player' && isBorderingPlayer(state, p.id); });
+      if (!targets.length) targets = state.provinces.filter(function (p) { return p.owner !== 'player'; });
+      if (targets.length) {
+        targets.sort(function (a, b) { return b.garrison - a.garrison; });
+        var t = targets[0];
+        var drop = Math.min(Math.max(0, t.garrison - 8), Math.round(deltas.weakenRival));
+        if (drop > 0) {
+          t.garrison -= drop;
+          KC.State.addChronicle(state, 'intrigue', t.lordName + '’s garrison in ' + t.name + ' fell by ' + drop + ' men.');
+        }
+      }
+    }
 
     if (Object.keys(applied).length) {
       emit('deltas', applied);
@@ -843,29 +856,70 @@
     return { ok: true, msg: 'Repaid ' + pay + ' Gold.' };
   }
 
-  // --- INTERACTIVE 3-BEAT SIEGE COUNCIL ---
-  function triggerCapitalSiege(state, attackerName, strength, isCrusade, sourceProvId) {
+  function marketBuy(item) {
+    var state = currentState;
+    if (!state || state.status !== 'playing' || state.activeSiege) return { ok: false, msg: 'Market closed.' };
+    var offers = {
+      food:   { cost: 45, gain: { food: 60 },   label: '60 Food' },
+      stone:  { cost: 40, gain: { stone: 30 },  label: '30 Stone' },
+      timber: { cost: 35, gain: { timber: 30 }, label: '30 Timber' }
+    };
+    var offer = offers[item];
+    if (!offer) return { ok: false, msg: 'Unknown ware.' };
+    if (state.resources.gold < offer.cost) {
+      return { ok: false, msg: 'Need ' + offer.cost + ' Gold to buy ' + offer.label + '.' };
+    }
+    var deltas = Object.assign({ gold: -offer.cost }, offer.gain);
+    applyDeltas(state, deltas);
+    KC.Audio.play('coin');
+    KC.State.saveGame(state);
+    emit('state', state);
+    return { ok: true, msg: 'Bought ' + offer.label + ' for ' + offer.cost + ' Gold.' };
+  }
+
+  // --- INTERACTIVE 3-BEAT LIVE-GRID SIEGE COUNCIL ---
+  function triggerCapitalSiege(state, attackerName, strength, isCrusade, sourceProvId, isDrill) {
+    var plan = KC.Castle.computeSiegePlan(state.castle.grid, !!isCrusade);
+    var layoutNote = plan.exposedColumns > 0
+      ? 'WARNING: ' + plan.exposedColumns + ' enemy column(s) found an OPEN GAP straight to your Keep!'
+      : 'Your enclosed walls halt all enemy rams at the outer ramparts (' + plan.activeTowers.length + ' tower(s), ' + plan.activeMoats.length + ' moat tile(s) engaged).';
     state.activeSiege = {
       attackerName: attackerName,
       initialStrength: strength,
       strength: strength,
       isCrusade: !!isCrusade,
+      isDrill: !!isDrill,
       sourceProvId: sourceProvId != null ? sourceProvId : null,
       beat: 1,
       maxBeats: 3,
-      breachProgress: 0, // hits 100 -> Keep falls!
-      tributeCost: isCrusade ? 0 : Math.round(90 + strength * 1.4),
+      breachProgress: 0,
+      tributeCost: (isCrusade || isDrill) ? 0 : Math.round(90 + strength * 1.4),
+      plan: plan,
+      lastOrder: null,
       log: [
-        isCrusade
-          ? 'Red crosses fill the horizon! ' + attackerName + ' (Strength ' + strength + ') lays siege to Crown March!'
-          : attackerName + ' (Strength ' + strength + ') marches beneath your walls and deploys siege rams!'
+        isDrill
+          ? 'MOCK SIEGE DRILL: Testing your 10×10 Castle layout against a simulated host (Strength ' + strength + '). No real troops or walls will be lost!'
+          : (isCrusade
+              ? 'Red crosses fill the horizon! ' + attackerName + ' (Strength ' + strength + ') lays siege to Crown March!'
+              : attackerName + ' (Strength ' + strength + ') marches beneath your walls and deploys siege rams!'),
+        layoutNote
       ],
       resolved: false,
       outcome: null
     };
     KC.Audio.play(isCrusade ? 'bell' : 'horn');
-    KC.State.addChronicle(state, 'battle', state.activeSiege.log[0]);
+    if (!isDrill) {
+      KC.State.addChronicle(state, 'battle', state.activeSiege.log[0]);
+    }
     emit('siege_started', state.activeSiege);
+  }
+
+  function startPracticeSiege() {
+    var state = currentState;
+    if (!state || state.status !== 'playing' || state.activeSiege) return { ok: false, msg: 'Unavailable.' };
+    triggerCapitalSiege(state, 'Simulated Rival Host', 65, false, null, true);
+    emit('state', state);
+    return { ok: true };
   }
 
   function resolveSiegeOrder(order) {
@@ -874,13 +928,16 @@
     var siege = state.activeSiege;
     var rng = getRng(state);
     var analysis = KC.Castle.analyze(state.castle.grid);
+    var plan = siege.plan || KC.Castle.computeSiegePlan(state.castle.grid, siege.isCrusade);
+    siege.plan = plan;
     var house = getHouse(state);
-    var defPower = analysis.totalDefense * 0.55 + state.manpower.garrison * (house.mods.battleMorale || 1.0) * 1.25;
+    var defPower = analysis.totalDefense * 0.60 + state.manpower.garrison * (house.mods.battleMorale || 1.0) * 1.25;
+    var gapPenalty = plan.exposedColumns * 14;
+    var moatSlow = plan.columns.filter(function (c) { return c.crossedMoat; }).length * 7;
 
-    // Option: Parley & Tribute (non-crusade only)
     if (order === 'parley') {
-      if (siege.isCrusade) {
-        return { ok: false, msg: 'A Papal Crusade refuses gold tribute! Fight or hold the walls.' };
+      if (siege.isCrusade || siege.isDrill) {
+        return { ok: false, msg: siege.isDrill ? 'Finish the drill or close it.' : 'A Papal Crusade refuses gold tribute! Fight or hold the walls.' };
       }
       if (state.resources.gold < siege.tributeCost) {
         return { ok: false, msg: 'Need ' + siege.tributeCost + ' Gold to buy off the besiegers.' };
@@ -901,44 +958,54 @@
     var garLoss = 0;
     var breachAdd = 0;
     var line = '';
+    siege.lastOrder = order;
 
     if (order === 'sally') {
-      var sallyBonus = analysis.gateSallyReady ? 1.38 : 0.85;
-      atkDmg = Math.round((14 + state.manpower.garrison * 0.45) * sallyBonus * rng.float(0.85, 1.2));
-      garLoss = Math.max(1, Math.round(siege.strength * (analysis.gateSallyReady ? 0.08 : 0.16)));
-      breachAdd = Math.max(4, Math.round((siege.strength * 0.42 - defPower * 0.20) * (analysis.gateSallyReady ? 0.8 : 1.25)));
+      var sallyBonus = analysis.gateSallyReady ? 1.42 : 0.85;
+      atkDmg = Math.round((15 + state.manpower.garrison * 0.48) * sallyBonus * rng.float(0.85, 1.2));
+      garLoss = Math.max(1, Math.round(siege.strength * (analysis.gateSallyReady ? 0.07 : 0.16)));
+      breachAdd = Math.max(3, Math.round((siege.strength * 0.38 + gapPenalty - defPower * 0.22 - moatSlow) * (analysis.gateSallyReady ? 0.78 : 1.22)));
       line = analysis.gateSallyReady
-        ? 'Beat ' + siege.beat + ' (Sally Out via Gatehouse): Cavalry bursts through the portcullis, smashing siege towers (-' + atkDmg + ' enemy, -' + garLoss + ' garrison)!'
-        : 'Beat ' + siege.beat + ' (Risky Sally without Gatehouse): Defenders scramble out awkwardly—heavy skirmish (-' + atkDmg + ' enemy, -' + garLoss + ' garrison).';
+        ? 'Beat ' + siege.beat + ' (Sally Out via Gatehouse): Riders burst from your Gatehouse, smashing enemy rams (-' + atkDmg + ' enemy' + (siege.isDrill ? ' [drill]' : ', -' + garLoss + ' garrison') + ')!'
+        : 'Beat ' + siege.beat + ' (Risky Sally — No Gatehouse): Defenders scramble out awkwardly (-' + atkDmg + ' enemy' + (siege.isDrill ? ' [drill]' : ', -' + garLoss + ' garrison') + ').';
     } else if (order === 'pitch') {
-      if (state.resources.timber < 10) {
+      if (!siege.isDrill && state.resources.timber < 10) {
         return { ok: false, msg: 'Need 10 Timber to heat boiling pitch cauldrons.' };
       }
-      applyDeltas(state, { timber: -10 });
-      atkDmg = Math.round((18 + analysis.flankingBonus * 0.55 + analysis.towerCount * 5) * rng.float(0.9, 1.25));
-      garLoss = Math.max(1, Math.round(siege.strength * 0.06));
-      breachAdd = Math.max(3, Math.round(siege.strength * 0.32 - defPower * 0.28));
-      line = 'Beat ' + siege.beat + ' (Boiling Pitch & Arrows): Flaming tar and flanking shafts scorch the rams (-' + atkDmg + ' enemy, -' + garLoss + ' garrison)!';
+      if (!siege.isDrill) applyDeltas(state, { timber: -10 });
+      atkDmg = Math.round((18 + analysis.flankingBonus * 0.65 + plan.activeTowers.length * 7) * rng.float(0.9, 1.25));
+      garLoss = Math.max(1, Math.round(siege.strength * 0.05));
+      breachAdd = Math.max(2, Math.round(siege.strength * 0.30 + gapPenalty - defPower * 0.30 - moatSlow));
+      line = 'Beat ' + siege.beat + ' (Tower Volley & Pitch): ' + (plan.activeTowers.length ? plan.activeTowers.length + ' tower(s) rain fire and arrows' : 'Keep archers loose flaming pitch') + ' onto advancing rams (-' + atkDmg + ' enemy' + (siege.isDrill ? ' [drill]' : ', -' + garLoss + ' garrison') + ')!';
     } else {
-      // 'hold'
-      atkDmg = Math.round((10 + defPower * 0.24) * rng.float(0.9, 1.15));
-      garLoss = Math.max(1, Math.round(siege.strength * (analysis.keepEnclosed ? 0.05 : 0.11)));
-      breachAdd = Math.max(2, Math.round(siege.strength * 0.30 - defPower * 0.36 - (analysis.keepEnclosed ? 12 : 0) - analysis.moatBonus * 0.4));
-      line = 'Beat ' + siege.beat + ' (Hold the Walls): Shields lock along the battlements' +
-             (analysis.keepEnclosed ? ' behind your sealed enclosure' : ' across exposed gaps') +
-             ' (-' + atkDmg + ' enemy, -' + garLoss + ' garrison).';
+      atkDmg = Math.round((11 + defPower * 0.25 + plan.activeTowers.length * 3) * rng.float(0.9, 1.15));
+      garLoss = Math.max(1, Math.round(siege.strength * (analysis.keepEnclosed ? 0.04 : 0.11)));
+      breachAdd = Math.max(2, Math.round(siege.strength * 0.28 + gapPenalty - defPower * 0.38 - (analysis.keepEnclosed ? 14 : 0) - moatSlow));
+      line = 'Beat ' + siege.beat + ' (Hold the Walls): ' +
+             (analysis.keepEnclosed
+               ? 'Sealed curtain walls & ' + (moatSlow > 0 ? 'flooded moats ' : '') + 'blunt the assault'
+               : 'Attackers surge through open wall gaps toward your Keep!') +
+             ' (-' + atkDmg + ' enemy' + (siege.isDrill ? ' [drill]' : ', -' + garLoss + ' garrison') + ').';
     }
 
     siege.strength = Math.max(0, siege.strength - atkDmg);
     siege.breachProgress = KC.State.clamp(siege.breachProgress + Math.max(0, breachAdd), 0, 100);
-    applyDeltas(state, { manpower: -garLoss });
+    if (!siege.isDrill) {
+      applyDeltas(state, { manpower: -garLoss });
+    }
     siege.log.push(line);
     KC.Audio.play('clash');
 
-    // Check early repulse or breach or Beat 3 end
     if (siege.breachProgress >= 100 && !state.godMode) {
       siege.resolved = true;
       siege.outcome = 'lost';
+      if (siege.isDrill) {
+        siege.log.push('DRILL RESULT: Your Keep would have FALLEN! Close your Curtain Wall loop, add Corner Towers, or dig exterior Moats.');
+        KC.Audio.play('defeat');
+        saveRng(state, rng);
+        emit('state', state);
+        return { ok: true };
+      }
       siege.log.push('The inner keep gate shatters! Enemy banners rise above your citadel.');
       saveRng(state, rng);
       finishGame(
@@ -953,10 +1020,18 @@
     }
 
     if (siege.strength <= Math.round(siege.initialStrength * 0.22) || siege.beat >= siege.maxBeats) {
-      // Siege survived! Calculate structural damage left as rubble
+      if (siege.isDrill) {
+        siege.log.push('DRILL PASSED! Your castle layout repulsed the mock siege with ' + (100 - siege.breachProgress) + '% Keep integrity remaining.');
+        siege.resolved = true;
+        siege.outcome = 'won';
+        KC.Audio.play('fanfare');
+        saveRng(state, rng);
+        emit('state', state);
+        return { ok: true };
+      }
       var dmgTiles = siege.breachProgress >= 65 ? 3 : (siege.breachProgress >= 35 ? 2 : (siege.breachProgress >= 15 ? 1 : 0));
       if (analysis.moatBonus >= 16 && dmgTiles > 0) dmgTiles = Math.max(0, dmgTiles - 1);
-      var rubbleMade = KC.Castle.applySiegeDamage(state.castle.grid, dmgTiles, rng);
+      var rubbleMade = KC.Castle.applySiegeDamage(state.castle.grid, dmgTiles, rng, plan.contactTiles);
 
       var spoilGold = siege.isCrusade ? 140 : 70;
       applyDeltas(state, { gold: spoilGold, loyalty: 10, morale: 8 });
@@ -965,10 +1040,10 @@
       if (siege.isCrusade) {
         state.papal.crusadeDefeated = true;
         state.papal.crusadeEta = 0;
-        siege.log.push('VICTORY! The Papal Crusade breaks upon your stone walls! (+' + spoilGold + ' Gold spoils' + (rubbleMade ? ', ' + rubbleMade + ' damaged tiles to rebuild' : '') + '.)');
+        siege.log.push('VICTORY! The Papal Crusade breaks upon your stone walls! (+' + spoilGold + ' Gold spoils' + (rubbleMade ? ', ' + rubbleMade + ' wall tile(s) damaged to rubble' : '') + '.)');
         KC.State.addChronicle(state, 'victory', 'Shattered the Papal Crusade at the walls of Crown March!');
       } else {
-        siege.log.push('VICTORY! ' + siege.attackerName + ' retreats in disorder! (+' + spoilGold + ' Gold spoils' + (rubbleMade ? ', ' + rubbleMade + ' damaged tiles left as rubble' : '') + '.)');
+        siege.log.push('VICTORY! ' + siege.attackerName + ' retreats in disorder! (+' + spoilGold + ' Gold spoils' + (rubbleMade ? ', ' + rubbleMade + ' wall tile(s) damaged to rubble' : '') + '.)');
         KC.State.addChronicle(state, 'battle', 'Repulsed siege by ' + siege.attackerName + (rubbleMade ? ' (' + rubbleMade + ' tiles damaged).' : '.'));
       }
       siege.resolved = true;
@@ -983,13 +1058,13 @@
 
     siege.beat++;
     saveRng(state, rng);
-    KC.State.saveGame(state);
+    if (!siege.isDrill) KC.State.saveGame(state);
     emit('state', state);
     return { ok: true };
   }
 
   function dismissSiege() {
-    if (currentState && currentState.activeSiege && currentState.activeSiege.resolved) {
+    if (currentState && currentState.activeSiege && (currentState.activeSiege.resolved || currentState.activeSiege.isDrill)) {
       currentState.activeSiege = null;
       KC.State.saveGame(currentState);
       emit('state', currentState);
@@ -1121,7 +1196,7 @@
           }
         }
         if (winterSpeed > 0) {
-          var builderRate = 1.55;
+          var builderRate = 2.2;
           var power = state.manpower.builders * builderRate * (house.mods.masonrySpeed || 1.0) * winterSpeed;
           var buildRes = KC.Castle.advanceConstruction(state, power);
           summary.masonryCompleted = buildRes.completed;
@@ -1178,7 +1253,7 @@
       state.papal.everExcommunicated = true;
       state.papal.crusadeEta = rng.int(3, 5);
       state.papal.crusadeStrength = Math.round((85 + playerProvs.length * 14) * diff.aiAggression);
-      summary.warnings.push('EXCOMMUNICATED! Rome has called a Crusade arriving in ' + state.papal.crusadeEta + ' seasons!');
+      summary.warnings.push('EXCOMMUNICATED BY ROME! Each season: -4 Loyalty, -3 Morale, hostile rivals, and a Papal Crusade arrives in ' + state.papal.crusadeEta + ' seasons! Lift it via Beg Absolution (Realm Map → Papal Envoy) or fortify your walls to defeat the Crusade.');
       KC.State.addChronicle(state, 'church', 'BULL OF EXCOMMUNICATION! Rome summoned a Crusade against your throne!');
       KC.Audio.play('bell');
     } else if (state.meters.favor < 30 && !state.papal.warned && !state.papal.excommunicated) {
@@ -1432,6 +1507,8 @@
     papalAction: papalAction,
     takeLoan: takeLoan,
     repayLoan: repayLoan,
+    marketBuy: marketBuy,
+    startPracticeSiege: startPracticeSiege,
     resolveSiegeOrder: resolveSiegeOrder,
     dismissSiege: dismissSiege,
     endSeason: endSeason,

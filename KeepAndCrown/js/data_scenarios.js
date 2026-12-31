@@ -2291,6 +2291,629 @@
           log: 'Weathered the vixen’s parting sting with steel nerves and tighter sentries.'
         }
       ]
+    },
+
+    // =========================================================================
+    // 5 RECURRING VIXEN SCHEMES (active after Hag unmasks: requiresFlag vixen_unmasked)
+    // =========================================================================
+    {
+      id: 'vixen_midnight_solar',
+      role: 'vixen',
+      requiresFlag: 'vixen_unmasked',
+      title: 'Midnight Wine in the Solar',
+      text: function (state, courtier) {
+        return 'Long after your councillors retire, ' + courtier.name + ' slips unannounced into your candlelit solar in laced crimson silk, perfume of cloves and rosewater trailing behind her. She pours two goblets of spiced hippocras, leans daringly close across your oak table, and dangles a rival marshal’s brass cipher-key from a ribbon at her throat. "A lonely crown weighs heavy at midnight, Your Grace. Share my cup and my chamber until dawn—and wake to every border password in the march."';
+      },
+      choices: [
+        {
+          label: 'Indulge the Scandalous Night & Claim the Cipher',
+          hints: ['+90 Gold', '+10 Manpower', '+8 Loyalty', '-10 Favor', 'Weakens Rival'],
+          reaction: 'warn',
+          effects: { gold: 90, manpower: 10, loyalty: 8, favor: -10, weakenRival: 10 },
+          log: 'Spent a scandalous candlelit night with the Lady of Whispers; woke with rival ciphers while tongues wagged in the cloister.'
+        },
+        {
+          label: 'Keep Your Distance & Buy the Cipher for Silver',
+          hints: ['-45 Gold', '+8 Manpower', 'Weakens Rival'],
+          reaction: 'good',
+          effects: { gold: -45, manpower: 8, weakenRival: 8 },
+          log: 'Resisted the vixen’s midnight charms and purchased the rival marshal’s cipher cleanly.'
+        },
+        {
+          label: 'Send Her From the Solar & Bolt the Door',
+          hints: ['+11 Favor', '+4 Morale', '-4 Loyalty'],
+          reaction: 'good',
+          effects: { favor: 11, morale: 4, loyalty: -4 },
+          log: 'Turned the temptress from your solar; the Bishop praised your monastic restraint.'
+        }
+      ]
+    },
+    {
+      id: 'vixen_abbot_verses',
+      role: 'vixen',
+      requiresFlag: 'vixen_unmasked',
+      title: 'The Abbot’s Indiscreet Verses',
+      text: function (state, courtier) {
+        return courtier.name + ' fans herself with a ribboned parchment written in shaky Latin hexameters. "The proud visiting Abbot wrote forty lines praising my eyes—and signed his abbey seal at the bottom! Shall we ransom his blushes for gold, or hand the scroll quietly to Rome’s legate to prove your pious vigilance?"';
+      },
+      choices: [
+        {
+          label: 'Ransom the Love-Poems Back to the Abbot',
+          hints: ['+130 Gold', '-7 Favor'],
+          reaction: 'warn',
+          effects: { gold: 130, favor: -7 },
+          log: 'Quietly ransomed the Abbot’s scandalous love-verses for 130 Gold.'
+        },
+        {
+          label: 'Forward Them Discreetly to Rome as Pious Evidence',
+          hints: ['+14 Favor', '+4 Loyalty'],
+          reaction: 'good',
+          effects: { favor: 14, loyalty: 4 },
+          log: 'Delivered proof of monastic scandal to Rome; the Curia commended your zeal.'
+        },
+        {
+          label: 'Burn the Scroll & Spare the Old Fool',
+          hints: ['+6 Favor', '+6 Morale'],
+          reaction: 'good',
+          effects: { favor: 6, morale: 6 },
+          log: 'Tossed the Abbot’s foolish verses into the hearth fire.'
+        }
+      ]
+    },
+    {
+      id: 'vixen_captain_map',
+      role: 'vixen',
+      requiresFlag: 'vixen_unmasked',
+      title: 'The Captain’s Bedchamber Map',
+      text: function (state, courtier) {
+        return 'Fresh from a weekend across the river border, ' + courtier.name + ' shakes rain from her dark curls and unfolds a charcoal sketch of a rival fortress’s night-watch rotations. "Their captain drinks Burgundy until midnight and talks even looser in silk sheets. Say the word and his postern watch will be fast asleep when your banners march."';
+      },
+      choices: [
+        {
+          label: 'Pay Her Informant Fee & Sabotage the Border Watch',
+          hints: ['-40 Gold', 'Weakens Rival (-16 Gar)', '+6 Loyalty'],
+          reaction: 'good',
+          effects: { gold: -40, weakenRival: 16, loyalty: 6 },
+          log: 'Used the vixen’s bedchamber intelligence to cripple a bordering rival’s garrison.'
+        },
+        {
+          label: 'Trade the Map to Merchants for Smuggling Routes',
+          hints: ['+105 Gold', '-4 Favor'],
+          reaction: 'neutral',
+          effects: { gold: 105, favor: -4 },
+          log: 'Sold the rival patrol routes to border wool-runners for silver.'
+        }
+      ]
+    },
+    {
+      id: 'vixen_velvet_masquerade',
+      role: 'vixen',
+      requiresFlag: 'vixen_unmasked',
+      title: 'The Masquerade of Velvet Masks',
+      text: function (state, courtier) {
+        return courtier.name + ' proposes a whispered midnight masquerade in your great hall—silk dominoes, spiced wine, and dim alcoves. "Let your restless barons believe they are unseen, Your Grace. By cockcrow I will hold enough whispered indiscretions to keep every noble house kneeling for a year."';
+      },
+      choices: [
+        {
+          label: 'Host the Midnight Masquerade',
+          hints: ['-45 Gold', '-15 Food', '+14 Loyalty', '-8 Favor'],
+          reaction: 'warn',
+          effects: { gold: -45, food: -15, loyalty: 14, favor: -8 },
+          log: 'The vixen’s velvet masquerade left half the baronage bound by quiet secrets.'
+        },
+        {
+          label: 'Hold an Open Feast Instead—No Secret Alcoves',
+          hints: ['-30 Gold', '+6 Loyalty', '+6 Morale', '+4 Favor'],
+          reaction: 'good',
+          effects: { gold: -30, loyalty: 6, morale: 6, favor: 4 },
+          log: 'Turned the vixen’s scheme into an open royal banquet.'
+        }
+      ]
+    },
+    {
+      id: 'vixen_banker_affair',
+      role: 'vixen',
+      requiresFlag: 'vixen_unmasked',
+      title: 'The Florentine’s Silk Entanglement',
+      text: function (state, courtier) {
+        return courtier.name + ' taps a gilded ledger with a manicured fingernail. "The Italian guild factor has been keeping a married countess in silk—on his master’s silver. One whisper from me and he will either shave your royal debts or slip a pouch of florins straight into your chest."';
+      },
+      choices: [
+        {
+          label: 'Siphon 125 Gold Into the Royal Treasury',
+          hints: ['+125 Gold', '-6 Favor', '-4 Morale'],
+          reaction: 'warn',
+          effects: { gold: 125, favor: -6, morale: -4 },
+          log: 'The vixen squeezed 125 Gold in quiet florins from a cornered Florentine factor.'
+        },
+        {
+          label: 'Force Him to Forgive Debt & Deliver Timber',
+          hints: ['+70 Gold', '+24 Timber', '+4 Loyalty'],
+          reaction: 'good',
+          effects: { gold: 70, timber: 24, loyalty: 4 },
+          log: 'Used the vixen’s leverage to extract silver and seasoned oak from Lombard factors.'
+        }
+      ]
+    },
+
+    // =========================================================================
+    // 20 NEW SCENARIOS ACROSS ALL CHARACTERS (Peasant, Noble, Bishop, Merchant, Mason, Captain, Stranger)
+    // =========================================================================
+    // PEASANT (+3)
+    {
+      id: 'peasant_runaway_ox',
+      role: 'peasant',
+      title: 'The Runaway Ox in the Orchard',
+      text: 'A tenant’s prize plough-ox broke its tether and trampled twelve young apple trees in the parish priest’s walled orchard. Both men shout for your judgment.',
+      choices: [
+        {
+          label: 'Split the Cost & Spare the Ox for Ploughing',
+          hints: ['-20 Gold', '+30 Food', '+6 Morale', '+4 Favor'],
+          reaction: 'good',
+          effects: { gold: -20, food: 30, morale: 6, favor: 4 },
+          log: 'Kept the ox at the plough while compensating the priest’s orchard.'
+        },
+        {
+          label: 'Award the Ox to the Parish Priest',
+          hints: ['+9 Favor', '-8 Morale'],
+          reaction: 'warn',
+          effects: { favor: 9, morale: -8 },
+          log: 'Seized the cottar’s ox for church damages; the village muttered bitterly.'
+        },
+        {
+          label: 'Fine Both for Broken Fences',
+          hints: ['+45 Gold', '-4 Morale', '-3 Favor'],
+          reaction: 'neutral',
+          effects: { gold: 45, morale: -4, favor: -3 },
+          log: 'Fined both cottar and priest for sloppy fence-mending.'
+        }
+      ]
+    },
+    {
+      id: 'peasant_wolves_sheepfold',
+      role: 'peasant',
+      seasons: ['Winter', 'Autumn'],
+      title: 'Grey Wolves at the Sheepfold',
+      text: 'Hard frost has driven a bold pack of grey wolves down from the crags. Twelve ewes were torn inside the wattled fold last night.',
+      choices: [
+        {
+          label: 'Send Garrison Spearmen to Hunt the Pack',
+          hints: ['-2 Manpower', '+35 Food', '+9 Morale'],
+          reaction: 'good',
+          effects: { manpower: -2, food: 35, morale: 9 },
+          log: 'Your watchmen slew the grey wolf pack and saved the winter flocks.'
+        },
+        {
+          label: 'Supply Timber for Higher Pens & Watch-Fires',
+          hints: ['-14 Timber', '+20 Food', '+5 Morale'],
+          reaction: 'good',
+          effects: { timber: -14, food: 20, morale: 5 },
+          log: 'Issued oak stakes to fortify the village sheepfolds.'
+        },
+        {
+          label: 'Offer a Silver Penny per Wolf Pelt',
+          hints: ['-35 Gold', '+25 Food', '+6 Morale'],
+          reaction: 'good',
+          effects: { gold: -35, food: 25, morale: 6 },
+          log: 'Bounty hunters cleared the wolf dens before Midwinter.'
+        }
+      ]
+    },
+    {
+      id: 'peasant_blind_balladeer',
+      role: 'peasant',
+      title: 'The Blind Harpist’s Satire',
+      text: 'A blind harpist at the crossroads is singing hilarious verses mocking your high stone walls and fat tax-bailiffs. Crowds toss him coppers and roar with laughter.',
+      choices: [
+        {
+          label: 'Invite Him Into Hall & Laugh Along',
+          hints: ['-15 Gold', '+11 Morale', '+4 Loyalty'],
+          reaction: 'good',
+          effects: { gold: -15, morale: 11, loyalty: 4 },
+          log: 'Won the shire’s affection by laughing heartily at the blind harpist’s wit.'
+        },
+        {
+          label: 'Pay Him to Mock Your Rival Lords Instead',
+          hints: ['-35 Gold', '+6 Morale', 'Weakens Rival'],
+          reaction: 'good',
+          effects: { gold: -35, morale: 6, weakenRival: 6 },
+          log: 'Turned the sharp-tongued harpist loose on neighboring barons.'
+        },
+        {
+          label: 'Break His Harp & Put Him in the Stocks',
+          hints: ['+6 Loyalty', '-10 Morale'],
+          reaction: 'bad',
+          effects: { loyalty: 6, morale: -10 },
+          log: 'Silenced the crossroads harpist; whispers grew harsher behind closed shutters.'
+        }
+      ]
+    },
+
+    // NOBLE (+3)
+    {
+      id: 'noble_bastard_claim',
+      role: 'noble',
+      title: 'The Bastard Knight’s Banner',
+      text: 'A scarred natural son of your late uncle rides in with fifteen loyal horsemen, asking you to legitimize his coat of arms in return for sworn garrison service.',
+      choices: [
+        {
+          label: 'Confirm His Banner & Enlist His Riders',
+          hints: ['+15 Manpower', '+6 Loyalty', '-6 Favor'],
+          reaction: 'good',
+          effects: { manpower: 15, loyalty: 6, favor: -6 },
+          log: 'Welcomed your uncle’s bastard knight and fifteen veteran horsemen.'
+        },
+        {
+          label: 'Refuse Legitimacy to Please the Church',
+          hints: ['+8 Favor', '-6 Loyalty'],
+          reaction: 'neutral',
+          effects: { favor: 8, loyalty: -6 },
+          log: 'Upheld strict canon birthright and dismissed the bastard’s plea.'
+        }
+      ]
+    },
+    {
+      id: 'noble_falconry_wager',
+      role: 'noble',
+      seasons: ['Spring', 'Summer', 'Autumn'],
+      title: 'The Gyrfalcon Wager',
+      text: 'A boastful marcher earl challenges your court to a high-stakes hawking match over the marshland—sixty gold pieces on whose white gyrfalcon strikes first.',
+      choices: [
+        {
+          label: 'Accept the Wager With Your Best Falcon',
+          hints: ['+60 Gold', '+8 Loyalty', '+4 Morale'],
+          reaction: 'good',
+          effects: { gold: 60, loyalty: 8, morale: 4 },
+          log: 'Your snowy gyrfalcon stooped true, winning sixty gold and court acclaim!'
+        },
+        {
+          label: 'Gift Him a Hound Instead & Discuss Border Trade',
+          hints: ['+35 Gold', '+6 Loyalty'],
+          reaction: 'good',
+          effects: { gold: 35, loyalty: 6 },
+          log: 'Turned a baronial wager into a warm trade accord.'
+        }
+      ]
+    },
+    {
+      id: 'noble_salt_toll_bridge',
+      role: 'noble',
+      title: 'The Dowager’s Toll-Gate',
+      text: 'An elderly dowager baroness has erected a private iron chain across the salt-cart road, charging double tolls and pocketing every penny.',
+      choices: [
+        {
+          label: 'Cut the Iron Chain & Reopen the King’s Road',
+          hints: ['+9 Morale', '+40 Gold Trade', '-8 Loyalty'],
+          reaction: 'good',
+          effects: { morale: 9, gold: 40, loyalty: -8 },
+          log: 'Tore down the illegal baronial toll-chain to free salt wagons.'
+        },
+        {
+          label: 'License Her Toll for Half the Take',
+          hints: ['+85 Gold', '+6 Loyalty', '-8 Morale'],
+          reaction: 'warn',
+          effects: { gold: 85, loyalty: 6, morale: -8 },
+          log: 'Split the dowager’s road tolls while merchants grumbled.'
+        }
+      ]
+    },
+
+    // BISHOP (+3)
+    {
+      id: 'bishop_chained_bible',
+      role: 'bishop',
+      title: 'The Chained Scriptorium',
+      text: 'Monks at the cathedral library seek calfskin vellum and walnut timber to build a new reading-desk and copy a grand gilded Gospel book.',
+      choices: [
+        {
+          label: 'Fund the Scriptorium Generously',
+          hints: ['-40 Gold', '-12 Timber', '+14 Favor', '+4 Morale'],
+          reaction: 'good',
+          effects: { gold: -40, timber: -12, favor: 14, morale: 4 },
+          log: 'Endowed the cathedral scriptorium; Rome noted your devotion.'
+        },
+        {
+          label: 'Donate Timber Only',
+          hints: ['-14 Timber', '+7 Favor'],
+          reaction: 'good',
+          effects: { timber: -14, favor: 7 },
+          log: 'Sent seasoned oak planks to the monastery scribes.'
+        }
+      ]
+    },
+    {
+      id: 'bishop_weeping_statue',
+      role: 'bishop',
+      title: 'The Weeping Statue of St. Anne',
+      text: 'Crowds pack the parish nave claiming a painted limestone statue of Saint Anne wept warm dew at Matins. Pilgrims drop silver coins by the handful.',
+      choices: [
+        {
+          label: 'Build a Stone Shrine & Welcome Pilgrims',
+          hints: ['-14 Stone', '+75 Gold', '+9 Favor', '+7 Morale'],
+          reaction: 'good',
+          effects: { stone: -14, gold: 75, favor: 9, morale: 7 },
+          log: 'Shrine offerings surged around the miracle of Saint Anne.'
+        },
+        {
+          label: 'Order a Dry Inspection of the Leaky Roof Above',
+          hints: ['+4 Loyalty', '-5 Favor', '+20 Gold'],
+          reaction: 'neutral',
+          effects: { loyalty: 4, favor: -5, gold: 20 },
+          log: 'Found a cracked lead gutter dripping onto Saint Anne’s cheek; pilgrims dispersed quietly.'
+        }
+      ]
+    },
+    {
+      id: 'bishop_bell_tower',
+      role: 'bishop',
+      title: 'The Tallest Spire in the March',
+      text: 'Your Bishop asks for dressed quarry ashlar to raise the abbey bell-tower higher than your own castle keep so its chimes carry seven leagues.',
+      choices: [
+        {
+          label: 'Grant the Stone—Let the Bells Ring Far',
+          hints: ['-24 Stone', '+14 Favor', '+6 Morale'],
+          reaction: 'good',
+          effects: { stone: -24, favor: 14, morale: 6 },
+          log: 'Gifted fine quarry blocks to raise the soaring abbey belfry.'
+        },
+        {
+          label: 'No Tower Shall Out-Top the Royal Keep!',
+          hints: ['+14 Stone', '+8 Loyalty', '-8 Favor'],
+          reaction: 'warn',
+          effects: { stone: 14, loyalty: 8, favor: -8 },
+          log: 'Forbade any spire to rise higher than the royal battlements.'
+        }
+      ]
+    },
+
+    // MERCHANT (+3)
+    {
+      id: 'merchant_venice_spices',
+      role: 'merchant',
+      title: 'Pepper & Cloves From Venice',
+      text: 'A cog out of Bruges brings small leather chests of black pepper, cinnamon, and ginger. Buying a chest would make your winter feasts legendary.',
+      choices: [
+        {
+          label: 'Buy Spices for Your Baronial Table',
+          hints: ['-50 Gold', '+11 Loyalty', '+5 Morale', '+25 Food'],
+          reaction: 'good',
+          effects: { gold: -50, loyalty: 11, morale: 5, food: 25 },
+          log: 'Spiced Venetian dishes delighted your court and preserved winter venison.'
+        },
+        {
+          label: 'Buy Wholesale & Resell Inland at Profit',
+          hints: ['+85 Gold'],
+          reaction: 'good',
+          effects: { gold: 85 },
+          log: 'Flipped Venetian pepper chests inland for a brisk 85 Gold profit.'
+        }
+      ]
+    },
+    {
+      id: 'merchant_glassmaker',
+      role: 'merchant',
+      title: 'The Lorraine Glassmaker',
+      text: 'A master glass-blower from Lorraine asks for woodland charcoal and a small kiln-grant to craft stained windows for chapels and leaded panes for keeps.',
+      choices: [
+        {
+          label: 'Grant Him Timber & a Kiln Charter',
+          hints: ['-18 Timber', '+65 Gold', '+8 Favor', '+5 Loyalty'],
+          reaction: 'good',
+          effects: { timber: -18, gold: 65, favor: 8, loyalty: 5 },
+          log: 'The Lorraine glasshouse brought stained glass and rich guild dues.'
+        },
+        {
+          label: 'Keep the Woods Strictly for Castle Beams',
+          hints: ['+20 Timber'],
+          reaction: 'neutral',
+          effects: { timber: 20 },
+          log: 'Preserved oak timber strictly for castle hoarding and roof beams.'
+        }
+      ]
+    },
+    {
+      id: 'merchant_counterfeit_florins',
+      role: 'merchant',
+      title: 'Brass Beneath the Gold Leaf',
+      text: 'A horse-trader tried to pay harbor tolls with gilded brass florins. Your guildmaster caught the bite-mark and holds the man in irons.',
+      choices: [
+        {
+          label: 'Seize His Horses & Banish Him Publicly',
+          hints: ['+60 Gold', '+8 Manpower', '+5 Morale'],
+          reaction: 'good',
+          effects: { gold: 60, manpower: 8, morale: 5 },
+          log: 'Confiscated the counterfeiter’s mounts for your castle cavalry.'
+        },
+        {
+          label: 'Use His Forged Coins to Pay Rival Spies',
+          hints: ['+40 Gold', 'Weakens Rival (-10 Gar)', '-5 Favor'],
+          reaction: 'warn',
+          effects: { gold: 40, weakenRival: 10, favor: -5 },
+          log: 'Slipped counterfeit florins into rival border markets to sow confusion.'
+        }
+      ]
+    },
+
+    // MASON (+3)
+    {
+      id: 'mason_hidden_cistern',
+      role: 'mason',
+      title: 'Ancient Roman Cistern Found',
+      text: 'While digging footings beneath the inner yard, masons broke into a vaulted Roman rain-cistern lined in waterproof tile—clean water for any siege!',
+      choices: [
+        {
+          label: 'Restore the Cistern With Lime Mortar',
+          hints: ['-30 Gold', '+22 Stone', '+24 Build Progress', '+6 Morale'],
+          reaction: 'good',
+          effects: { gold: -30, stone: 22, masonryBoost: 24, morale: 6 },
+          log: 'Restored an ancient Roman cistern beneath your keep yard.'
+        },
+        {
+          label: 'Strip Its Dressed Roman Tiles for the Walls',
+          hints: ['+38 Stone', '+14 Build Progress'],
+          reaction: 'good',
+          effects: { stone: 38, masonryBoost: 14 },
+          log: 'Salvaged dense Roman ashlar blocks straight into your curtain walls.'
+        }
+      ]
+    },
+    {
+      id: 'mason_oxen_plague',
+      role: 'mason',
+      title: 'Murrain Among the Quarry Oxen',
+      text: 'Hoof-rot has struck the heavy draught-oxen pulling stone sleds up from the limestone pit. Without fresh teams, hauling slows to a crawl.',
+      choices: [
+        {
+          label: 'Buy Healthy Draught Horses From the Fair',
+          hints: ['-55 Gold', '+28 Stone', '+18 Build Progress'],
+          reaction: 'good',
+          effects: { gold: -55, stone: 28, masonryBoost: 18 },
+          log: 'Replaced sick quarry oxen with swift heavy draught horses.'
+        },
+        {
+          label: 'Draft Peasant Carts for Corvée Labor',
+          hints: ['+24 Stone', '-9 Morale'],
+          reaction: 'bad',
+          effects: { stone: 24, morale: -9 },
+          log: 'Forced village carts to haul limestone through the mud.'
+        }
+      ]
+    },
+    {
+      id: 'mason_gargoyles',
+      role: 'mason',
+      title: 'Carved Gargoyles for the Gatehouse',
+      text: 'An eccentric master carver offers to chisel roaring stone lions and rain-spouting gargoyles along your battlements to awe both pilgrims and besiegers.',
+      choices: [
+        {
+          label: 'Commission the Carved Battlements',
+          hints: ['-35 Gold', '+16 Build Progress', '+8 Loyalty', '+5 Morale'],
+          reaction: 'good',
+          effects: { gold: -35, masonryBoost: 16, loyalty: 8, morale: 5 },
+          log: 'Carved heraldic gargoyles crowned your battlements in pride.'
+        },
+        {
+          label: 'Stick to Plain Thick Stone—No Frills',
+          hints: ['+18 Stone'],
+          reaction: 'neutral',
+          effects: { stone: 18 },
+          log: 'Saved coin and cut extra thick plain ashlar instead.'
+        }
+      ]
+    },
+
+    // CAPTAIN (+3)
+    {
+      id: 'captain_drunken_watch',
+      role: 'captain',
+      title: 'Ale-Jug on the Night Battlement',
+      text: 'Your captain found two young sentries snoring beside an empty ale-keg on the north wallwalk. Discipline must be set before rivals notice.',
+      choices: [
+        {
+          label: 'Assign Them Double Ditch-Digging Duty',
+          hints: ['+18 Build Progress', '+4 Morale', '+4 Loyalty'],
+          reaction: 'good',
+          effects: { masonryBoost: 18, morale: 4, loyalty: 4 },
+          log: 'Put the sleepy sentries to digging moat trenches—sober and wiser.'
+        },
+        {
+          label: 'Whip Them Publicly at Dawn Roll-Call',
+          hints: ['+8 Loyalty', '-7 Morale'],
+          reaction: 'warn',
+          effects: { loyalty: 8, morale: -7 },
+          log: 'Made a harsh example on the parade ground; sentries stood rigid as iron.'
+        }
+      ]
+    },
+    {
+      id: 'captain_messenger_hawk',
+      role: 'captain',
+      title: 'Arrow Brings Down a Rival Pigeon',
+      text: 'A sharp-eyed bowman shot down a carrier pigeon flapping over the keep with a tiny wax cylinder tied to its leg—detailing a rival’s autumn grain convoy!',
+      choices: [
+        {
+          label: 'Ambush Their Unescorted Grain Wagons',
+          hints: ['+75 Food', '+45 Gold', 'Weakens Rival (-10 Gar)', '-4 Favor'],
+          reaction: 'good',
+          effects: { food: 75, gold: 45, weakenRival: 10, favor: -4 },
+          log: 'Intercepted a rival supply train from the captured pigeon note!'
+        },
+        {
+          label: 'Send the Pigeon On With a Forged Delay Order',
+          hints: ['Weakens Rival (-14 Gar)', '+6 Loyalty'],
+          reaction: 'good',
+          effects: { weakenRival: 14, loyalty: 6 },
+          log: 'Fed false orders to a rival garrison via their own bird.'
+        }
+      ]
+    },
+    {
+      id: 'captain_sellsword_duel',
+      role: 'captain',
+      title: 'The Breton Champion’s Challenge',
+      text: 'A giant Breton knight-errant blows a brass horn outside your gate, challenging your captain to a friendly passage of arms with blunted lances for a purse of silver.',
+      choices: [
+        {
+          label: 'Back Your Captain & Open the Lists!',
+          hints: ['+55 Gold', '+10 Manpower', '+8 Morale', '+6 Loyalty'],
+          reaction: 'good',
+          effects: { gold: 55, manpower: 10, morale: 8, loyalty: 6 },
+          log: 'Your captain unhorsed the Breton champion; cheering yeomen enlisted on the spot!'
+        },
+        {
+          label: 'Hire the Breton Giant Into Your Own Guard',
+          hints: ['-55 Gold', '+16 Manpower', '+5 Loyalty'],
+          reaction: 'good',
+          effects: { gold: -55, manpower: 16, loyalty: 5 },
+          log: 'Recruited the Breton champion and his retinue into your garrison.'
+        }
+      ]
+    },
+
+    // STRANGER (+2)
+    {
+      id: 'stranger_aqua_vitae',
+      role: 'stranger',
+      title: 'The Alchemist’s Clear Fire-Water',
+      text: 'A hooded scholar displays a glass alembic dripping fiery distilled spirits that cleanse sword-wounds and chase away winter chills.',
+      choices: [
+        {
+          label: 'Stock His Tinctures in the Garrison Infirmary',
+          hints: ['-35 Gold', '+12 Manpower', '+6 Morale'],
+          reaction: 'good',
+          effects: { gold: -35, manpower: 12, morale: 6 },
+          log: 'Stocked distilled wound-spirits; injured watchmen recovered swiftly.'
+        },
+        {
+          label: 'License Him to Sell Elixirs at Market',
+          hints: ['+70 Gold', '-4 Favor'],
+          reaction: 'neutral',
+          effects: { gold: 70, favor: -4 },
+          log: 'Taxed the hooded apothecary’s brisk trade in warming spirits.'
+        }
+      ]
+    },
+    {
+      id: 'stranger_genoese_maps',
+      role: 'stranger',
+      title: 'The Cartographer From Genoa',
+      text: 'A soft-spoken Genoese traveler unrolls crisp portolan charts marking hidden river-fords, stone ledges, and timber ridges across the borderlands.',
+      choices: [
+        {
+          label: 'Purchase His Quarry & Forest Surveys',
+          hints: ['-45 Gold', '+32 Stone', '+32 Timber'],
+          reaction: 'good',
+          effects: { gold: -45, stone: 32, timber: 32 },
+          log: 'Genoese surveys pinpointed rich veins of freestone and straight oak.'
+        },
+        {
+          label: 'Buy His Secret River-Ford Routes Against Rivals',
+          hints: ['-45 Gold', 'Weakens Rival (-14 Gar)', '+6 Loyalty'],
+          reaction: 'good',
+          effects: { gold: -45, weakenRival: 14, loyalty: 6 },
+          log: 'Gained secret river-crossing charts across rival marches.'
+        }
+      ]
     }
   ];
 
@@ -2544,6 +3167,7 @@
     // Only stage 1 (or standalone events without stage > 1) are drawn randomly
     if (ev.stage && ev.stage > 1) return false;
     if (ev.minTurn && state.turn < ev.minTurn) return false;
+    if (ev.requiresFlag && !state.flags[ev.requiresFlag]) return false;
     if (ev.folklore && !state.config.folkloreMode) return false;
     if (ev.seasons && ev.seasons.indexOf(KC.WorldData.SEASONS[state.seasonIndex]) === -1) return false;
     // Prevent repeating recent events or repeating a chain
@@ -2584,6 +3208,7 @@
       candidates = allPool.filter(function (ev) {
         if (ev.stage && ev.stage > 1) return false;
         if (ev.minTurn && state.turn < ev.minTurn) return false;
+        if (ev.requiresFlag && !state.flags[ev.requiresFlag]) return false;
         if (ev.folklore && !state.config.folkloreMode) return false;
         if (ev.chain && state.flags['chain_started_' + ev.chain]) return false;
         return !usedIds[ev.id];
@@ -2594,9 +3219,18 @@
 
     // Give the late-game Hag chain a natural mid-reign arrival cadence once Turn 6+ is reached
     if (state.turn >= 6 && !state.flags['chain_started_hag_vixen'] && BY_ID.chain_hag_1 && !usedIds.chain_hag_1 && selected.length < count) {
-      if (rng.chance(0.30)) {
+      if (rng.chance(0.32)) {
         selected.push(BY_ID.chain_hag_1);
         usedIds.chain_hag_1 = true;
+      }
+    }
+
+    // Once unmasked, let the Vixen return periodically (~26% chance per season) with a fresh scheme
+    if (state.flags.vixen_unmasked && selected.length < count && rng.chance(0.26)) {
+      var vixenCands = shuffled.filter(function (e) { return e.role === 'vixen' && !usedIds[e.id]; });
+      if (vixenCands.length) {
+        selected.push(vixenCands[0]);
+        usedIds[vixenCands[0].id] = true;
       }
     }
 
@@ -2617,11 +3251,14 @@
       }
     }
 
-    // Track recent event IDs (last 18) and started chains
+    // Track recent event IDs (last 20), started chains, and vixen unmasking flag
     selected.forEach(function (ev) {
       state.recentEventIds.push(ev.id);
       if (ev.chain) {
         state.flags['chain_started_' + ev.chain] = true;
+      }
+      if (ev.role === 'vixen') {
+        state.flags.vixen_unmasked = true;
       }
     });
     if (state.recentEventIds.length > 20) {

@@ -67,8 +67,11 @@
 
   function closeModals() {
     var state = KC.Game.getState();
-    // Do not allow Esc to dismiss an unresolved active siege
-    if (state && state.activeSiege && !state.activeSiege.resolved) return;
+    // Do not allow Esc to dismiss an unresolved real siege (drills can always be closed)
+    if (state && state.activeSiege && !state.activeSiege.resolved && !state.activeSiege.isDrill) return;
+    if (state && state.activeSiege && state.activeSiege.isDrill) {
+      KC.Game.dismissSiege();
+    }
     var backdrop = $('modal-backdrop');
     backdrop.classList.add('hidden');
     var cards = backdrop.querySelectorAll('.modal-card');
@@ -81,17 +84,40 @@
     return !$('modal-backdrop').classList.contains('hidden');
   }
 
-  function switchTab(tabName) {
-    if (['court', 'castle', 'map', 'log'].indexOf(tabName) === -1) return;
+  function syncTabDom(tabName) {
     activeTab = tabName;
-    KC.Audio.play('parchment');
     document.querySelectorAll('.tab-panel').forEach(function (p) {
       p.classList.toggle('active', p.id === 'tab-' + tabName);
     });
     document.querySelectorAll('.tab-btn, .mnav-btn').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-tab') === tabName);
     });
+  }
+
+  function switchTab(tabName) {
+    if (['court', 'castle', 'map', 'log'].indexOf(tabName) === -1) return;
+    KC.Audio.play('parchment');
+    syncTabDom(tabName);
     renderAll();
+  }
+
+  function resetUiForReign() {
+    selectedTool = 'wall';
+    selectedProvinceId = 1;
+    invasionCommitPct = 75;
+    battleReportState = null;
+    syncTabDom('court');
+    if ($('castle-preview-bar')) {
+      $('castle-preview-bar').textContent = 'Select a structure on the right to see what it does, then click any grass tile to build.';
+    }
+    var state = KC.Game.getState();
+    if (state) {
+      renderHud(state);
+      renderCourt(state);
+      renderCastle(state);
+      renderMap(state);
+      renderChroniclesTab(state);
+    }
   }
 
   // ================= TITLE SCREEN & NEW REIGN MODAL =================
@@ -111,7 +137,7 @@
   function showGameShell() {
     $('title-screen').classList.add('hidden');
     $('game-shell').classList.remove('hidden');
-    renderAll();
+    resetUiForReign();
   }
 
   function openNewReignModal() {
@@ -182,9 +208,13 @@
       crisisPill.textContent = state.papal.crusadeEta > 0
         ? 'EXCOMM · CRUSADE IN ' + state.papal.crusadeEta
         : 'EXCOMMUNICATED';
+      crisisPill.title = 'EXCOMMUNICATED: -4 Loyalty & -3 Morale per season, rivals turn hostile, and a Papal Crusade marches on your castle. Click for details or Beg Absolution on the Realm Map.';
+      crisisPill.style.cursor = 'pointer';
     } else if (state.papal.warned) {
       crisisPill.classList.remove('hidden');
       crisisPill.textContent = 'PAPAL WARNING';
+      crisisPill.title = 'PAPAL WARNING (Favor < 30): Below 15 triggers Excommunication (-4 Loyalty/-3 Morale/season & Papal Crusade). Click for details.';
+      crisisPill.style.cursor = 'pointer';
     } else {
       crisisPill.classList.add('hidden');
     }
@@ -276,9 +306,18 @@
     var allDone = KC.Game.allPetitionsResolved(state);
     var pet = state.petitions[state.activePetitionIndex] || state.petitions[0];
     var content = $('court-content');
+    var excommNotice = state.papal.excommunicated
+      ? '<div class="warning-box" style="margin:0 0 0.65rem;background:rgba(130,22,26,0.92);color:#ffebd2;border-left-color:#f0cf72;">' +
+          '<strong>✝ EXCOMMUNICATED BY ROME:</strong> You lose <strong>-4 Noble Loyalty</strong> &amp; <strong>-3 Peasant Morale</strong> every season, rivals grow hostile, and ' +
+          (state.papal.crusadeDefeated
+            ? 'the Papal Crusade has been defeated (Iron Usurper path unlocked!).'
+            : 'a <strong>Papal Crusade arrives in ' + Math.max(0, state.papal.crusadeEta) + ' season(s)</strong>.') +
+          ' Open <strong>Realm Map → Papal Envoy</strong> to Beg Absolution, or fortify your Castle to defeat the Crusade!' +
+        '</div>'
+      : '';
 
     if (allDone && pet && pet.resolved) {
-      content.innerHTML =
+      content.innerHTML = excommNotice +
         '<div class="court-done-card">' +
           '<h3 class="petition-title">The Hall Falls Quiet</h3>' +
           '<p class="petition-text">All ' + state.petitions.length + ' petitions for ' + KC.WorldData.SEASONS[state.seasonIndex] + ' ' + state.year + ' have been sealed. Manage your Castle Yard or Realm Map, then click <strong>End Season</strong>.</p>' +
@@ -311,7 +350,7 @@
       if (pet.folklore) tags += '<span class="tag-pill folklore">Folklore</span>';
       if (pet.chain) tags += '<span class="tag-pill">Chronicle Chain · Stage ' + pet.stage + '</span>';
 
-      content.innerHTML =
+      content.innerHTML = excommNotice +
         '<article class="petition-card">' +
           '<div class="portrait-frame">' +
             '<div class="portrait-img-box" id="active-portrait-box"><img src="' + esc(pet.portrait) + '" alt="' + esc(pet.speakerTitle) + '" class="pixel-art"></div>' +
@@ -391,10 +430,44 @@
   function getTileSpritePath(grid, r, c) {
     var cell = grid[r][c];
     if (cell.type === 'keep') return './assets/tiles/grass.png';
-    if (cell.underConstruction) return './assets/tiles/scaffolding.png';
     if (cell.type === 'grass') return ((r + c) % 2 === 0) ? './assets/tiles/grass.png' : './assets/tiles/grass_alt.png';
     if (cell.type === 'wall') return './assets/tiles/wall_' + KC.Castle.getWallMask(grid, r, c) + '.png';
     return './assets/tiles/' + cell.type + '.png';
+  }
+
+  function renderToolInfoCard(state) {
+    var card = $('tool-info-card');
+    if (!card) return;
+    var thumbs = {
+      wall: './assets/tiles/wall_10.png',
+      tower: './assets/tiles/tower.png',
+      gatehouse: './assets/tiles/gatehouse.png',
+      moat: './assets/tiles/moat.png',
+      granary: './assets/tiles/granary.png',
+      barracks: './assets/tiles/barracks.png',
+      demolish: './assets/tiles/rubble.png'
+    };
+    if (selectedTool === 'demolish') {
+      card.innerHTML =
+        '<img src="' + thumbs.demolish + '" alt="" class="tool-info-icon pixel-art">' +
+        '<div class="tool-info-text">' +
+          '<strong>Salvage / Clear Rubble</strong>' +
+          'Click any damaged rubble tile (6 Gold) to clear it after a siege, or click any non-Keep building to dismantle it and recover 50% of its Stone &amp; Timber.' +
+        '</div>';
+      return;
+    }
+    var st = KC.Castle.STRUCTURES[selectedTool];
+    if (!st) return;
+    var house = KC.Game.getHouse(state);
+    var workPerSeason = Math.max(1, Math.round(state.manpower.builders * 2.2 * (house.mods.masonrySpeed || 1.0)));
+    var estSeasons = state.manpower.builders > 0 ? Math.max(1, Math.ceil(st.work / workPerSeason)) : '∞ (Assign Builders)';
+    card.innerHTML =
+      '<img src="' + thumbs[selectedTool] + '" alt="' + esc(st.name) + '" class="tool-info-icon pixel-art">' +
+      '<div class="tool-info-text">' +
+        '<strong>' + esc(st.name) + ' — ' + st.cost.gold + 'g · ' + st.cost.stone + ' Stone · ' + st.cost.timber + ' Wood</strong>' +
+        '<div>' + esc(st.desc) + ' <em>(Build time: ~' + estSeasons + (typeof estSeasons === 'number' ? (estSeasons === 1 ? ' season' : ' seasons') : '') + ')</em></div>' +
+        '<div style="margin-top:3px;color:var(--ink-muted);">' + esc(st.tip || '') + '</div>' +
+      '</div>';
   }
 
   function renderCastle(state) {
@@ -431,7 +504,7 @@
       upBtn.disabled = !KC.Castle.canAfford(state.resources, nxt.cost);
     }
 
-    // Render 100 cells + 2x2 Keep overlay
+    // Render 100 cells + 2x2 Keep overlay (under-construction shows target building beneath timber scaffolding!)
     var html = '';
     for (var r = 0; r < KC.Castle.GRID_SIZE; r++) {
       for (var c = 0; c < KC.Castle.GRID_SIZE; c++) {
@@ -440,13 +513,18 @@
         var cls = 'c-tile';
         if (analysis.enclosedKeys[key]) cls += ' enclosed';
         else if (analysis.breachKeys[key]) cls += ' breach';
+        if (cell.underConstruction && cell.type !== 'keep') cls += ' under-build';
         var bg = getTileSpritePath(grid, r, c);
-        var bar = '';
+        var overlay = '';
         if (cell.underConstruction && cell.type !== 'keep') {
-          var p = Math.min(100, Math.round((cell.workDone / Math.max(1, cell.workRequired)) * 100));
-          bar = '<div class="scaffold-bar"><div class="scaffold-fill" style="width:' + p + '%"></div></div>';
+          var p = Math.min(99, Math.round((cell.workDone / Math.max(1, cell.workRequired)) * 100));
+          overlay = '<div class="scaffold-overlay"></div>' +
+            '<span class="scaffold-pct">' + p + '%</span>' +
+            '<div class="scaffold-bar"><div class="scaffold-fill" style="width:' + p + '%"></div></div>';
         }
-        html += '<button type="button" class="' + cls + '" data-r="' + r + '" data-c="' + c + '" style="background-image:url(\'' + bg + '\')" aria-label="Tile ' + r + ',' + c + ' ' + cell.type + '">' + bar + '</button>';
+        var labelType = (KC.Castle.STRUCTURES[cell.type] ? KC.Castle.STRUCTURES[cell.type].name : cell.type) +
+                        (cell.underConstruction ? ' (Under Construction)' : '');
+        html += '<button type="button" class="' + cls + '" data-r="' + r + '" data-c="' + c + '" style="background-image:url(\'' + bg + '\')" title="' + esc(labelType) + '" aria-label="Tile ' + r + ',' + c + ' ' + esc(labelType) + '">' + overlay + '</button>';
       }
     }
 
@@ -473,12 +551,12 @@
 
     // Palette
     var tools = [
-      { id: 'wall', thumb: './assets/tiles/wall_10.png', name: 'Curtain Wall', cost: '12g 14s 4t' },
-      { id: 'tower', thumb: './assets/tiles/tower.png', name: 'Corner Tower', cost: '28g 24s 8t' },
-      { id: 'gatehouse', thumb: './assets/tiles/gatehouse.png', name: 'Gatehouse', cost: '32g 22s 14t' },
-      { id: 'moat', thumb: './assets/tiles/moat.png', name: 'Water Moat', cost: '18g 4s 6t' },
-      { id: 'granary', thumb: './assets/tiles/granary.png', name: 'Granary', cost: '24g 8s 18t' },
-      { id: 'barracks', thumb: './assets/tiles/barracks.png', name: 'Barracks', cost: '30g 14s 18t' },
+      { id: 'wall', thumb: './assets/tiles/wall_10.png', name: 'Curtain Wall', cost: '12g 14s 4w' },
+      { id: 'tower', thumb: './assets/tiles/tower.png', name: 'Corner Tower', cost: '28g 24s 8w' },
+      { id: 'gatehouse', thumb: './assets/tiles/gatehouse.png', name: 'Gatehouse', cost: '32g 22s 14w' },
+      { id: 'moat', thumb: './assets/tiles/moat.png', name: 'Water Moat', cost: '18g 4s 6w' },
+      { id: 'granary', thumb: './assets/tiles/granary.png', name: 'Granary', cost: '24g 8s 18w' },
+      { id: 'barracks', thumb: './assets/tiles/barracks.png', name: 'Barracks', cost: '30g 14s 18w' },
       { id: 'demolish', thumb: './assets/tiles/rubble.png', name: 'Salvage / Clear', cost: '50% / 6g' }
     ];
     var pal = $('build-palette');
@@ -493,12 +571,10 @@
         selectedTool = b.getAttribute('data-tool');
         KC.Audio.play('click');
         renderCastle(state);
-        var info = KC.Castle.STRUCTURES[selectedTool];
-        $('castle-preview-bar').textContent = info
-          ? info.name + ': ' + info.desc
-          : 'Salvage / Clear: Click rubble to clear (6 Gold), or any non-Keep building to salvage 50% Stone & Timber.';
       });
     });
+
+    renderToolInfoCard(state);
 
     // Manpower slider
     $('mp-builders').textContent = state.manpower.builders;
@@ -511,14 +587,14 @@
 
     // Architecture Breakdown
     $('castle-breakdown').innerHTML =
-      '<h3 class="panel-heading">Architectural Standing</h3>' +
+      '<h3 class="panel-heading">3. Siege Readiness Breakdown</h3>' +
       '<div class="breakdown-grid">' +
         '<span>Base Masonry: <strong>+' + analysis.baseDefense + '</strong></span>' +
         '<span>Enclosure Bonus: <strong>+' + analysis.enclosureBonus + '</strong></span>' +
         '<span>Flanking Towers: <strong>+' + analysis.flankingBonus + '</strong></span>' +
         '<span>Exterior Moats: <strong>+' + analysis.moatBonus + '</strong></span>' +
         '<span>Spoilage Cut: <strong>-' + Math.round(analysis.spoilageReduction * 100) + '%</strong></span>' +
-        '<span>Active Scaffolds: <strong>' + analysis.constructionCount + '</strong></span>' +
+        '<span>Under Construction: <strong>' + analysis.constructionCount + '</strong></span>' +
       '</div>';
   }
 
@@ -697,10 +773,28 @@
     var selProv = state.provinces[selectedProvinceId];
     var claimValid = selProv && selProv.owner !== 'player' && !selProv.claim && state.meters.favor >= 45 && !state.papal.excommunicated;
 
+    var papalStatusBox = '';
+    if (state.papal.excommunicated) {
+      papalStatusBox = '<div class="warning-box" style="margin:0.35rem 0 0.5rem;">' +
+        '<strong>EXCOMMUNICATED:</strong> Each season you lose <strong>-4 Loyalty</strong> &amp; <strong>-3 Morale</strong>, rivals turn hostile, and ' +
+        (state.papal.crusadeDefeated
+          ? 'you already shattered the Papal Crusade (Iron Usurper path unlocked!).'
+          : (state.papal.crusadeEta > 0
+              ? 'a <strong>Papal Crusade arrives in ' + state.papal.crusadeEta + ' season(s)</strong>.'
+              : 'a Papal Crusade looms!')) +
+        ' Click <strong>Beg Absolution</strong> below to reconcile with Rome, or defeat the Crusade at your walls!' +
+      '</div>';
+    } else if (state.papal.warned) {
+      papalStatusBox = '<div class="warning-box" style="margin:0.35rem 0 0.5rem;">' +
+        '<strong>PAPAL WARNING:</strong> Favor is below 30. Dropping below 15 triggers Excommunication (-4 Loyalty &amp; -3 Morale/season + Papal Crusade).' +
+      '</div>';
+    }
+
     box.innerHTML =
       '<h3 class="panel-heading">Papal Envoy (' + (state.turnActions.papalUsed ? 'Sent' : '1 Action Ready') + ')</h3>' +
       '<p class="muted-text">Papal Favor: <strong>' + state.meters.favor + '/100</strong>' +
         (state.papal.excommunicated ? ' — <strong style="color:#8f2a2d">EXCOMMUNICATED!</strong>' : '') + '</p>' +
+      papalStatusBox +
       '<div class="action-btn-grid">' +
         '<button type="button" class="btn btn-sm btn-secondary" data-papal="tithe"' + dis + '>Tithe (' + KC.Game.getChurchCost(state, 60) + 'g → +11)</button>' +
         '<button type="button" class="btn btn-sm btn-secondary" data-papal="monastery"' + dis + '>Priory (' + KC.Game.getChurchCost(state, 95) + 'g/18s → +18)</button>' +
@@ -823,45 +917,119 @@
     }
   }
 
+  function buildSiegeMiniGridHtml(state, siege, analysis) {
+    var grid = state.castle.grid;
+    var plan = siege.plan || KC.Castle.computeSiegePlan(grid, siege.isCrusade);
+    var pathMap = {};
+    var enemyMap = {};
+    var impactMap = {};
+    var towerFireMap = {};
+    var gateSallyMap = {};
+
+    var progressFrac = siege.resolved
+      ? (siege.outcome === 'lost' ? 1.0 : 0.45)
+      : Math.min(1.0, (siege.beat / siege.maxBeats));
+
+    plan.columns.forEach(function (col) {
+      var stopIdx = col.blockedAt ? Math.max(0, col.blockedAt.pathIndex - 1) : Math.max(0, col.path.length - 2);
+      var curIdx = Math.min(stopIdx, Math.max(0, Math.round(stopIdx * progressFrac)));
+      for (var i = 0; i <= curIdx && i < col.path.length; i++) {
+        pathMap[col.path[i].r + ',' + col.path[i].c] = true;
+      }
+      if (col.path[curIdx] && (!siege.resolved || siege.outcome === 'lost')) {
+        enemyMap[col.path[curIdx].r + ',' + col.path[curIdx].c] = true;
+      }
+      if (col.blockedAt) {
+        impactMap[col.blockedAt.r + ',' + col.blockedAt.c] = true;
+      }
+    });
+
+    if (siege.lastOrder === 'pitch' || siege.beat >= 2) {
+      plan.activeTowers.forEach(function (t) { towerFireMap[t.r + ',' + t.c] = true; });
+    }
+    if (siege.lastOrder === 'sally') {
+      plan.activeGates.forEach(function (g) { gateSallyMap[g.r + ',' + g.c] = true; });
+    }
+
+    var tiles = '';
+    for (var r = 0; r < KC.Castle.GRID_SIZE; r++) {
+      for (var c = 0; c < KC.Castle.GRID_SIZE; c++) {
+        var key = r + ',' + c;
+        var cls = 'sm-tile';
+        if (pathMap[key]) cls += ' sm-path';
+        if (enemyMap[key]) cls += ' sm-enemy';
+        if (impactMap[key]) cls += ' sm-impact';
+        if (towerFireMap[key]) cls += ' sm-tower-fire';
+        if (gateSallyMap[key]) cls += ' sm-gate-sally';
+        var bg = getTileSpritePath(grid, r, c);
+        tiles += '<div class="' + cls + '" style="background-image:url(\'' + bg + '\')"></div>';
+      }
+    }
+    tiles += '<img src="./assets/tiles/keep_' + analysis.keepTier + '.png" alt="Keep" class="keep-overlay pixel-art">';
+    return '<div class="siege-mini-wrap">' +
+      '<div class="siege-mini-grid">' + tiles + '</div>' +
+      '<div class="siege-mini-legend">' +
+        '<span>⚔ Enemy Rams</span>' +
+        '<span>🟧 Wall Under Fire</span>' +
+        (plan.activeTowers.length ? '<span>🟨 ' + plan.activeTowers.length + ' Tower(s)</span>' : '') +
+        (plan.exposedColumns > 0 ? '<span style="color:#ff8f7a">⚠ ' + plan.exposedColumns + ' Open Gap(s)!</span>' : '<span style="color:#9ce070">✓ Walls Sealed</span>') +
+      '</div>' +
+    '</div>';
+  }
+
   function renderSiegeModal(state) {
     var s = state.activeSiege;
     if (!s) return;
     var analysis = KC.Castle.analyze(state.castle.grid);
-    $('siege-title').textContent = (s.isCrusade ? '✝ PAPAL CRUSADE AT YOUR GATES!' : '⚔ SIEGE OF CROWN MARCH!') + ' — Beat ' + Math.min(s.beat, s.maxBeats) + '/' + s.maxBeats;
+    var prefix = s.isDrill ? '⚔ MOCK SIEGE DRILL' : (s.isCrusade ? '✝ PAPAL CRUSADE AT YOUR GATES!' : '⚔ SIEGE OF CROWN MARCH!');
+    $('siege-title').textContent = prefix + ' — Beat ' + Math.min(s.beat, s.maxBeats) + '/' + s.maxBeats;
 
     var strPct = Math.round((s.strength / Math.max(1, s.initialStrength)) * 100);
-    var body =
-      '<div class="siege-bars">' +
-        '<div class="siege-meter-box"><strong>' + esc(s.attackerName) + '</strong><div>Strength: ' + s.strength + ' / ' + s.initialStrength + '</div>' +
-          '<div class="meter-track" style="width:100%;margin-top:4px;"><div class="meter-fill" style="width:' + strPct + '%;background:#cf4646"></div></div></div>' +
-        '<div class="siege-meter-box"><strong>Wall Integrity (Breach Risk)</strong><div>Breach: ' + s.breachProgress + '%</div>' +
-          '<div class="meter-track" style="width:100%;margin-top:4px;"><div class="meter-fill" style="width:' + s.breachProgress + '%;background:#e69b38"></div></div></div>' +
-      '</div>' +
-      '<p style="margin:0 0 0.5rem;font-size:0.9rem;color:#e4d4b0;">Defense: <strong>' + analysis.totalDefense + '</strong> · Garrison: <strong>' + state.manpower.garrison + '</strong> · ' +
-        (analysis.keepEnclosed ? 'Enclosure Sealed ✓' : 'Walls Unenclosed ⚠') + ' · ' +
-        (analysis.gateSallyReady ? 'Gatehouse Sally Ready ✓' : 'No Gatehouse Sally') + '</p>' +
-      '<div class="siege-log">' + s.log.map(function (l) { return '<div>• ' + esc(l) + '</div>'; }).join('') + '</div>';
+    var miniGrid = buildSiegeMiniGridHtml(state, s, analysis);
+
+    var rightCol =
+      '<div>' +
+        '<div class="siege-bars">' +
+          '<div class="siege-meter-box"><strong>' + esc(s.attackerName) + '</strong><div>Strength: ' + s.strength + ' / ' + s.initialStrength + '</div>' +
+            '<div class="meter-track" style="width:100%;margin-top:4px;"><div class="meter-fill" style="width:' + strPct + '%;background:#cf4646"></div></div></div>' +
+          '<div class="siege-meter-box"><strong>Keep Breach Risk</strong><div>Breach: ' + s.breachProgress + '%</div>' +
+            '<div class="meter-track" style="width:100%;margin-top:4px;"><div class="meter-fill" style="width:' + s.breachProgress + '%;background:#e69b38"></div></div></div>' +
+        '</div>' +
+        '<p style="margin:0 0 0.5rem;font-size:0.9rem;color:#e4d4b0;">Defense: <strong>' + analysis.totalDefense + '</strong> · Garrison: <strong>' + state.manpower.garrison + '</strong> · ' +
+          (analysis.keepEnclosed ? 'Enclosure Sealed ✓' : 'Walls Unenclosed ⚠') + ' · ' +
+          (analysis.gateSallyReady ? 'Gatehouse Sally Ready ✓' : 'No Gatehouse Sally') + '</p>' +
+        '<div class="siege-log">' + s.log.map(function (l) { return '<div>• ' + esc(l) + '</div>'; }).join('') + '</div>';
 
     if (!s.resolved) {
-      body += '<div class="siege-orders">' +
+      rightCol += '<div class="siege-orders">' +
         '<button type="button" class="btn btn-primary" data-sorder="sally">Sally Out ' + (analysis.gateSallyReady ? '(Gate Bonus!)' : '(Risky)') + '</button>' +
-        '<button type="button" class="btn btn-gold" data-sorder="pitch"' + (state.resources.timber < 10 ? ' disabled' : '') + '>Pour Boiling Pitch (-10 Timber)</button>' +
+        '<button type="button" class="btn btn-gold" data-sorder="pitch"' + (!s.isDrill && state.resources.timber < 10 ? ' disabled' : '') + '>Tower Volley &amp; Pitch' + (s.isDrill ? '' : ' (-10 Wood)') + '</button>' +
         '<button type="button" class="btn btn-secondary" data-sorder="hold">Hold the Ramparts</button>' +
-        (s.isCrusade
-          ? '<button type="button" class="btn btn-ghost" disabled>Crusade Refuses Tribute</button>'
-          : '<button type="button" class="btn btn-ghost" data-sorder="parley"' + (state.resources.gold < s.tributeCost ? ' disabled' : '') + '>Parley &amp; Pay Tribute (' + s.tributeCost + 'g)</button>') +
+        (s.isDrill
+          ? '<button type="button" class="btn btn-ghost" id="btn-siege-cancel-drill">End Mock Drill</button>'
+          : (s.isCrusade
+              ? '<button type="button" class="btn btn-ghost" disabled>Crusade Refuses Tribute</button>'
+              : '<button type="button" class="btn btn-ghost" data-sorder="parley"' + (state.resources.gold < s.tributeCost ? ' disabled' : '') + '>Parley &amp; Pay Tribute (' + s.tributeCost + 'g)</button>')) +
       '</div>';
     }
-    $('siege-body').innerHTML = body;
+    rightCol += '</div>';
+
+    $('siege-body').innerHTML = '<div class="siege-grid-layout">' + miniGrid + rightCol + '</div>';
     $('siege-foot').innerHTML = s.resolved
-      ? '<button type="button" class="btn btn-gold" id="btn-siege-done">Return to Keep</button>'
-      : '<span style="font-size:0.86rem;color:#c5bba5;">Choose your tactical order for Beat ' + s.beat + '.</span>';
+      ? '<button type="button" class="btn btn-gold" id="btn-siege-done">Return to Castle Yard</button>'
+      : '<span style="font-size:0.86rem;color:#c5bba5;">Your 10×10 layout is fighting live on the left! Choose your order for Beat ' + s.beat + '.</span>';
 
     $('siege-body').querySelectorAll('[data-sorder]').forEach(function (b) {
       b.addEventListener('click', function () {
         KC.Game.resolveSiegeOrder(b.getAttribute('data-sorder'));
       });
     });
+    if ($('btn-siege-cancel-drill')) {
+      $('btn-siege-cancel-drill').addEventListener('click', function () {
+        KC.Game.dismissSiege();
+        closeModals();
+      });
+    }
     if ($('btn-siege-done')) {
       $('btn-siege-done').addEventListener('click', function () {
         KC.Game.dismissSiege();
@@ -950,7 +1118,6 @@
 
   // ================= SECRET TRIGGERS (DESKTOP + MOBILE) =================
   function bindSecretTriggers() {
-    // Desktop: type 'quicksilver' outside text inputs
     document.addEventListener('keydown', function (e) {
       var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
@@ -963,7 +1130,6 @@
       }
     });
 
-    // Mobile/Touch: tap 4 corner rivets (tl -> br -> tr -> bl within 6s), then long-press crown crest 2s
     document.querySelectorAll('.frame-rivet').forEach(function (rivet) {
       rivet.addEventListener('pointerdown', function () {
         var now = Date.now();
@@ -1004,7 +1170,6 @@
       crest.addEventListener('pointercancel', cancelHold);
     }
 
-    // Forbidden ledger buttons
     document.querySelectorAll('[data-cheat]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var msg = KC.Game.applySecretCheat(btn.getAttribute('data-cheat'));
@@ -1020,7 +1185,6 @@
 
   // ================= GLOBAL KEYBOARD SHORTCUTS & EVENT WIRING =================
   function bindEvents() {
-    // Unlock audio on first gesture
     var unlockOnce = function () {
       KC.Audio.unlock();
       document.removeEventListener('pointerdown', unlockOnce);
@@ -1038,6 +1202,7 @@
         showGameShell();
       }
     });
+    if ($('btn-title-guide')) $('btn-title-guide').addEventListener('click', function () { KC.Audio.play('parchment'); openModal('modal-guide'); });
     $('btn-hof').addEventListener('click', function () { KC.Audio.play('parchment'); openHallOfFame(); });
     $('btn-credits').addEventListener('click', function () { KC.Audio.play('parchment'); openModal('modal-credits'); });
 
@@ -1067,13 +1232,14 @@
         folkloreMode: newReignFolklore,
         seed: $('input-seed').value
       });
-      activeTab = 'court';
       closeModals();
       KC.Audio.play('horn');
       showGameShell();
     });
 
     // HUD buttons
+    if ($('btn-guide')) $('btn-guide').addEventListener('click', function () { KC.Audio.play('parchment'); openModal('modal-guide'); });
+    if ($('hud-papal-flag')) $('hud-papal-flag').addEventListener('click', function () { KC.Audio.play('parchment'); openModal('modal-guide'); });
     $('btn-mute').addEventListener('click', function () {
       KC.Audio.toggleMute();
       renderAll();
@@ -1099,17 +1265,28 @@
       $('btn-toggle-sidebar').textContent = sb.classList.contains('collapsed') ? 'Show Ledger' : 'Hide Ledger';
     });
 
-    // Court policy controls
+    // Court policy & quick market controls
     $('tax-controls').querySelectorAll('[data-tax]').forEach(function (b) {
       b.addEventListener('click', function () { KC.Game.setTaxRate(b.getAttribute('data-tax')); });
     });
     $('btn-brazier').addEventListener('click', function () { KC.Game.toggleWinterBraziers(); });
     $('btn-recruit-court').addEventListener('click', function () {
-      var r = KC.Game.recruitLevy();
-      if (!r.ok) showToastDeltas({});
+      KC.Game.recruitLevy();
+    });
+    document.querySelectorAll('[data-buy]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        KC.Audio.unlock();
+        KC.Game.marketBuy(b.getAttribute('data-buy'));
+      });
     });
 
     // Castle controls
+    if ($('btn-test-siege')) {
+      $('btn-test-siege').addEventListener('click', function () {
+        KC.Audio.unlock();
+        KC.Game.startPracticeSiege();
+      });
+    }
     $('btn-undo-castle').addEventListener('click', function () { KC.Game.undoLastCastleAction(); });
     $('btn-upgrade-keep').addEventListener('click', function () { KC.Game.startKeepUpgrade(); });
     $('mp-slider').addEventListener('input', function (e) {
@@ -1133,7 +1310,7 @@
       if (KC.Game.resumeReign()) {
         $('save-feedback').textContent = 'Loaded saved reign.';
         closeModals();
-        renderAll();
+        resetUiForReign();
       } else {
         $('save-feedback').textContent = 'No valid saved reign found.';
       }

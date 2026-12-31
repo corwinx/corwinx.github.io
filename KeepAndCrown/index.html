@@ -20,6 +20,7 @@
   <link rel="preload" as="image" href="./assets/tiles/grass.png">
   <link rel="preload" as="image" href="./assets/tiles/grass_alt.png">
   <link rel="preload" as="image" href="./assets/tiles/scaffolding.png">
+  <link rel="preload" as="image" href="./assets/tiles/scaffold_overlay.png">
   <link rel="preload" as="image" href="./assets/tiles/wall_0.png">
   <link rel="preload" as="image" href="./assets/tiles/wall_10.png">
   <link rel="preload" as="image" href="./assets/tiles/tower.png">
@@ -53,6 +54,7 @@
       <nav class="title-menu" aria-label="Main Menu">
         <button id="btn-new-reign" class="btn btn-primary btn-lg" type="button">NEW REIGN</button>
         <button id="btn-continue" class="btn btn-secondary btn-lg" type="button" disabled>CONTINUE</button>
+        <button id="btn-title-guide" class="btn btn-gold" type="button">HOW TO WIN &amp; GUIDE</button>
         <div class="title-menu-row">
           <button id="btn-hof" class="btn btn-ghost" type="button">HALL OF FAME</button>
           <button id="btn-credits" class="btn btn-ghost" type="button">CREDITS</button>
@@ -91,25 +93,25 @@
       </div>
 
       <div class="hud-resources" id="hud-resources" aria-label="Royal Stockpiles">
-        <div class="res-chip" title="Gold Treasury"><span class="res-ico ico-gold">G</span><span id="res-gold" class="res-val">0</span></div>
-        <div class="res-chip" title="Granary Food"><span class="res-ico ico-food">F</span><span id="res-food" class="res-val">0</span></div>
-        <div class="res-chip" title="Quarried Stone"><span class="res-ico ico-stone">S</span><span id="res-stone" class="res-val">0</span></div>
-        <div class="res-chip" title="Seasoned Timber"><span class="res-ico ico-timber">T</span><span id="res-timber" class="res-val">0</span></div>
-        <div class="res-chip" title="Manpower (Builders / Garrison)"><span class="res-ico ico-men">M</span><span id="res-men" class="res-val">0/0</span></div>
+        <div class="res-chip" title="Gold Treasury — used for building, diplomacy, troops & tithes"><span class="res-ico ico-gold">G</span><span class="res-lbl">Gold</span><span id="res-gold" class="res-val">0</span></div>
+        <div class="res-chip" title="Granary Food — feeds your realm & army; Winter burns extra!"><span class="res-ico ico-food">F</span><span class="res-lbl">Food</span><span id="res-food" class="res-val">0</span></div>
+        <div class="res-chip" title="Quarried Stone — builds Curtain Walls, Towers, Gatehouses & Keep upgrades"><span class="res-ico ico-stone">S</span><span class="res-lbl">Stone</span><span id="res-stone" class="res-val">0</span></div>
+        <div class="res-chip" title="Seasoned Timber — builds Granaries, Barracks, scaffolding & boiling pitch"><span class="res-ico ico-timber">T</span><span class="res-lbl">Wood</span><span id="res-timber" class="res-val">0</span></div>
+        <div class="res-chip" title="Manpower split: Builders (construct castle) / Garrison (defend & invade)"><span class="res-ico ico-men">M</span><span class="res-lbl">B/G</span><span id="res-men" class="res-val">0/0</span></div>
       </div>
 
       <div class="hud-meters" aria-label="Realm Standing">
-        <div class="meter-chip" title="Peasant Morale">
+        <div class="meter-chip" title="Peasant Morale — hits 0 and peasants revolt! Boosts levy growth when high.">
           <span class="meter-lbl">Morale</span>
           <div class="meter-track"><div id="bar-morale" class="meter-fill fill-morale"></div></div>
           <span id="val-morale" class="meter-num">60</span>
         </div>
-        <div class="meter-chip" title="Noble Loyalty">
+        <div class="meter-chip" title="Noble Loyalty — hits 0 and barons stage a coup!">
           <span class="meter-lbl">Loyalty</span>
           <div class="meter-track"><div id="bar-loyalty" class="meter-fill fill-loyalty"></div></div>
           <span id="val-loyalty" class="meter-num">60</span>
         </div>
-        <div class="meter-chip" title="Papal Favor">
+        <div class="meter-chip" title="Papal Favor — >=70 needed for Anointed Victory; <15 triggers Excommunication & Crusade!">
           <span class="meter-lbl">Rome</span>
           <div class="meter-track"><div id="bar-favor" class="meter-fill fill-favor"></div></div>
           <span id="val-favor" class="meter-num">50</span>
@@ -117,6 +119,7 @@
       </div>
 
       <div class="hud-actions">
+        <button id="btn-guide" class="icon-btn" type="button" title="How to Win &amp; Royal Guide" aria-label="How to Win and Royal Guide">?</button>
         <button id="btn-hearth" class="icon-btn" type="button" title="Toggle Hearth Crackle" aria-label="Toggle Hearth Crackle">🔥</button>
         <button id="btn-mute" class="icon-btn" type="button" title="Mute / Unmute Audio" aria-label="Mute or Unmute Audio">🔊</button>
         <button id="btn-menu" class="icon-btn" type="button" title="Save &amp; Menu" aria-label="Save and Menu">☰</button>
@@ -157,19 +160,25 @@
             <div id="wax-seal-fx" class="wax-seal-fx hidden" aria-hidden="true">SEALED</div>
           </div>
 
-          <!-- CROWN POLICY STRIP -->
+          <!-- CROWN POLICY & MARKET BARTER STRIP -->
           <div class="policy-strip parchment-panel">
             <div class="policy-group">
               <span class="policy-label">Crown Tax:</span>
               <div class="segmented" id="tax-controls" role="group" aria-label="Tax Rate">
-                <button type="button" class="seg-btn" data-tax="light">Light (+Morale)</button>
-                <button type="button" class="seg-btn active" data-tax="normal">Normal</button>
-                <button type="button" class="seg-btn" data-tax="heavy">Heavy (+Gold)</button>
+                <button type="button" class="seg-btn" data-tax="light" title="Lower gold taxes, raises Peasant Morale +3/season">Light (+Morale)</button>
+                <button type="button" class="seg-btn active" data-tax="normal" title="Balanced taxes, no morale change">Normal</button>
+                <button type="button" class="seg-btn" data-tax="heavy" title="+32% gold taxes, lowers Peasant Morale -5/season">Heavy (+Gold)</button>
               </div>
             </div>
             <div class="policy-group">
-              <button type="button" id="btn-brazier" class="btn btn-sm btn-secondary">Winter Braziers: OFF</button>
+              <button type="button" id="btn-brazier" class="btn btn-sm btn-secondary" title="In Winter, mortar freezes unless you pay 35g + 15 Wood to heat braziers">Winter Braziers: OFF</button>
               <button type="button" id="btn-recruit-court" class="btn btn-sm btn-primary">Recruit +10 Levy</button>
+            </div>
+            <div class="policy-group market-barter">
+              <span class="policy-label">Quick Market:</span>
+              <button type="button" class="btn btn-sm btn-secondary" data-buy="food" title="Buy 60 Food for 45 Gold">+60 Food (45g)</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-buy="stone" title="Buy 30 Stone for 40 Gold">+30 Stone (40g)</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-buy="timber" title="Buy 30 Timber for 35 Gold">+30 Wood (35g)</button>
             </div>
           </div>
           <div id="intel-strip" class="intel-strip hidden"></div>
@@ -186,6 +195,7 @@
                   <span id="castle-gate-pill" class="sub-pill">No Gatehouse</span>
                 </div>
                 <div class="castle-quick-actions">
+                  <button type="button" id="btn-test-siege" class="btn btn-sm btn-primary" title="Run a safe Mock Siege on your exact 10x10 layout to test walls, towers, moats, and gaps!">⚔ Test Layout</button>
                   <button type="button" id="btn-undo-castle" class="btn btn-sm btn-secondary" disabled>Undo Last</button>
                   <button type="button" id="btn-upgrade-keep" class="btn btn-sm btn-gold">Upgrade Keep</button>
                 </div>
@@ -194,18 +204,20 @@
               <div id="castle-grid" class="castle-grid" role="grid" aria-label="10 by 10 Castle Yard"></div>
 
               <div id="castle-preview-bar" class="castle-preview-bar parchment-panel">
-                Select a structure below, then tap or click a grass tile on the 10×10 yard.
+                Select a structure on the right to see what it does, then click any grass tile to build.
               </div>
             </div>
 
             <aside class="castle-controls">
               <div class="parchment-panel">
-                <h3 class="panel-heading">Masonry Palette</h3>
+                <h3 class="panel-heading">1. Pick a Structure to Build</h3>
                 <div id="build-palette" class="build-palette"></div>
+                <div id="tool-info-card" class="tool-info-card"></div>
               </div>
 
               <div class="parchment-panel">
-                <h3 class="panel-heading">Manpower Assignment</h3>
+                <h3 class="panel-heading">2. Split Builders vs. Garrison</h3>
+                <p class="muted-text" style="margin-top:0;"><strong>Builders</strong> finish scaffolding each season; <strong>Garrison</strong> defends walls &amp; invades rivals.</p>
                 <div class="manpower-row">
                   <span>Builders: <strong id="mp-builders">18</strong></span>
                   <span>Garrison: <strong id="mp-garrison">30</strong></span>
@@ -415,6 +427,40 @@
       </div>
       <div class="modal-foot">
         <button type="button" class="btn btn-primary" data-close-modal>Close</button>
+      </div>
+    </div>
+
+    <!-- ROYAL GUIDE & WIN CONDITIONS MODAL -->
+    <div id="modal-guide" class="modal-card parchment-modal hidden">
+      <div class="modal-head">
+        <h2>Royal Guide — How to Win &amp; Survive</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <h3 class="panel-heading">Two Paths to Victory</h3>
+        <ul class="guide-list">
+          <li><strong>1. The Anointed Sovereign (Pious Crown):</strong> Control at least <strong>5 of 7 provinces</strong>, upgrade your <strong>Central Keep to Tier III</strong>, and hold <strong>Papal Favor ≥ 70</strong> (not excommunicated).</li>
+          <li><strong>2. The Iron Usurper (Defy Rome):</strong> Control at least <strong>5 of 7 provinces</strong>, upgrade your <strong>Central Keep to Tier III</strong>, survive <strong>Excommunication</strong>, and <strong>defeat the Papal Crusade</strong> at your castle walls.</li>
+        </ul>
+        <h3 class="panel-heading">Why Your 10×10 Castle Matters</h3>
+        <ul class="guide-list">
+          <li><strong>Live Siege Defense:</strong> When rival lords or a Papal Crusade attack your capital, enemy rams physically march across your 10×10 layout toward your Keep!</li>
+          <li><strong>Close the Wall Loop:</strong> Surrounding your Keep with Curtain Walls (+ a Gatehouse) seals the courtyard, granting a massive <strong>Enclosure Defense Bonus</strong>, blocking enemy rams, and cutting border raid losses in half.</li>
+          <li><strong>Corner Towers &amp; Moats:</strong> Towers next to walls add flanking arrow fire during sieges; Moats directly outside walls slow enemy rams and reduce rubble damage.</li>
+          <li><strong>Granaries &amp; Barracks:</strong> Granaries preserve Autumn harvests against Winter famine; Barracks increase your Manpower cap and battle morale.</li>
+          <li><strong>Test Anytime:</strong> Click <strong>⚔ Test Layout</strong> in the Castle Yard to run a safe mock siege against your current design!</li>
+        </ul>
+        <h3 class="panel-heading">Papal Favor &amp; Excommunication</h3>
+        <ul class="guide-list">
+          <li><strong>Papal Warning (Favor &lt; 30):</strong> Rome formally warns you to mend your ways (send Tithes or fund a Priory).</li>
+          <li><strong>Excommunicated (Favor &lt; 15):</strong> Cast out from the Church! Every season you lose <strong>-4 Noble Loyalty</strong> and <strong>-3 Peasant Morale</strong>, rival lords turn hostile and raid freely, you cannot request Papal Claims, and a <strong>Papal Crusade</strong> marches on your castle in 3–5 seasons.</li>
+          <li><strong>Two Ways Out:</strong> Pay for <strong>Beg Absolution</strong> in the Realm Map → Papal Envoy panel to lift Excommunication and recall the Crusade — OR fortify your walls and <strong>defeat the Crusade</strong> in battle to qualify for <strong>The Iron Usurper</strong> victory!</li>
+        </ul>
+        <h3 class="panel-heading">Four Ways a Reign Falls</h3>
+        <p class="muted-text" style="color:var(--ink);">Your reign ends if your <strong>Keep falls in a siege</strong>, <strong>Peasant Morale hits 0</strong> (uprising), <strong>Noble Loyalty hits 0</strong> (coup), or you miss <strong>4 Crown Debt interest payments</strong> (garrison mutiny).</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-primary" data-close-modal>Back to the Realm</button>
       </div>
     </div>
 
