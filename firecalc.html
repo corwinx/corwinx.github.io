@@ -831,6 +831,30 @@
       border-radius: 2px;
     }
 
+    .legend-clip-btn {
+      margin-left: auto;
+      appearance: none;
+      border: 1px solid var(--border-accent);
+      background: var(--cyan-soft);
+      color: var(--cyan-ink);
+      border-radius: 6px;
+      padding: 0.2rem 0.55rem;
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+
+    .legend-clip-btn:hover {
+      background: var(--cyan);
+      color: #06101B;
+    }
+
+    [data-theme="light"] .legend-clip-btn:hover {
+      color: #FFFFFF;
+    }
+
     /* Insights Grid */
     .insights-grid {
       display: grid;
@@ -1448,6 +1472,11 @@
               <input id="chk-earliest-fail" type="checkbox" checked>
               <span>Earliest Failure</span>
             </label>
+            <div class="segmented" role="group" aria-label="Chart Y-axis scale">
+              <button type="button" data-scale="auto" class="seg-btn is-active" title="Focus on core distribution when P90 goes parabolic">Auto</button>
+              <button type="button" data-scale="full" class="seg-btn" title="Tight linear scale including full P90">Full</button>
+              <button type="button" data-scale="log" class="seg-btn" title="Logarithmic scale for exponential compounding">Log</button>
+            </div>
             <div class="segmented" role="group" aria-label="Chart dollar basis">
               <button type="button" data-basis="real" class="seg-btn is-active">Today's $</button>
               <button type="button" data-basis="nominal" class="seg-btn">Future $</button>
@@ -1666,6 +1695,7 @@
       let state = makeDefaults('CA');
       let theme = 'dark';
       let activeTab = 'fan'; // 'fan' | 'accounts'
+      let scaleMode = 'auto'; // 'auto' | 'full' | 'log'
       let showEarliestFail = true;
       let showAccounts = false;
       let activePreset = 'standard';
@@ -2278,6 +2308,15 @@
         };
       }
 
+      function setScaleMode(nextMode) {
+        if (!['auto', 'full', 'log'].includes(nextMode) || scaleMode === nextMode) return;
+        scaleMode = nextMode;
+        document.querySelectorAll('[data-scale]').forEach(btn => {
+          btn.classList.toggle('is-active', btn.dataset.scale === scaleMode);
+        });
+        if (simResults) renderChart();
+      }
+
       function renderChart() {
         const r = simResults;
         if (!r) return;
@@ -2297,7 +2336,7 @@
         const colors = getChartColors();
         const reg = getRegion();
         const years = state.years;
-        const pad = { top: 18, right: 16, bottom: 32, left: 66 };
+        const pad = { top: 18, right: 16, bottom: 32, left: 62 };
         const plotW = width - pad.left - pad.right;
         const plotH = height - pad.top - pad.bottom;
 
@@ -2305,17 +2344,33 @@
         const series = isReal ? r.real : r.nominal;
         const ledger = r.repRun.ledger;
 
-        // Compute nice Y max
-        let rawMax = Math.max(r.totalNow, 10000);
+        const fmtAxis = (val) => {
+          const abs = Math.abs(val);
+          const trim = (n) => Number(n.toFixed(1)).toString();
+          if (abs >= 1e9) return `${reg.symbol}${trim(val / 1e9)}B`;
+          if (abs >= 1e6) return `${reg.symbol}${trim(val / 1e6)}M`;
+          if (abs >= 1e3) return `${reg.symbol}${trim(val / 1e3)}k`;
+          return `${reg.symbol}${Math.round(val)}`;
+        };
+
+        // Measure distribution peaks
+        let peakP50 = r.totalNow;
+        let peakP75 = r.totalNow;
+        let peakP90 = r.totalNow;
+        let fullMax = Math.max(r.totalNow, 10000);
+
         if (activeTab === 'fan') {
           for (let i = 0; i <= years; i++) {
-            if (series.p90[i] > rawMax) rawMax = series.p90[i];
+            if (series.p50[i] > peakP50) peakP50 = series.p50[i];
+            if (series.p75[i] > peakP75) peakP75 = series.p75[i];
+            if (series.p90[i] > peakP90) peakP90 = series.p90[i];
           }
+          fullMax = Math.max(peakP90, r.totalNow, 10000);
         } else {
           for (let i = 0; i < ledger.length; i++) {
             const d = isReal ? (ledger[i].endDeflator || 1) : 1;
             const v = ledger[i].endBal / d;
-            if (v > rawMax) rawMax = v;
+            if (v > fullMax) fullMax = v;
           }
         }
 
@@ -2323,22 +2378,71 @@
           const rough = maxVal / 4;
           const pow = Math.pow(10, Math.floor(Math.log10(Math.max(1, rough))));
           const norm = rough / pow;
-          const mult = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+          const mults = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10];
+          const mult = mults.find(m => norm <= m) || 10;
           return mult * pow;
         };
-        const yStep = niceStep(rawMax * 1.12);
-        const yMax = Math.max(yStep * 4, Math.ceil((rawMax * 1.08) / yStep) * yStep);
 
         const xAt = (i) => pad.left + (years > 0 ? (i / years) * plotW : 0);
-        const yAt = (v) => pad.top + plotH - clamp(v / yMax, 0, 1) * plotH;
+
+        let isClipped = false;
+        let yAt;
+        let tickValues = [];
+        let yMax = fullMax;
+
+        if (scaleMode === 'log') {
+          // Smooth symlog scale: handles $0 cleanly while flattening exponential compounding
+          const kneeBase = Math.max(10000, r.totalNow * 0.08);
+          const logKnee = Math.pow(10, Math.floor(Math.log10(kneeBase)));
+          const mapLog = (v) => Math.log10(1 + Math.max(0, v) / logKnee);
+          const logTop = Math.max(1e-6, mapLog(fullMax * 1.12));
+
+          yAt = (v) => pad.top + plotH - (mapLog(v) / logTop) * plotH;
+
+          // Build clean decade & half-decade ticks without vertical overlap
+          const candidates = [0];
+          const maxPow = Math.ceil(Math.log10(Math.max(logKnee, fullMax * 1.15)));
+          const startPow = Math.floor(Math.log10(logKnee));
+          for (let p = startPow; p <= maxPow; p++) {
+            const base = Math.pow(10, p);
+            for (const m of [1, 2, 5]) {
+              const tv = m * base;
+              if (tv <= fullMax * 1.12) candidates.push(tv);
+            }
+          }
+          let lastY = Infinity;
+          for (const tv of candidates) {
+            const ty = yAt(tv);
+            if (ty >= pad.top - 2 && lastY - ty >= 34) {
+              tickValues.push(tv);
+              lastY = ty;
+            }
+          }
+        } else {
+          // Linear scale: Auto smart-caps parabolic P90 tails around P25-P75 + Median; Full fits all of P90 tightly
+          let targetMax = fullMax;
+          if (activeTab === 'fan' && scaleMode === 'auto') {
+            const focusCap = Math.max(peakP75 * 1.15, peakP50 * 2.2, r.totalNow * 1.35, 10000);
+            if (peakP90 > focusCap * 1.08) {
+              targetMax = focusCap;
+              isClipped = true;
+            }
+          }
+
+          const yStep = niceStep(targetMax * 1.05);
+          yMax = Math.max(yStep * 2, Math.ceil((targetMax * 1.05) / yStep) * yStep);
+          const ticks = Math.round(yMax / yStep);
+          for (let t = 0; t <= ticks; t++) tickValues.push(t * yStep);
+
+          // Unclamped pixel Y (clipped cleanly to plot rect so parabolic tails exit top edge naturally)
+          yAt = (v) => pad.top + plotH - clamp(v / yMax, 0, 6) * plotH;
+        }
 
         // Gridlines & Y labels
         ctx.font = '500 11px "JetBrains Mono", monospace';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        const ticks = Math.round(yMax / yStep);
-        for (let t = 0; t <= ticks; t++) {
-          const val = t * yStep;
+        for (const val of tickValues) {
           const y = Math.round(yAt(val)) + 0.5;
           ctx.strokeStyle = colors.grid;
           ctx.lineWidth = 1;
@@ -2348,7 +2452,20 @@
           ctx.stroke();
 
           ctx.fillStyle = colors.axisText;
-          ctx.fillText(fmtCurrency(val, true), pad.left - 10, y);
+          ctx.fillText(fmtAxis(val), pad.left - 10, y);
+        }
+
+        // Subtle dashed top cap hairline when Auto smart-clips P90
+        if (isClipped) {
+          ctx.save();
+          ctx.strokeStyle = colors.outerStroke;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, pad.top + 0.5);
+          ctx.lineTo(pad.left + plotW, pad.top + 0.5);
+          ctx.stroke();
+          ctx.restore();
         }
 
         // X axis labels
@@ -2365,6 +2482,12 @@
           ctx.fillStyle = colors.axisText;
           ctx.fillText(String(CURRENT_YEAR + years), xAt(years), pad.top + plotH + 10);
         }
+
+        // Clip data geometry strictly to plot area so smart-capped P90 exits top edge smoothly
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(pad.left, pad.top, plotW, plotH);
+        ctx.clip();
 
         if (activeTab === 'fan') {
           // Helper to draw shaded band between upper and lower arrays
@@ -2411,17 +2534,25 @@
 
           // Median P50 curve
           drawLine(series.p50, colors.cyan, 2.75);
+          ctx.restore();
 
-          // Update legend
+          // Update legend & scale context
+          const scaleLabel = scaleMode === 'log' ? 'Log scale' : isClipped ? 'Smart-focused Y-axis' : 'Linear scale';
           document.getElementById('chart-heading').textContent = 'Monte Carlo Percentile Fan';
-          document.getElementById('chart-subheading').textContent = `${r.numSims.toLocaleString()} runs · ${isReal ? "Today's dollars (Real)" : "Future dollars (Nominal)"}`;
+          document.getElementById('chart-subheading').textContent = `${r.numSims.toLocaleString()} runs · ${isReal ? "Today's dollars (Real)" : "Future dollars (Nominal)"} · ${scaleLabel}`;
           document.getElementById('wrap-fail-toggle').style.display = 'inline-flex';
-          document.getElementById('chart-legend').innerHTML = `
+          const legendEl = document.getElementById('chart-legend');
+          legendEl.innerHTML = `
             <span class="legend-item"><span class="legend-line" style="background:${colors.cyan}"></span>Median (P50)</span>
             <span class="legend-item"><span class="legend-band" style="background:${colors.innerFill};border:1px solid ${colors.outerStroke}"></span>Middle 50% (P25–P75)</span>
             <span class="legend-item"><span class="legend-band" style="background:${colors.outerFill};border:1px dashed ${colors.outerStroke}"></span>P10–P90 Range</span>
             ${showEarliestFail && failArr ? `<span class="legend-item"><span class="legend-line" style="background:${colors.failStroke}"></span>Earliest Failure (Yr ${r.earliestFailStep})</span>` : ''}
+            ${isClipped ? `<button type="button" id="btn-legend-full" class="legend-clip-btn" title="Switch to Full scale to view unclipped P90">P90 peaks at ${fmtAxis(peakP90)} · View Full</button>` : ''}
           `;
+          const clipBtn = document.getElementById('btn-legend-full');
+          if (clipBtn) {
+            clipBtn.addEventListener('click', () => setScaleMode('full'));
+          }
         } else {
           // Stacked Account Drawdown (Representative Median Run)
           const layers = [
@@ -2450,9 +2581,10 @@
             ctx.fillStyle = layer.color;
             ctx.fill();
           }
+          ctx.restore();
 
           document.getElementById('chart-heading').textContent = 'Account Drawdown (Median Run)';
-          document.getElementById('chart-subheading').textContent = `Bucket balances over time · ${isReal ? "Today's dollars (Real)" : "Future dollars (Nominal)"}`;
+          document.getElementById('chart-subheading').textContent = `Bucket balances over time · ${isReal ? "Today's dollars (Real)" : "Future dollars (Nominal)"}${scaleMode === 'log' ? ' · Log scale' : ''}`;
           document.getElementById('wrap-fail-toggle').style.display = 'none';
           document.getElementById('chart-legend').innerHTML = layers.map(l =>
             `<span class="legend-item"><span class="legend-band" style="background:${l.color}"></span>${l.label}</span>`
@@ -2475,13 +2607,15 @@
 
           if (activeTab === 'fan') {
             const py = yAt(series.p50[hoverIndex]);
-            ctx.beginPath();
-            ctx.arc(hx, py, 4.5, 0, Math.PI * 2);
-            ctx.fillStyle = colors.cyan;
-            ctx.fill();
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = theme === 'light' ? '#FFFFFF' : '#0B0F17';
-            ctx.stroke();
+            if (py >= pad.top && py <= pad.top + plotH) {
+              ctx.beginPath();
+              ctx.arc(hx, py, 4.5, 0, Math.PI * 2);
+              ctx.fillStyle = colors.cyan;
+              ctx.fill();
+              ctx.lineWidth = 2;
+              ctx.strokeStyle = theme === 'light' ? '#FFFFFF' : '#0B0F17';
+              ctx.stroke();
+            }
 
             const failArr = isReal ? r.earliestFailReal : r.earliestFailNom;
             const rows = [
@@ -3197,7 +3331,10 @@
           runSimulation();
         });
 
-        // Chart tabs & overlays
+        // Chart tabs, scale switcher & overlays
+        document.querySelectorAll('[data-scale]').forEach(btn => {
+          btn.addEventListener('click', () => setScaleMode(btn.dataset.scale));
+        });
         document.getElementById('tab-fan').addEventListener('click', () => {
           activeTab = 'fan';
           document.getElementById('tab-fan').classList.add('is-active');
@@ -3313,7 +3450,7 @@
         const canvas = document.getElementById('proj-canvas');
         const updateHover = (clientX) => {
           const rect = canvas.getBoundingClientRect();
-          const padLeft = 66, padRight = 16;
+          const padLeft = 62, padRight = 16;
           const plotW = Math.max(1, rect.width - padLeft - padRight);
           const relX = clamp((clientX - rect.left - padLeft) / plotW, 0, 1);
           const nextIdx = Math.round(relX * state.years);
