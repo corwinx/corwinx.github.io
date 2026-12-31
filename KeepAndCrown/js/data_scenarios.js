@@ -1,0 +1,2658 @@
+(function (global) {
+  'use strict';
+
+  var KC = global.KC = global.KC || {};
+
+  /*
+   * Each scenario:
+   * - id: unique string
+   * - role: 'peasant'|'noble'|'bishop'|'merchant'|'mason'|'captain'|'stranger'
+   * - title: crisp 13th-century heading
+   * - seasons: optional array e.g. ['Winter'] or ['Autumn']
+   * - folklore: true if only active in Folklore Mode
+   * - chain: optional chain id (chain stage 2/3 are queued via delayed events, not randomly drawn)
+   * - stage: 1 | 2 | 3
+   * - text: string or function(state, courtier) -> string
+   * - choices: [{ label, hints: ['+Gold', '-Morale', ...], reaction: 'good'|'warn'|'bad'|'neutral',
+   *              effects: { gold, food, stone, timber, manpower, morale, loyalty, favor, masonryBoost },
+   *              memory: { role, key, val },
+   *              setFlag: { key, val },
+   *              queue: { id, delayMin, delayMax },
+   *              log: string }]
+   */
+
+  var HISTORICAL_POOL = [
+    // --- PEASANT DISPUTES & HARVEST ---
+    {
+      id: 'mill_monopoly',
+      role: 'peasant',
+      title: 'The Hand-Mill Ban',
+      text: 'The bailiff has smashed twelve cottage querns to force the shire to pay toll at your watermill. The cottars grind rye between flat stones by night and curse your steward.',
+      choices: [
+        {
+          label: 'Enforce the Crown Mill Monopoly',
+          hints: ['+55 Gold', '-8 Morale', '+4 Loyalty'],
+          reaction: 'warn',
+          effects: { gold: 55, morale: -8, loyalty: 4 },
+          memory: { role: 'peasant', key: 'harshTax', val: true },
+          log: 'Enforced the royal mill toll; coins rose while cottages grumbled.'
+        },
+        {
+          label: 'Allow Hand-Querns for a Modest Hearth Fee',
+          hints: ['+20 Gold', '+5 Morale'],
+          reaction: 'good',
+          effects: { gold: 20, morale: 5 },
+          log: 'Permitted village hand-querns at a penny a hearth.'
+        },
+        {
+          label: 'Abolish the Mill Toll for One Year',
+          hints: ['-20 Gold', '+11 Morale', '-4 Loyalty'],
+          reaction: 'good',
+          effects: { gold: -20, morale: 11, loyalty: -4 },
+          memory: { role: 'peasant', key: 'kindLord', val: true },
+          log: 'Suspended mill tolls; the shire sang your name at market.'
+        }
+      ]
+    },
+    {
+      id: 'commons_enclosure',
+      role: 'noble',
+      title: 'Sheep on the Commons',
+      text: 'Two barons have fenced off the eastern meadow for wool flocks. Forty peasant families now have nowhere to graze their milk-cows.',
+      choices: [
+        {
+          label: 'Side with the Barons for a Wool Tithe',
+          hints: ['+70 Gold', '+8 Loyalty', '-10 Morale'],
+          reaction: 'warn',
+          effects: { gold: 70, loyalty: 8, morale: -10 },
+          log: 'Upheld baronial pasture enclosures in exchange for wool coin.'
+        },
+        {
+          label: 'Tear Down the Fences by Writ',
+          hints: ['+9 Morale', '-9 Loyalty', '+25 Food'],
+          reaction: 'good',
+          effects: { morale: 9, loyalty: -9, food: 25 },
+          log: 'Restored common grazing lands over baronial protest.'
+        },
+        {
+          label: 'Split the Meadow & Tax Both Halves',
+          hints: ['+30 Gold', '-2 Loyalty', '-2 Morale'],
+          reaction: 'neutral',
+          effects: { gold: 30, loyalty: -2, morale: -2 },
+          log: 'Partitioned the disputed meadow; neither estate cheered, neither rioted.'
+        }
+      ]
+    },
+    {
+      id: 'poachers_venison',
+      role: 'captain',
+      title: 'Venison in the Snow',
+      seasons: ['Winter', 'Autumn'],
+      text: 'Forest wardens caught three cottars dressing a stag in the royal chase. By law they lose a hand, yet their hamlet has no salted pork left.',
+      choices: [
+        {
+          label: 'Exact the Forest Law in Full',
+          hints: ['+7 Loyalty', '-9 Morale', '+15 Food'],
+          reaction: 'bad',
+          effects: { loyalty: 7, morale: -9, food: 15 },
+          log: 'Enforced Forest Law harshly on the poachers.'
+        },
+        {
+          label: 'Sentence Them to Quarry Labor',
+          hints: ['+24 Stone', '-3 Morale'],
+          reaction: 'neutral',
+          effects: { stone: 24, morale: -3 },
+          log: 'Put the captured poachers to haul limestone for the curtain walls.'
+        },
+        {
+          label: 'Pardon Them & Distribute Venison',
+          hints: ['+9 Morale', '-6 Loyalty', '+10 Food'],
+          reaction: 'good',
+          effects: { morale: 9, loyalty: -6, food: 10 },
+          log: 'Mercifully pardoned the starving poachers.'
+        }
+      ]
+    },
+    {
+      id: 'granary_weevils',
+      role: 'peasant',
+      title: 'Weevils in the Lower Bin',
+      text: 'Dampness from the river fog has spoiled a third of the lower barley bin. The reeve asks whether to burn the foul grain or bake it into coarse garrison bread.',
+      choices: [
+        {
+          label: 'Burn the Spoiled Grain & Buy Fresh Rye',
+          hints: ['-55 Gold', '-25 Food', '+5 Morale'],
+          reaction: 'good',
+          effects: { gold: -55, food: -25, morale: 5 },
+          log: 'Destroyed the weevil-ridden barley and imported clean rye.'
+        },
+        {
+          label: 'Bake It Into Garrison Hardtack',
+          hints: ['-10 Food', '-8 Morale', '?Delayed Risk'],
+          reaction: 'warn',
+          effects: { food: -10, morale: -8 },
+          queue: { id: 'flux_outbreak', delayMin: 2, delayMax: 3 },
+          log: 'Ordered the damp barley milled into dark rations.'
+        },
+        {
+          label: 'Feed It to Swine & Repair Timber Floors',
+          hints: ['-35 Food', '-12 Timber', '+3 Morale'],
+          reaction: 'neutral',
+          effects: { food: -35, timber: -12, morale: 3 },
+          log: 'Salvaged the bin floors with oak planking and fed bad grain to pigs.'
+        }
+      ]
+    },
+    {
+      id: 'flux_outbreak',
+      role: 'captain',
+      chain: 'hidden_flux',
+      stage: 2,
+      title: 'Camp Flux in the Barracks',
+      text: 'Men who ate the sour hardtack are doubled over in the guardhouse. Half the watch cannot stand a full shift.',
+      choices: [
+        {
+          label: 'Summon Monastic Apothecaries',
+          hints: ['-45 Gold', '+4 Favor', '-3 Manpower'],
+          reaction: 'good',
+          effects: { gold: -45, favor: 4, manpower: -3 },
+          log: 'Monk apothecaries checked the barracks flux before it spread.'
+        },
+        {
+          label: 'Quarantine & Sweat It Out',
+          hints: ['-9 Manpower', '-6 Morale'],
+          reaction: 'bad',
+          effects: { manpower: -9, morale: -6 },
+          log: 'Quarantined the sick watchmen; nine men were lost to the flux.'
+        }
+      ]
+    },
+    {
+      id: 'bridge_collapse',
+      role: 'merchant',
+      title: 'The Sunken Ford Bridge',
+      seasons: ['Spring', 'Autumn'],
+      text: 'High water tore out two piers of the south market bridge. Wool carts are backed up half a league along the muddy verge.',
+      choices: [
+        {
+          label: 'Rebuild in Dressed Stone',
+          hints: ['-40 Gold', '-20 Stone', '-10 Timber', '+55 Gold later', '?Delayed'],
+          reaction: 'good',
+          effects: { gold: -40, stone: -20, timber: -10, morale: 4 },
+          queue: { id: 'stone_bridge_boom', delayMin: 3, delayMax: 4 },
+          log: 'Commissioned a permanent stone bridge over the south ford.'
+        },
+        {
+          label: 'Patch with Quick Timber Planks',
+          hints: ['-14 Timber', '+20 Gold'],
+          reaction: 'neutral',
+          effects: { timber: -14, gold: 20 },
+          log: 'Cobbled together a timber bridge to keep market tolls flowing.'
+        },
+        {
+          label: 'Levy Emergency Ferry Tolls',
+          hints: ['+45 Gold', '-6 Morale'],
+          reaction: 'warn',
+          effects: { gold: 45, morale: -6 },
+          log: 'Profited from stranded merchants via crown ferries.'
+        }
+      ]
+    },
+    {
+      id: 'stone_bridge_boom',
+      role: 'merchant',
+      chain: 'bridge_chain',
+      stage: 2,
+      title: 'Caravans Cross the New Bridge',
+      text: 'Flemish cloth wagons now take your stone bridge rather than the rival toll road. The guildmaster lays a heavy purse of silver pennies on your table.',
+      choices: [
+        {
+          label: 'Claim the Crown Customs Share',
+          hints: ['+115 Gold', '+4 Morale'],
+          reaction: 'good',
+          effects: { gold: 115, morale: 4 },
+          log: 'New stone bridge drew booming caravan tolls (+115 Gold).'
+        },
+        {
+          label: 'Reinvest in Quarry Carts',
+          hints: ['+55 Gold', '+32 Stone'],
+          reaction: 'good',
+          effects: { gold: 55, stone: 32 },
+          log: 'Used bridge tolls to fund heavy quarry haulage.'
+        }
+      ]
+    },
+    // --- CHURCH & PAPAL DEMANDS ---
+    {
+      id: 'sanctuary_fugitive',
+      role: 'bishop',
+      title: 'Sanctuary at the High Altar',
+      text: 'A knight accused of murdering your tax bailiff has clutched the bronze ring of the abbey door and claimed Sanctuary. Your captain awaits orders outside.',
+      choices: [
+        {
+          label: 'Respect Sanctuary & Let Him Abjure the Realm',
+          hints: ['+10 Favor', '-7 Loyalty'],
+          reaction: 'good',
+          effects: { favor: 10, loyalty: -7 },
+          log: 'Honored Church sanctuary; the killer fled overseas in sackcloth.'
+        },
+        {
+          label: 'Drag Him Out in Irons',
+          hints: ['-16 Favor', '+9 Loyalty', '+30 Gold'],
+          reaction: 'bad',
+          effects: { favor: -16, loyalty: 9, gold: 30 },
+          memory: { role: 'bishop', key: 'violatedChurch', val: true },
+          log: 'Broke sanctuary to hang the bailiff’s killer; Rome took dark note.'
+        },
+        {
+          label: 'Starve Him Out at the Churchyard Gate',
+          hints: ['-5 Favor', '+3 Loyalty'],
+          reaction: 'warn',
+          effects: { favor: -5, loyalty: 3 },
+          log: 'Watched the abbey doors until the fugitive surrendered at dawn.'
+        }
+      ]
+    },
+    {
+      id: 'papal_peter_pence',
+      role: 'bishop',
+      title: 'Legate Demands Peter’s Pence',
+      text: function (state, courtier) {
+        var extra = courtier.memory.violatedChurch
+          ? ' He reminds you coldly that Rome has not forgotten your past impiety.'
+          : '';
+        return 'A Roman collector arrives with sealed parchment demanding an extraordinary hearth-tax to fund the Pope’s Italian wars.' + extra;
+      },
+      choices: [
+        {
+          label: 'Pay from the Royal Treasury',
+          hints: ['-85 Gold', '+12 Favor'],
+          reaction: 'good',
+          effects: { gold: -85, favor: 12 },
+          log: 'Paid Peter’s Pence directly from the crown chest.'
+        },
+        {
+          label: 'Collect It from the Shires',
+          hints: ['+8 Favor', '-10 Morale'],
+          reaction: 'warn',
+          effects: { favor: 8, morale: -10 },
+          log: 'Collected the Papal levy from peasant hearths.'
+        },
+        {
+          label: 'Refuse & Send the Legate Packing',
+          hints: ['-14 Favor', '+6 Loyalty', '+4 Morale'],
+          reaction: 'bad',
+          effects: { favor: -14, loyalty: 6, morale: 4 },
+          memory: { role: 'bishop', key: 'violatedChurch', val: true },
+          log: 'Refused Rome’s extraordinary tax.'
+        }
+      ]
+    },
+    {
+      id: 'abbey_boundary',
+      role: 'bishop',
+      title: 'The Abbot’s Boundary Stones',
+      text: 'The monastery claims forty acres of your best timberland under a faded charter signed by your grandfather. Their monks have already felled ten oaks.',
+      choices: [
+        {
+          label: 'Confirm the Abbey Charter',
+          hints: ['-22 Timber', '+11 Favor'],
+          reaction: 'good',
+          effects: { timber: -22, favor: 11 },
+          log: 'Confirmed the monastery’s claim to the oak copse.'
+        },
+        {
+          label: 'Confiscate the Timber & Fine the Abbot',
+          hints: ['+32 Timber', '+45 Gold', '-15 Favor'],
+          reaction: 'bad',
+          effects: { timber: 32, gold: 45, favor: -15 },
+          memory: { role: 'bishop', key: 'seizedAbbey', val: true },
+          log: 'Seized the disputed oak woods from the abbey.'
+        },
+        {
+          label: 'Buy Out the Claim Quietly',
+          hints: ['-40 Gold', '+20 Timber', '+3 Favor'],
+          reaction: 'neutral',
+          effects: { gold: -40, timber: 20, favor: 3 },
+          log: 'Purchased clear title to the monastery copse.'
+        }
+      ]
+    },
+    {
+      id: 'visiting_relic_procession',
+      role: 'bishop',
+      title: 'Procession of Saint Cuthbert’s Mantle',
+      seasons: ['Spring', 'Summer'],
+      text: 'Pilgrims stream into the valley bearing a venerated banner of Saint Cuthbert. Innkeepers cheer and sick villagers line the road.',
+      choices: [
+        {
+          label: 'Sponsor a Feast & Wax Candles',
+          hints: ['-35 Gold', '-20 Food', '+10 Favor', '+8 Morale'],
+          reaction: 'good',
+          effects: { gold: -35, food: -20, favor: 10, morale: 8 },
+          log: 'Hosted the relic procession in splendor; faith and cheer swelled.'
+        },
+        {
+          label: 'Tax the Pilgrim Stalls Gently',
+          hints: ['+60 Gold', '+3 Morale', '-2 Favor'],
+          reaction: 'neutral',
+          effects: { gold: 60, morale: 3, favor: -2 },
+          log: 'Collected modest market dues from the pilgrim fair.'
+        }
+      ]
+    },
+    {
+      id: 'simony_offer',
+      role: 'noble',
+      title: 'A Vacant Deanery',
+      text: 'The old dean has died. Baron Humphrey offers 110 Gold to see his worldly nephew installed in the parish benefice.',
+      choices: [
+        {
+          label: 'Accept the Baron’s Purse',
+          hints: ['+110 Gold', '+6 Loyalty', '-12 Favor'],
+          reaction: 'warn',
+          effects: { gold: 110, loyalty: 6, favor: -12 },
+          log: 'Sold the vacant deanery to Baron Humphrey’s nephew.'
+        },
+        {
+          label: 'Let the Bishop Appoint a Scholar',
+          hints: ['+10 Favor', '-5 Loyalty'],
+          reaction: 'good',
+          effects: { favor: 10, loyalty: -5 },
+          log: 'Refused simony and honored canonical election.'
+        }
+      ]
+    },
+    // --- CASTLE MASONRY & QUARRY ---
+    {
+      id: 'scaffolding_accident',
+      role: 'mason',
+      title: 'Collapsed Crane-Hoist',
+      text: function (state, courtier) {
+        var grudge = courtier.memory.stiffedMason
+          ? ' Master Mason glares at you: "Had you paid fair wages before, seasoned men would have checked that hemp!"'
+          : '';
+        return 'A frayed hoist rope snapped on the high timber frame, dropping a keystone and injuring four stonecutters.' + grudge;
+      },
+      choices: [
+        {
+          label: 'Pay Widows’ Relief & Buy Hemp Rope',
+          hints: ['-45 Gold', '+6 Morale', '+18 Build Progress'],
+          reaction: 'good',
+          effects: { gold: -45, morale: 6, masonryBoost: 18 },
+          log: 'Compensated injured masons and replaced worn tackle.'
+        },
+        {
+          label: 'Dock the Foreman’s Pay & Push On',
+          hints: ['-6 Morale', '-2 Manpower', '+8 Build Progress'],
+          reaction: 'bad',
+          effects: { morale: -6, manpower: -2, masonryBoost: 8 },
+          memory: { role: 'mason', key: 'stiffedMason', val: true },
+          log: 'Fined the crane foreman and drove the quarrymen back to work.'
+        },
+        {
+          label: 'Halt Work for a Day of Inspection',
+          hints: ['-10 Timber', '+3 Morale'],
+          reaction: 'neutral',
+          effects: { timber: -10, morale: 3 },
+          log: 'Inspected every crane beam before resuming masonry.'
+        }
+      ]
+    },
+    {
+      id: 'italian_architect',
+      role: 'mason',
+      title: 'Master from Savoy',
+      text: 'A Savoyard master of fortifications offers his vaulted-mortar recipe and plumb-plans—for a steep retainer.',
+      choices: [
+        {
+          label: 'Hire the Savoyard Master',
+          hints: ['-95 Gold', '+38 Build Progress', '+25 Stone'],
+          reaction: 'good',
+          effects: { gold: -95, masonryBoost: 38, stone: 25 },
+          log: 'Engaged a Savoyard master; stonework leaped ahead.'
+        },
+        {
+          label: 'Purchase Only His Limestone Charts',
+          hints: ['-35 Gold', '+22 Stone'],
+          reaction: 'good',
+          effects: { gold: -35, stone: 22 },
+          log: 'Bought Savoyard quarry surveys.'
+        },
+        {
+          label: 'Trust Local English Hands',
+          hints: ['+4 Morale', '+10 Build Progress'],
+          reaction: 'neutral',
+          effects: { morale: 4, masonryBoost: 10 },
+          log: 'Kept faith with local master masons.'
+        }
+      ]
+    },
+    {
+      id: 'lime_kiln_boom',
+      role: 'mason',
+      title: 'Hot-Mixed Quicklime',
+      text: 'Your lime-burners have uncovered a clean chalk seam. Burning it fresh will speed wall-laying, though it drinks oak charcoal.',
+      choices: [
+        {
+          label: 'Fire the Kilns Round the Clock',
+          hints: ['-18 Timber', '+28 Stone', '+20 Build Progress'],
+          reaction: 'good',
+          effects: { timber: -18, stone: 28, masonryBoost: 20 },
+          log: 'Fired hot lime kilns, yielding fine mortar and dressed ashlar.'
+        },
+        {
+          label: 'Sell the Surplus Chalk to Merchants',
+          hints: ['+65 Gold'],
+          reaction: 'neutral',
+          effects: { gold: 65 },
+          log: 'Sold white chalk loads downriver for silver.'
+        }
+      ]
+    },
+    {
+      id: 'timber_rot',
+      role: 'mason',
+      title: 'Green Oak Warping',
+      text: 'Half the beams hauled from the wet bottoms have split before seasoning. Using them risks sagging floors.',
+      choices: [
+        {
+          label: 'Buy Dry Baltic Pine from the Coast',
+          hints: ['-50 Gold', '+28 Timber'],
+          reaction: 'good',
+          effects: { gold: -50, timber: 28 },
+          log: 'Imported dry seasoned pine for castle beams.'
+        },
+        {
+          label: 'Use the Warped Timber Regardless',
+          hints: ['+14 Timber', '-4 Loyalty'],
+          reaction: 'warn',
+          effects: { timber: 14, loyalty: -4 },
+          log: 'Built with green oak; knights mocked the creaking joists.'
+        }
+      ]
+    },
+    // --- NOBLE INTRIGUE & POLITICS ---
+    {
+      id: 'baronial_scutage',
+      role: 'noble',
+      title: 'Shield-Money or Swords',
+      text: 'Several minor knights beg to pay scutage silver instead of serving forty days in your garrison.',
+      choices: [
+        {
+          label: 'Take Their Scutage Silver',
+          hints: ['+95 Gold', '-5 Manpower', '+5 Loyalty'],
+          reaction: 'good',
+          effects: { gold: 95, manpower: -5, loyalty: 5 },
+          log: 'Accepted scutage silver in lieu of knight-service.'
+        },
+        {
+          label: 'Demand Their Swords on the Wall',
+          hints: ['+10 Manpower', '-7 Loyalty'],
+          reaction: 'warn',
+          effects: { manpower: 10, loyalty: -7 },
+          log: 'Held the lesser knights strictly to feudal castle-guard.'
+        }
+      ]
+    },
+    {
+      id: 'whispered_treason',
+      role: 'captain',
+      title: 'Sealed Letter in a Saddlebag',
+      text: 'Gate sentries intercepted a ciphered note between a domestic baron and a rival marcher lord complaining of your levies.',
+      choices: [
+        {
+          label: 'Arrest the Baron & Seize His Purse',
+          hints: ['+80 Gold', '-10 Loyalty', '+4 Morale'],
+          reaction: 'warn',
+          effects: { gold: 80, loyalty: -10, morale: 4 },
+          log: 'Imprisoned a scheming baron and confiscated his silver.'
+        },
+        {
+          label: 'Burn the Note Before Him in Private',
+          hints: ['+9 Loyalty', '-20 Gold'],
+          reaction: 'good',
+          effects: { loyalty: 9, gold: -20 },
+          log: 'Showed calculated mercy; the humbled baron swore fresh fealty.'
+        },
+        {
+          label: 'Feed False Troop Counts Back to Him',
+          hints: ['+4 Loyalty', '+6 Manpower'],
+          reaction: 'good',
+          effects: { loyalty: 4, manpower: 6 },
+          log: 'Turned the leak into disinformation, bolstering border vigilance.'
+        }
+      ]
+    },
+    {
+      id: 'noble_duel',
+      role: 'noble',
+      title: 'Blood-Feud in the Bailey',
+      text: 'Two hot-blooded heirs have drawn blades over a hunting hound and demand trial by combat before the throne.',
+      choices: [
+        {
+          label: 'Permit the Duel Under Crown Rules',
+          hints: ['+8 Loyalty', '-6 Favor', '-1 Manpower'],
+          reaction: 'warn',
+          effects: { loyalty: 8, favor: -6, manpower: -1 },
+          log: 'Allowed judicial combat; Rome frowned on shedding Christian blood.'
+        },
+        {
+          label: 'Forbid Bloodshed & Fine Both Houses',
+          hints: ['+50 Gold', '+6 Favor', '-6 Loyalty'],
+          reaction: 'neutral',
+          effects: { gold: 50, favor: 6, loyalty: -6 },
+          log: 'Upheld the King’s Peace and fined both quarreling houses.'
+        },
+        {
+          label: 'Assign Them Joint Command of a Border Patrol',
+          hints: ['+4 Loyalty', '+4 Morale'],
+          reaction: 'good',
+          effects: { loyalty: 4, morale: 4 },
+          log: 'Forced the feuding heirs to share a watchtower until they made peace.'
+        }
+      ]
+    },
+    {
+      id: 'royal_hunt',
+      role: 'noble',
+      title: 'The Autumn Stag Hunt',
+      seasons: ['Autumn', 'Summer'],
+      text: 'The weather holds crisp and dry. Your bannerets invite you to ride with hounds and falcons through the royal chase.',
+      choices: [
+        {
+          label: 'Host a Grand Hunt & Roast',
+          hints: ['-35 Gold', '+40 Food', '+10 Loyalty', '+4 Morale'],
+          reaction: 'good',
+          effects: { gold: -35, food: 40, loyalty: 10, morale: 4 },
+          log: 'The autumn stag hunt filled the larders and warmed baronial hearts.'
+        },
+        {
+          label: 'Send Huntsmen Only; Stay by the Ledger',
+          hints: ['+25 Food', '-3 Loyalty'],
+          reaction: 'neutral',
+          effects: { food: 25, loyalty: -3 },
+          log: 'Kept to council business while huntsmen stocked venison.'
+        }
+      ]
+    },
+    // --- MERCHANTS, COIN & DEBT ---
+    {
+      id: 'clipped_silver',
+      role: 'merchant',
+      title: 'Clipped Pennies at Market',
+      text: 'Silver coins circulating in the market have been shaved thin at the rim. Foreign cloth-buyers are refusing local currency.',
+      choices: [
+        {
+          label: 'Remint Honest Coin at Crown Expense',
+          hints: ['-60 Gold', '+8 Morale', '+6 Loyalty', '?Delayed Gain'],
+          reaction: 'good',
+          effects: { gold: -60, morale: 8, loyalty: 6 },
+          queue: { id: 'honest_coin_trade', delayMin: 3, delayMax: 4 },
+          log: 'Restored sterling weight to the realm’s silver pennies.'
+        },
+        {
+          label: 'Debase Further to Fill the Coffer',
+          hints: ['+105 Gold', '-10 Morale', '-6 Loyalty'],
+          reaction: 'bad',
+          effects: { gold: 105, morale: -10, loyalty: -6 },
+          log: 'Quietly diluted the silver alloy for quick coin.'
+        }
+      ]
+    },
+    {
+      id: 'honest_coin_trade',
+      role: 'merchant',
+      chain: 'coin_chain',
+      stage: 2,
+      title: 'Sterling Reputation',
+      text: 'Merchants from Bruges and Gascony now seek out your market fairs because your silver rings true.',
+      choices: [
+        {
+          label: 'Collect Prosperous Fair Dues',
+          hints: ['+120 Gold', '+5 Morale'],
+          reaction: 'good',
+          effects: { gold: 120, morale: 5 },
+          log: 'Honest coinage drew prosperous foreign trade (+120 Gold).'
+        }
+      ]
+    },
+    {
+      id: 'guild_charter',
+      role: 'merchant',
+      title: 'Charter for the Weavers’ Guild',
+      text: 'Town weavers offer a handsome lump sum for exclusive rights to dye broadcloth within ten leagues of your keep.',
+      choices: [
+        {
+          label: 'Grant the Guild Monopoly',
+          hints: ['+90 Gold', '-5 Morale', '+3 Loyalty'],
+          reaction: 'neutral',
+          effects: { gold: 90, morale: -5, loyalty: 3 },
+          log: 'Sealed a monopoly charter for the town weavers.'
+        },
+        {
+          label: 'Keep the Looms Open to Rural Cottars',
+          hints: ['+8 Morale', '+20 Gold'],
+          reaction: 'good',
+          effects: { morale: 8, gold: 20 },
+          log: 'Protected rural weavers from urban monopoly.'
+        }
+      ]
+    },
+    {
+      id: 'shipwreck_salvage',
+      role: 'merchant',
+      title: 'Cog Wrecked on the Shoals',
+      text: 'A storm drove a Hanseatic merchant cog onto the coastal rocks. Barrels of dried herring, oak pitch, and silver plate wash ashore.',
+      choices: [
+        {
+          label: 'Claim Royal Right of Wreck',
+          hints: ['+85 Gold', '+45 Food', '+18 Timber', '-4 Favor'],
+          reaction: 'warn',
+          effects: { gold: 85, food: 45, timber: 18, favor: -4 },
+          log: 'Seized rich cargo from the wrecked cog under Right of Wreck.'
+        },
+        {
+          label: 'Return Salvage to the Surviving Crew',
+          hints: ['+30 Gold', '+7 Favor', '+6 Morale'],
+          reaction: 'good',
+          effects: { gold: 30, favor: 7, morale: 6 },
+          log: 'Sheltered the shipwrecked sailors and accepted a grateful gift.'
+        }
+      ]
+    },
+    // --- MILITARY, BANDITRY & MERCENARIES ---
+    {
+      id: 'flemish_crossbowmen',
+      role: 'captain',
+      title: 'Flemish Crossbow Company',
+      text: 'Twenty-four veteran Brabant crossbowmen march up the road seeking seasonal wages. They shoot straight, though they drink deep.',
+      choices: [
+        {
+          label: 'Take Them Into Pay',
+          hints: ['-70 Gold', '-20 Food', '+18 Manpower'],
+          reaction: 'good',
+          effects: { gold: -70, food: -20, manpower: 18 },
+          log: 'Hired seasoned Flemish crossbowmen into the garrison.'
+        },
+        {
+          label: 'Turn Them Away at the Gate',
+          hints: ['+3 Morale'],
+          reaction: 'neutral',
+          effects: { morale: 3 },
+          log: 'Dismissed the foreign sellswords to keep the shire peaceful.'
+        }
+      ]
+    },
+    {
+      id: 'deserters_camp',
+      role: 'captain',
+      title: 'Rival Deserters at the Ford',
+      text: 'A dozen starved spearmen who fled a neighboring baron’s levy offer to swear oaths to your banner for hot pottage and boots.',
+      choices: [
+        {
+          label: 'Enlist Them Into Your Levy',
+          hints: ['-25 Food', '-15 Gold', '+12 Manpower'],
+          reaction: 'good',
+          effects: { food: -25, gold: -15, manpower: 12 },
+          log: 'Fed and enlisted twelve rival deserters.'
+        },
+        {
+          label: 'Put Them to Digging Moats & Stone',
+          hints: ['-15 Food', '+18 Stone', '+6 Manpower'],
+          reaction: 'good',
+          effects: { food: -15, stone: 18, manpower: 6 },
+          log: 'Employed border stragglers on earthworks and masonry.'
+        }
+      ]
+    },
+    {
+      id: 'cattle_raiders',
+      role: 'captain',
+      title: 'Border Reivers in the Mist',
+      text: 'Mounted moss-troopers crossed the northern burn before dawn and drove off forty head of valley cattle.',
+      choices: [
+        {
+          label: 'Ride Hard in Pursuit',
+          hints: ['-4 Manpower', '+45 Food', '+6 Morale', '+4 Loyalty'],
+          reaction: 'good',
+          effects: { manpower: -4, food: 45, morale: 6, loyalty: 4 },
+          log: 'Intercepted the border reivers and recovered the herds.'
+        },
+        {
+          label: 'Fortify the Watch-Beacons Instead',
+          hints: ['-15 Timber', '-25 Food', '+12 Build Progress'],
+          reaction: 'neutral',
+          effects: { timber: -15, food: -25, masonryBoost: 12 },
+          log: 'Lost the cattle but raised stout timber watch-beacons.'
+        }
+      ]
+    },
+    // --- JOYFUL SEASONAL PACING EVENTS ---
+    {
+      id: 'summer_tournament',
+      role: 'noble',
+      title: 'The Grand Midsummer Lists',
+      seasons: ['Summer'],
+      text: 'Knights from across the marches clamor for a jousting tournament beneath your walls. Tents of scarlet and blue would brighten the meadow.',
+      choices: [
+        {
+          label: 'Sponsor the Grand Tournament',
+          hints: ['-65 Gold', '-30 Food', '+12 Loyalty', '+10 Morale', '+6 Manpower'],
+          reaction: 'good',
+          effects: { gold: -65, food: -30, loyalty: 12, morale: 10, manpower: 6 },
+          log: 'Hosted a dazzling Midsummer Tournament; squires flocked to your banner.'
+        },
+        {
+          label: 'Hold a Modest Archery Contest',
+          hints: ['-20 Gold', '+7 Morale', '+4 Manpower'],
+          reaction: 'good',
+          effects: { gold: -20, morale: 7, manpower: 4 },
+          log: 'Sponsored a shire longbow contest with silver-tipped arrows as prize.'
+        },
+        {
+          label: 'Forbid Jousts—The Realm Needs Stone',
+          hints: ['+14 Stone', '-5 Loyalty'],
+          reaction: 'neutral',
+          effects: { stone: 14, loyalty: -5 },
+          log: 'Cancelled the lists to keep carts hauling stone.'
+        }
+      ]
+    },
+    {
+      id: 'troubadour_troupe',
+      role: 'peasant',
+      title: 'Troubadours from Aquitaine',
+      seasons: ['Spring', 'Summer', 'Autumn'],
+      text: 'Lute-players, jugglers, and a sharp-tongued chronicler ask shelter in your great hall, promising ballads that will echo from York to Rome.',
+      choices: [
+        {
+          label: 'Feast Them & Commission a Song of Your House',
+          hints: ['-30 Gold', '-15 Food', '+9 Morale', '+6 Loyalty', '+4 Favor'],
+          reaction: 'good',
+          effects: { gold: -30, food: -15, morale: 9, loyalty: 6, favor: 4 },
+          log: 'Aquitaine troubadours sang the glory of your keep across the marches.'
+        },
+        {
+          label: 'Let Them Perform for Copper Pennies in the Yard',
+          hints: ['+6 Morale'],
+          reaction: 'good',
+          effects: { morale: 6 },
+          log: 'Minstrels lifted peasant spirits in the bailey.'
+        }
+      ]
+    },
+    {
+      id: 'spring_maypole_fair',
+      role: 'peasant',
+      title: 'The Beltane Maypole Fair',
+      seasons: ['Spring'],
+      text: 'After the long frost, villagers have raised a birch maypole on the green and brewed fresh ale. They ask your blessing to open three days of market.',
+      choices: [
+        {
+          label: 'Grant Tax-Free Fair Days',
+          hints: ['+11 Morale', '+20 Food', '+4 Manpower'],
+          reaction: 'good',
+          effects: { morale: 11, food: 20, manpower: 4 },
+          log: 'Opened a joyous tax-free Spring Fair.'
+        },
+        {
+          label: 'Collect Normal Stall Dues',
+          hints: ['+50 Gold', '+4 Morale'],
+          reaction: 'good',
+          effects: { gold: 50, morale: 4 },
+          log: 'The Spring Fair brought bright coin and warm spirits.'
+        }
+      ]
+    },
+    {
+      id: 'autumn_harvest_ale',
+      role: 'peasant',
+      title: 'Harvest Home Ale-Feast',
+      seasons: ['Autumn'],
+      text: 'The last sheaf is carted from the river flats. The cottars bring a garlanded loaf and ask for barrels of small ale from the cellars.',
+      choices: [
+        {
+          label: 'Roll Out the Barrels!',
+          hints: ['-25 Gold', '+10 Morale', '+35 Food'],
+          reaction: 'good',
+          effects: { gold: -25, morale: 10, food: 35 },
+          log: 'Celebrated Harvest Home with ale and fresh loaves.'
+        },
+        {
+          label: 'Bless the Sheaf & Store Every Bushel',
+          hints: ['+45 Food', '+2 Favor'],
+          reaction: 'good',
+          effects: { food: 45, favor: 2 },
+          log: 'Blessed the final harvest cart and filled the granaries.'
+        }
+      ]
+    },
+    {
+      id: 'winter_yule_log',
+      role: 'noble',
+      title: 'The Yule Hearth & Alms',
+      seasons: ['Winter'],
+      text: 'Snow piles against the barbican. Custom calls for a roaring Yule log in the hall and white bread alms at the postern gate.',
+      choices: [
+        {
+          label: 'Keep Generous Yule Hospitality',
+          hints: ['-35 Gold', '-20 Food', '+9 Morale', '+7 Loyalty', '+6 Favor'],
+          reaction: 'good',
+          effects: { gold: -35, food: -20, morale: 9, loyalty: 7, favor: 6 },
+          log: 'Kept a warm Yule court; lords, priests, and commons blessed the hearth.'
+        },
+        {
+          label: 'Observe Quiet Penance & Save Grain',
+          hints: ['+4 Favor', '-5 Morale', '-3 Loyalty'],
+          reaction: 'neutral',
+          effects: { favor: 4, morale: -5, loyalty: -3 },
+          log: 'Kept a frugal winter Yule to stretch the larder.'
+        }
+      ]
+    },
+    {
+      id: 'winter_refugees',
+      role: 'peasant',
+      title: 'Frostbitten Wayfarers',
+      seasons: ['Winter'],
+      text: 'Thirty ragged families from a burned border hamlet huddle outside your gatehouse in driving sleet, begging shelter until thaw.',
+      choices: [
+        {
+          label: 'Open the Bailey & Share Grain',
+          hints: ['-40 Food', '+10 Manpower', '+8 Morale', '+7 Favor'],
+          reaction: 'good',
+          effects: { food: -40, manpower: 10, morale: 8, favor: 7 },
+          log: 'Sheltered winter refugees; strong hands joined your shire.'
+        },
+        {
+          label: 'Give Them Loaves & Point Them South',
+          hints: ['-15 Food', '+3 Favor'],
+          reaction: 'neutral',
+          effects: { food: -15, favor: 3 },
+          log: 'Gave bread to the wayfarers without crowding the keep.'
+        },
+        {
+          label: 'Bar the Portcullis—Winter Is Lean',
+          hints: ['-8 Morale', '-7 Favor'],
+          reaction: 'bad',
+          effects: { morale: -8, favor: -7 },
+          log: 'Turned away freezing wayfarers from the castle gate.'
+        }
+      ]
+    },
+    {
+      id: 'travelling_monk_scribe',
+      role: 'bishop',
+      title: 'An Illuminated Chronicle',
+      text: 'A Benedictine scribe offers to illuminate a parchment history of your reign in gold leaf and lapis, sending a copy to the Papal Curia.',
+      choices: [
+        {
+          label: 'Commission the Chronicle',
+          hints: ['-50 Gold', '+9 Favor', '+5 Loyalty'],
+          reaction: 'good',
+          effects: { gold: -50, favor: 9, loyalty: 5 },
+          log: 'Commissioned an illuminated chronicle for Rome and court.'
+        },
+        {
+          label: 'Decline—Stone Speaks Louder Than Ink',
+          hints: ['+12 Stone'],
+          reaction: 'neutral',
+          effects: { stone: 12 },
+          log: 'Declined the scribe and bought ashlar blocks instead.'
+        }
+      ]
+    },
+    {
+      id: 'salt_shortage',
+      role: 'merchant',
+      title: 'Dearth of Bay Salt',
+      seasons: ['Autumn', 'Winter'],
+      text: 'Without sea-salt to cure autumn pork, meat will spoil before Midwinter. A coastal factor offers three wagons at double the usual rate.',
+      choices: [
+        {
+          label: 'Pay the Steep Salt Price',
+          hints: ['-60 Gold', '+70 Food'],
+          reaction: 'good',
+          effects: { gold: -60, food: 70 },
+          log: 'Bought costly sea-salt and preserved the winter larder.'
+        },
+        {
+          label: 'Smoke the Meat Over Oak Hearths Instead',
+          hints: ['-18 Timber', '+40 Food'],
+          reaction: 'neutral',
+          effects: { timber: -18, food: 40 },
+          log: 'Smoked the autumn slaughter with oak logs.'
+        }
+      ]
+    },
+    {
+      id: 'ward_marriage',
+      role: 'noble',
+      title: 'A Wealthy Ward’s Dowry',
+      text: 'Two baronial houses bid for the hand of a landed orphan under your royal wardship. One brings silver, the other brings seasoned knights.',
+      choices: [
+        {
+          label: 'Grant the Match for Silver Coin',
+          hints: ['+110 Gold', '+4 Loyalty'],
+          reaction: 'good',
+          effects: { gold: 110, loyalty: 4 },
+          log: 'Awarded the royal wardship for a rich dowry fee.'
+        },
+        {
+          label: 'Award the Match to the Martial House',
+          hints: ['+14 Manpower', '+6 Loyalty'],
+          reaction: 'good',
+          effects: { manpower: 14, loyalty: 6 },
+          log: 'Allied the wardship with a martial knightly family.'
+        },
+        {
+          label: 'Let the Lady Choose Her Own Husband',
+          hints: ['+6 Favor', '+6 Morale', '-4 Loyalty'],
+          reaction: 'good',
+          effects: { favor: 6, morale: 6, loyalty: -4 },
+          log: 'Honored canonical consent; the Church applauded your restraint.'
+        }
+      ]
+    },
+    {
+      id: 'charcoal_burners',
+      role: 'mason',
+      title: 'Iron Smelters in the Wood',
+      text: 'Armourers seek permission to fell deadwood for bloomery charcoal to forge steel arrowheads and gate hinges.',
+      choices: [
+        {
+          label: 'Grant Timber Rights for Steel Arms',
+          hints: ['-16 Timber', '+10 Manpower', '+10 Build Progress'],
+          reaction: 'good',
+          effects: { timber: -16, manpower: 10, masonryBoost: 10 },
+          log: 'Forged iron portcullis chains and steel bodkins.'
+        },
+        {
+          label: 'Charge Stumpage Fees Only',
+          hints: ['+55 Gold'],
+          reaction: 'neutral',
+          effects: { gold: 55 },
+          log: 'Collected forest stumpage silver from the charcoal-burners.'
+        }
+      ]
+    },
+    {
+      id: 'market_fire',
+      role: 'peasant',
+      title: 'Blaze in the Thatch Row',
+      seasons: ['Summer', 'Autumn'],
+      text: 'A baker’s chimney sparked a fire along the town stalls. Bucket lines stopped it at the ditch, but twelve stalls lie in ash.',
+      choices: [
+        {
+          label: 'Donate Crown Timber to Rebuild',
+          hints: ['-20 Timber', '-20 Gold', '+10 Morale'],
+          reaction: 'good',
+          effects: { timber: -20, gold: -20, morale: 10 },
+          log: 'Rebuilt the burned market stalls with crown timber.'
+        },
+        {
+          label: 'Mandate Stone Chimneys at Guild Cost',
+          hints: ['+25 Gold', '-6 Morale'],
+          reaction: 'warn',
+          effects: { gold: 25, morale: -6 },
+          log: 'Fined the baker and ordered townsfolk to fund stone hearths.'
+        }
+      ]
+    },
+    {
+      id: 'pilgrim_hospital',
+      role: 'bishop',
+      title: 'Almshouse by the South Road',
+      text: 'Hospitaller brothers wish to build a small infirmary outside your walls for fevered travelers and wounded men-at-arms.',
+      choices: [
+        {
+          label: 'Endow the Almshouse',
+          hints: ['-45 Gold', '-14 Stone', '+12 Favor', '+7 Morale'],
+          reaction: 'good',
+          effects: { gold: -45, stone: -14, favor: 12, morale: 7 },
+          log: 'Endowed a Hospitaller infirmary by the south gate.'
+        },
+        {
+          label: 'Grant Land Only, No Coin',
+          hints: ['+5 Favor', '+3 Morale'],
+          reaction: 'neutral',
+          effects: { favor: 5, morale: 3 },
+          log: 'Deeded a small roadside plot to the Hospitallers.'
+        }
+      ]
+    },
+    {
+      id: 'rogue_tax_collector',
+      role: 'peasant',
+      title: 'The Fat Bailiff’s Double Ledger',
+      text: 'Peasants lay before you two tally sticks: your sheriff has been collecting a third more wheat than he records in your granary.',
+      choices: [
+        {
+          label: 'Strip Him of Office & Seize His Stash',
+          hints: ['+75 Gold', '+35 Food', '+9 Morale', '-4 Loyalty'],
+          reaction: 'good',
+          effects: { gold: 75, food: 35, morale: 9, loyalty: -4 },
+          log: 'Exposed the corrupt bailiff and recovered his stolen silver and grain.'
+        },
+        {
+          label: 'Quietly Split His Purse & Keep Him Useful',
+          hints: ['+105 Gold', '-9 Morale'],
+          reaction: 'bad',
+          effects: { gold: 105, morale: -9 },
+          log: 'Overlooked the bailiff’s skimming in return for quiet kickbacks.'
+        }
+      ]
+    },
+    {
+      id: 'quarry_vein',
+      role: 'mason',
+      title: 'Vein of White Freestone',
+      text: 'Quarrymen digging past a shale fault have struck a rich seam of pale freestone—easy to chisel and hard as iron once weathered.',
+      choices: [
+        {
+          label: 'Haul Every Block to the Keep',
+          hints: ['+42 Stone', '+10 Build Progress'],
+          reaction: 'good',
+          effects: { stone: 42, masonryBoost: 10 },
+          log: 'Struck a prime seam of white freestone (+42 Stone).'
+        },
+        {
+          label: 'Donate Finely Carved Blocks to the Cathedral',
+          hints: ['+16 Stone', '+12 Favor'],
+          reaction: 'good',
+          effects: { stone: 16, favor: 12 },
+          log: 'Gifted white freestone to the cathedral chapter.'
+        }
+      ]
+    },
+    {
+      id: 'foreign_envoy_gift',
+      role: 'merchant',
+      title: 'Gascon Wine Casks',
+      text: 'A Gascon vintner arrives with twelve casks of claret, hoping to win lower customs duties on his autumn shipments.',
+      choices: [
+        {
+          label: 'Share the Claret with Your Barons',
+          hints: ['+9 Loyalty', '+25 Gold'],
+          reaction: 'good',
+          effects: { loyalty: 9, gold: 25 },
+          log: 'Shared Gascon claret at table; baronial spirits rose.'
+        },
+        {
+          label: 'Auction the Casks to Innkeepers',
+          hints: ['+80 Gold', '+3 Morale'],
+          reaction: 'good',
+          effects: { gold: 80, morale: 3 },
+          log: 'Auctioned imported Gascon claret for a tidy profit.'
+        }
+      ]
+    },
+    {
+      id: 'garrison_drill',
+      role: 'captain',
+      title: 'Archery Butts Every Sunday',
+      text: 'Your captain urges a proclamation requiring every able yeomen to practice longbow shooting after Sunday Mass instead of dice.',
+      choices: [
+        {
+          label: 'Proclaim the Archery Statute',
+          hints: ['-20 Gold', '+14 Manpower', '-3 Morale'],
+          reaction: 'good',
+          effects: { gold: -20, manpower: 14, morale: -3 },
+          log: 'Mandated Sunday archery butts across every parish.'
+        },
+        {
+          label: 'Offer Silver Prizes Instead of Compulsion',
+          hints: ['-45 Gold', '+10 Manpower', '+6 Morale'],
+          reaction: 'good',
+          effects: { gold: -45, manpower: 10, morale: 6 },
+          log: 'Sponsored parish bow prizes; yeomen trained eagerly.'
+        }
+      ]
+    },
+    {
+      id: 'wool_smugglers',
+      role: 'captain',
+      title: 'Night Boats on the Estuary',
+      text: 'Coast watchers spotted untaxed wool sacks being loaded onto Flemish skiffs under a moonless tide.',
+      choices: [
+        {
+          label: 'Seize the Wool & Hang the Ringleader',
+          hints: ['+95 Gold', '+4 Loyalty', '-5 Morale'],
+          reaction: 'warn',
+          effects: { gold: 95, loyalty: 4, morale: -5 },
+          log: 'Broke up the wool-smuggling cove and seized the bales.'
+        },
+        {
+          label: 'Confiscate Half & Recruit the Sailors as Scouts',
+          hints: ['+45 Gold', '+8 Manpower'],
+          reaction: 'good',
+          effects: { gold: 45, manpower: 8 },
+          log: 'Turned coastal smugglers into crown scouts.'
+        }
+      ]
+    },
+
+    // =========================================================================
+    // 8 MULTI-PART BRANCHING EVENT CHAINS (Stage 1 drawn from pool; 2 & 3 queued)
+    // =========================================================================
+
+    // CHAIN 1: THE QUARRYMAN'S BROTHERHOOD
+    {
+      id: 'chain_quarry_1',
+      role: 'mason',
+      chain: 'quarry_brotherhood',
+      stage: 1,
+      title: 'The Quarryman’s Brotherhood (I)',
+      text: 'Stonecutters have laid down their mallets at the pit, swearing a secret lodge oath until wages rise by a penny a day.',
+      choices: [
+        {
+          label: 'Grant Their Lodge Charter & Fair Wage',
+          hints: ['-55 Gold', '+8 Morale', '+18 Stone', '?Branching Chain'],
+          reaction: 'good',
+          effects: { gold: -55, morale: 8, stone: 18 },
+          setFlag: { key: 'quarry_charter', val: 'granted' },
+          queue: { id: 'chain_quarry_2a', delayMin: 2, delayMax: 4 },
+          log: 'Recognized the Quarrymen’s Brotherhood with fair coin.'
+        },
+        {
+          label: 'Send Spearmen to Break the Strike',
+          hints: ['+24 Stone', '-10 Morale', '?Branching Chain'],
+          reaction: 'bad',
+          effects: { stone: 24, morale: -10 },
+          memory: { role: 'mason', key: 'stiffedMason', val: true },
+          setFlag: { key: 'quarry_charter', val: 'crushed' },
+          queue: { id: 'chain_quarry_2b', delayMin: 2, delayMax: 4 },
+          log: 'Crushed the quarry strike with armed men.'
+        }
+      ]
+    },
+    {
+      id: 'chain_quarry_2a',
+      role: 'mason',
+      chain: 'quarry_brotherhood',
+      stage: 2,
+      title: 'Master-Apprentices Arrive (II)',
+      text: 'Word of your honest lodge charter has drawn journeymen stonecutters from across the shire. They offer to carve a grand ribbed vault for your keep.',
+      choices: [
+        {
+          label: 'Sponsor Their Guild Hall in the Yard',
+          hints: ['-35 Gold', '+30 Stone', '+28 Build Progress', '?Chain Continues'],
+          reaction: 'good',
+          effects: { gold: -35, stone: 30, masonryBoost: 28 },
+          queue: { id: 'chain_quarry_3a', delayMin: 3, delayMax: 5 },
+          log: 'Sponsored the brotherhood’s guild hall; stonework soared.'
+        },
+        {
+          label: 'Keep Them Focused on Curtain Walls',
+          hints: ['+22 Stone', '+18 Build Progress'],
+          reaction: 'good',
+          effects: { stone: 22, masonryBoost: 18 },
+          log: 'Assigned the new journeymen straight to wall battlements.'
+        }
+      ]
+    },
+    {
+      id: 'chain_quarry_3a',
+      role: 'mason',
+      chain: 'quarry_brotherhood',
+      stage: 3,
+      title: 'The Brotherhood’s Masterwork (III)',
+      text: 'In gratitude for your steadfast patronage, the Quarrymen’s Brotherhood has cut a flawless ashlar parapet and donated a full season’s quarry surplus to your crown.',
+      choices: [
+        {
+          label: 'Honor the Lodge with a Royal Seal',
+          hints: ['+55 Stone', '+40 Build Progress', '+8 Morale', '+5 Loyalty'],
+          reaction: 'good',
+          effects: { stone: 55, masonryBoost: 40, morale: 8, loyalty: 5 },
+          log: 'The Quarrymen’s Brotherhood delivered their royal masterwork!'
+        }
+      ]
+    },
+    {
+      id: 'chain_quarry_2b',
+      role: 'mason',
+      chain: 'quarry_brotherhood',
+      stage: 2,
+      title: 'Shattered Wedges in the Pit (II)',
+      text: 'Since you broke their strike, iron wedges have vanished down the quarry shaft and mortar batches have mysteriously soured.',
+      choices: [
+        {
+          label: 'Make Peace & Raise Wages Now',
+          hints: ['-65 Gold', '+5 Morale', '?Chain Continues'],
+          reaction: 'neutral',
+          effects: { gold: -65, morale: 5 },
+          queue: { id: 'chain_quarry_3b_peace', delayMin: 2, delayMax: 4 },
+          log: 'Settled bitterly with the sullen quarrymen.'
+        },
+        {
+          label: 'Flog the Suspects & Double Guards',
+          hints: ['-9 Morale', '-15 Stone', '?Chain Continues'],
+          reaction: 'bad',
+          effects: { morale: -9, stone: -15 },
+          queue: { id: 'chain_quarry_3b_revolt', delayMin: 2, delayMax: 4 },
+          log: 'Doubled guards over the hostile quarry pits.'
+        }
+      ]
+    },
+    {
+      id: 'chain_quarry_3b_peace',
+      role: 'mason',
+      chain: 'quarry_brotherhood',
+      stage: 3,
+      title: 'A Grudging Truce in Stone (III)',
+      text: 'The stonecutters have resumed steady hauling. No song is sung in the pit, yet the ashlar carts roll once more.',
+      choices: [
+        {
+          label: 'Accept the Truce',
+          hints: ['+24 Stone', '+4 Morale'],
+          reaction: 'neutral',
+          effects: { stone: 24, morale: 4 },
+          log: 'Peace returned to the limestone pits.'
+        }
+      ]
+    },
+    {
+      id: 'chain_quarry_3b_revolt',
+      role: 'captain',
+      chain: 'quarry_brotherhood',
+      stage: 3,
+      title: 'Sabotage on the Timber Crane! (III)',
+      text: 'Bitter quarrymen cut the anchor ropes in the dead of night, collapsing the main timber gantry and fleeing into the woods.',
+      choices: [
+        {
+          label: 'Salvage the Ruin & Hire New Labor',
+          hints: ['-60 Gold', '-20 Timber', '-6 Manpower', '-6 Morale'],
+          reaction: 'bad',
+          effects: { gold: -60, timber: -20, manpower: -6, morale: -6 },
+          log: 'Quarry sabotage ruined the gantry and cost coin, timber, and men.'
+        }
+      ]
+    },
+
+    // CHAIN 2: THE WANDERING RELIQUARY
+    {
+      id: 'chain_relic_1',
+      role: 'stranger',
+      chain: 'wandering_reliquary',
+      stage: 1,
+      title: 'The Casket of Saint Jude (I)',
+      text: 'A dusty Dominican pardoner displays a gilded reliquary said to hold the knucklebone of Saint Jude—though your bishop eyes the fresh solder suspiciously.',
+      choices: [
+        {
+          label: 'Buy the Reliquary for Your Chapel',
+          hints: ['-70 Gold', '+8 Favor', '+6 Morale', '?Branching Chain'],
+          reaction: 'good',
+          effects: { gold: -70, favor: 8, morale: 6 },
+          setFlag: { key: 'relic_bought', val: true },
+          queue: { id: 'chain_relic_2a', delayMin: 3, delayMax: 5 },
+          log: 'Purchased the reliquary of Saint Jude for the castle chapel.'
+        },
+        {
+          label: 'Have the Bishop Examine It First',
+          hints: ['+5 Favor', '?Branching Chain'],
+          reaction: 'neutral',
+          effects: { favor: 5 },
+          setFlag: { key: 'relic_bought', val: false },
+          queue: { id: 'chain_relic_2b', delayMin: 2, delayMax: 4 },
+          log: 'Ordered a clerical inquiry into the wandering reliquary.'
+        }
+      ]
+    },
+    {
+      id: 'chain_relic_2a',
+      role: 'bishop',
+      chain: 'wandering_reliquary',
+      stage: 2,
+      title: 'Rome Questions the Reliquary (II)',
+      text: 'Pilgrims have poured silver into your chapel, yet a sharp-eyed papal auditor claims the knucklebone belongs to a sheep!',
+      choices: [
+        {
+          label: 'Bribe the Auditor to Declare It Genuine',
+          hints: ['-65 Gold', '+95 Gold Pilgrims', '?Chain Continues'],
+          reaction: 'warn',
+          effects: { gold: 30 },
+          queue: { id: 'chain_relic_3a_scandal', delayMin: 3, delayMax: 4 },
+          log: 'Quietly paid the papal auditor to seal a certificate of authenticity.'
+        },
+        {
+          label: 'Humbly Surrender the Forgery to Rome',
+          hints: ['+10 Favor', '-5 Morale', '?Chain Continues'],
+          reaction: 'good',
+          effects: { favor: 10, morale: -5 },
+          queue: { id: 'chain_relic_3a_humble', delayMin: 2, delayMax: 4 },
+          log: 'Confessed the pardoner’s fraud and handed over the false box.'
+        }
+      ]
+    },
+    {
+      id: 'chain_relic_3a_scandal',
+      role: 'bishop',
+      chain: 'wandering_reliquary',
+      stage: 3,
+      title: 'The Scandal of the Mutton Bone (III)',
+      text: 'The drunken pardoner was caught selling three identical "bones of Saint Jude" in Flanders! Rome is incandescent over your chapel’s mockery.',
+      choices: [
+        {
+          label: 'Pay Public Penance',
+          hints: ['-70 Gold', '-14 Favor', '-6 Morale'],
+          reaction: 'bad',
+          effects: { gold: -70, favor: -14, morale: -6 },
+          log: 'The fake relic scandal damaged your standing with Rome.'
+        }
+      ]
+    },
+    {
+      id: 'chain_relic_3a_humble',
+      role: 'bishop',
+      chain: 'wandering_reliquary',
+      stage: 3,
+      title: 'Papal Commendation for Piety (III)',
+      text: 'The Curia praised your honesty in exposing false pardoners and gifted your chapel an authentic splinter of blessed cedar.',
+      choices: [
+        {
+          label: 'Enshrine the True Gift',
+          hints: ['+14 Favor', '+8 Morale', '+40 Gold'],
+          reaction: 'good',
+          effects: { favor: 14, morale: 8, gold: 40 },
+          log: 'Rome rewarded your integrity with a true blessing (+14 Favor).'
+        }
+      ]
+    },
+    {
+      id: 'chain_relic_2b',
+      role: 'bishop',
+      chain: 'wandering_reliquary',
+      stage: 2,
+      title: 'The Forger Flees by Night (II)',
+      text: 'When your bishop demanded wax seals, the pardoner bolted over the ditch, leaving behind a mule-pack of silver bowls and bogus indulgences.',
+      choices: [
+        {
+          label: 'Donate the Seized Silver to the Poor',
+          hints: ['+10 Favor', '+9 Morale', '?Chain Continues'],
+          reaction: 'good',
+          effects: { favor: 10, morale: 9 },
+          queue: { id: 'chain_relic_3b', delayMin: 3, delayMax: 4 },
+          log: 'Distributed the fraudster’s silver as alms.'
+        },
+        {
+          label: 'Keep the Silver for the Crown',
+          hints: ['+85 Gold', '-4 Favor'],
+          reaction: 'neutral',
+          effects: { gold: 85, favor: -4 },
+          log: 'Confiscated the fleeing forger’s silver for the treasury.'
+        }
+      ]
+    },
+    {
+      id: 'chain_relic_3b',
+      role: 'peasant',
+      chain: 'wandering_reliquary',
+      stage: 3,
+      title: 'Blessings of the Alms-Shire (III)',
+      text: 'Grateful parishes remember your charity with the forger’s coin and bring voluntary carts of grain and oak to the castle yard.',
+      choices: [
+        {
+          label: 'Accept Their Gratitude',
+          hints: ['+45 Food', '+22 Timber', '+6 Favor'],
+          reaction: 'good',
+          effects: { food: 45, timber: 22, favor: 6 },
+          log: 'Grateful villagers delivered grain and oak to the keep.'
+        }
+      ]
+    },
+
+    // CHAIN 3: LADY ELEANOR'S INHERITANCE
+    {
+      id: 'chain_heiress_1',
+      role: 'noble',
+      chain: 'heiress_inheritance',
+      stage: 1,
+      title: 'The Disputed Barony of Westmarch (I)',
+      text: 'Old Baron Baldwin died without a son. His sharp-witted daughter claims the fief, while his grasping cousin offers you gold to escheat it to the crown.',
+      choices: [
+        {
+          label: 'Uphold the Daughter’s Rightful Claim',
+          hints: ['+10 Loyalty', '+4 Favor', '?Branching Chain'],
+          reaction: 'good',
+          effects: { loyalty: 10, favor: 4 },
+          queue: { id: 'chain_heiress_2a', delayMin: 3, delayMax: 4 },
+          log: 'Confirmed the heiress’s succession to the barony.'
+        },
+        {
+          label: 'Seize the Barony’s Treasury for Yourself',
+          hints: ['+130 Gold', '-11 Loyalty', '?Branching Chain'],
+          reaction: 'warn',
+          effects: { gold: 130, loyalty: -11 },
+          queue: { id: 'chain_heiress_2b', delayMin: 3, delayMax: 4 },
+          log: 'Seized the disputed barony’s chest under crown escheat.'
+        }
+      ]
+    },
+    {
+      id: 'chain_heiress_2a',
+      role: 'noble',
+      chain: 'heiress_inheritance',
+      stage: 2,
+      title: 'The Cousin Raises Sellswords (II)',
+      text: 'The spurned cousin has hired hedge-knights to raid the heiress’s manors. She begs your banner for aid.',
+      choices: [
+        {
+          label: 'Dispatch Crown Cavalry to Crush Him',
+          hints: ['-5 Manpower', '+10 Loyalty', '?Chain Continues'],
+          reaction: 'good',
+          effects: { manpower: -5, loyalty: 10 },
+          queue: { id: 'chain_heiress_3a', delayMin: 3, delayMax: 4 },
+          log: 'Routed the usurping cousin’s hedge-knights.'
+        },
+        {
+          label: 'Leave Her to Fight Her Own Quarrel',
+          hints: ['-7 Loyalty'],
+          reaction: 'warn',
+          effects: { loyalty: -7 },
+          log: 'Left the young baroness to defend her manors unaided.'
+        }
+      ]
+    },
+    {
+      id: 'chain_heiress_3a',
+      role: 'noble',
+      chain: 'heiress_inheritance',
+      stage: 3,
+      title: 'Oath of the Staunch Banneret (III)',
+      text: 'Secure in her seat, the grateful baroness rides into your courtyard with twenty mailed knights and a chest of feudal relief.',
+      choices: [
+        {
+          label: 'Welcome Her Banner to Your Guard',
+          hints: ['+20 Manpower', '+85 Gold', '+10 Loyalty'],
+          reaction: 'good',
+          effects: { manpower: 20, gold: 85, loyalty: 10 },
+          log: 'The loyal baroness brought twenty knights and 85 Gold to your banner!'
+        }
+      ]
+    },
+    {
+      id: 'chain_heiress_2b',
+      role: 'captain',
+      chain: 'heiress_inheritance',
+      stage: 2,
+      title: 'Dagger in the Cloister (II)',
+      text: 'Dispossessed retainers of the late Baron Baldwin have formed a secret league. A cupbearer caught poison dust near your wine flagon!',
+      choices: [
+        {
+          label: 'Return Half the Lands to Cool Their Wrath',
+          hints: ['-60 Gold', '+8 Loyalty', '?Chain Continues'],
+          reaction: 'neutral',
+          effects: { gold: -60, loyalty: 8 },
+          queue: { id: 'chain_heiress_3b_settled', delayMin: 2, delayMax: 4 },
+          log: 'Restored half the disputed manors to end the vendetta.'
+        },
+        {
+          label: 'Hunt Down Every Conspirator',
+          hints: ['-30 Gold', '-8 Loyalty', '?Chain Continues'],
+          reaction: 'bad',
+          effects: { gold: -30, loyalty: -8 },
+          queue: { id: 'chain_heiress_3b_blood', delayMin: 2, delayMax: 4 },
+          log: 'Purged the dispossessed retainers with iron.'
+        }
+      ]
+    },
+    {
+      id: 'chain_heiress_3b_settled',
+      role: 'noble',
+      chain: 'heiress_inheritance',
+      stage: 3,
+      title: 'Peace Sealed in Parchment (III)',
+      text: 'The surviving kin swore an uneasy peace before the bishop. Your wine tastes safe once more.',
+      choices: [
+        {
+          label: 'Seal the Accord',
+          hints: ['+6 Loyalty', '+4 Favor'],
+          reaction: 'good',
+          effects: { loyalty: 6, favor: 4 },
+          log: 'Ended the baronial blood-feud through mediated charter.'
+        }
+      ]
+    },
+    {
+      id: 'chain_heiress_3b_blood',
+      role: 'captain',
+      chain: 'heiress_inheritance',
+      stage: 3,
+      title: 'Night Ambush on the Steward (III)',
+      text: 'Fugitive kinsmen ambushed your tax train in the birch hollow, burning two wagons and scattering the escort.',
+      choices: [
+        {
+          label: 'Bury the Dead & Absorb the Loss',
+          hints: ['-75 Gold', '-6 Manpower', '-6 Loyalty'],
+          reaction: 'bad',
+          effects: { gold: -75, manpower: -6, loyalty: -6 },
+          log: 'The baronial vendetta culminated in a bloody ambush on your tax train.'
+        }
+      ]
+    },
+
+    // CHAIN 4: THE FLORENTINE FACTORS
+    {
+      id: 'chain_florentine_1',
+      role: 'merchant',
+      chain: 'florentine_bank',
+      stage: 1,
+      title: 'Factors of the Bardi House (I)',
+      text: 'Silken Florentine bankers seek a royal safe-conduct to open a wool-buying countinghouse in your bailey, promising low tariffs today for deep credit tomorrow.',
+      choices: [
+        {
+          label: 'Grant Royal Safe-Conduct',
+          hints: ['+60 Gold', '-4 Morale', '?Branching Chain'],
+          reaction: 'good',
+          effects: { gold: 60, morale: -4 },
+          queue: { id: 'chain_florentine_2a', delayMin: 3, delayMax: 5 },
+          log: 'Welcomed Florentine wool factors into the realm.'
+        },
+        {
+          label: 'Tax Their Carts Heavily at the Gate',
+          hints: ['+90 Gold', '+4 Morale', '?Branching Chain'],
+          reaction: 'warn',
+          effects: { gold: 90, morale: 4 },
+          queue: { id: 'chain_florentine_2b', delayMin: 3, delayMax: 4 },
+          log: 'Squeezed heavy entry customs from the Florentine factors.'
+        }
+      ]
+    },
+    {
+      id: 'chain_florentine_2a',
+      role: 'merchant',
+      chain: 'florentine_bank',
+      stage: 2,
+      title: 'Florentine Wool Venture (II)',
+      text: 'The Bardi factors invite the crown to co-invest in a fleet of wool cogs bound for Tuscany. Profit is steep if storms spare the Channel.',
+      choices: [
+        {
+          label: 'Invest 75 Gold in the Venture',
+          hints: ['-75 Gold', '?Big Return Later'],
+          reaction: 'good',
+          effects: { gold: -75 },
+          queue: { id: 'chain_florentine_3a', delayMin: 3, delayMax: 4 },
+          log: 'Co-invested 75 Gold in the Florentine wool fleet.'
+        },
+        {
+          label: 'Collect Steady Safe-Conduct Fees Instead',
+          hints: ['+55 Gold'],
+          reaction: 'neutral',
+          effects: { gold: 55 },
+          log: 'Took safe countinghouse fees without risking royal coin at sea.'
+        }
+      ]
+    },
+    {
+      id: 'chain_florentine_3a',
+      role: 'merchant',
+      chain: 'florentine_bank',
+      stage: 3,
+      title: 'Florentine Florins Pour In (III)',
+      text: 'The wool fleet reached Pisa intact! Factor Matteo bows deeply and counts out gleaming gold florins plus seasoned Baltic timber.',
+      choices: [
+        {
+          label: 'Receive the Dividend',
+          hints: ['+195 Gold', '+20 Timber', '+4 Loyalty'],
+          reaction: 'good',
+          effects: { gold: 195, timber: 20, loyalty: 4 },
+          log: 'The Tuscan wool venture returned 195 Gold in gleaming florins!'
+        }
+      ]
+    },
+    {
+      id: 'chain_florentine_2b',
+      role: 'merchant',
+      chain: 'florentine_bank',
+      stage: 2,
+      title: 'Lombard Credit Boycott (II)',
+      text: 'Stung by your gate tariffs, Italian bankers have steered silk and spice merchants to a rival lord’s port.',
+      choices: [
+        {
+          label: 'Offer an Apology Charter',
+          hints: ['-45 Gold', '?Chain Continues'],
+          reaction: 'neutral',
+          effects: { gold: -45 },
+          queue: { id: 'chain_florentine_3b', delayMin: 2, delayMax: 4 },
+          log: 'Reconciled with the Lombard banking houses.'
+        },
+        {
+          label: 'Rely on Native Merchants',
+          hints: ['+6 Morale', '-30 Gold'],
+          reaction: 'warn',
+          effects: { morale: 6, gold: -30 },
+          log: 'Endured lighter customs while favoring native town guilds.'
+        }
+      ]
+    },
+    {
+      id: 'chain_florentine_3b',
+      role: 'merchant',
+      chain: 'florentine_bank',
+      stage: 3,
+      title: 'Trade Resumes Along the Coast (III)',
+      text: 'Lombard factors have returned to your wharf under balanced customs.',
+      choices: [
+        {
+          label: 'Seal Balanced Duties',
+          hints: ['+80 Gold', '+4 Morale'],
+          reaction: 'good',
+          effects: { gold: 80, morale: 4 },
+          log: 'Balanced trade resumed with the Italian houses.'
+        }
+      ]
+    },
+
+    // CHAIN 5: THE BLACK WOLF OF THE WOLD
+    {
+      id: 'chain_bandit_1',
+      role: 'captain',
+      chain: 'black_wolf',
+      stage: 1,
+      title: 'The Black Wolf of the Wold (I)',
+      text: 'An outlaw veteran named Wulfric the Black Wolf has been robbing abbey pack-mules and distributing half the flour to poor cottages.',
+      choices: [
+        {
+          label: 'Send a Hunting Party Into the Wold',
+          hints: ['-30 Gold', '-4 Manpower', '+6 Favor', '?Branching Chain'],
+          reaction: 'warn',
+          effects: { gold: -30, manpower: -4, favor: 6 },
+          queue: { id: 'chain_bandit_2a', delayMin: 2, delayMax: 4 },
+          log: 'Dispatched rangers to hunt Wulfric the Black Wolf.'
+        },
+        {
+          label: 'Offer Wulfric a Royal Pardon & Forest Post',
+          hints: ['-25 Gold', '+8 Morale', '-5 Favor', '?Branching Chain'],
+          reaction: 'good',
+          effects: { gold: -25, morale: 8, favor: -5 },
+          queue: { id: 'chain_bandit_2b', delayMin: 2, delayMax: 4 },
+          log: 'Sent a sealed pardon into the greenwood for the Black Wolf.'
+        }
+      ]
+    },
+    {
+      id: 'chain_bandit_2a',
+      role: 'captain',
+      chain: 'black_wolf',
+      stage: 2,
+      title: 'The Outlaw’s Stockade (II)',
+      text: 'Your rangers found Wulfric’s mossy timber camp. He offers to surrender peacefully if his band may march in your next war rather than hang.',
+      choices: [
+        {
+          label: 'Accept Their Swords in Irons',
+          hints: ['+14 Manpower', '+30 Gold', '?Chain Continues'],
+          reaction: 'good',
+          effects: { manpower: 14, gold: 30 },
+          queue: { id: 'chain_bandit_3a', delayMin: 3, delayMax: 4 },
+          log: 'Drafted the captured outlaws into your border watch.'
+        },
+        {
+          label: 'Hang the Outlaws at the Crossroads',
+          hints: ['+8 Loyalty', '+6 Favor', '-9 Morale'],
+          reaction: 'bad',
+          effects: { loyalty: 8, favor: 6, morale: -9 },
+          log: 'Executed Wulfric’s band; roads grew quiet, cottages fell silent.'
+        }
+      ]
+    },
+    {
+      id: 'chain_bandit_3a',
+      role: 'captain',
+      chain: 'black_wolf',
+      stage: 3,
+      title: 'The Wolf’s Scouting Coup (III)',
+      text: 'Wulfric’s pardoned bowmen caught a rival spy-ring on the ridge and seized their supply cart!',
+      choices: [
+        {
+          label: 'Reward the Rangers',
+          hints: ['+60 Gold', '+40 Food', '+6 Manpower'],
+          reaction: 'good',
+          effects: { gold: 60, food: 40, manpower: 6 },
+          log: 'Wulfric’s bowmen proved their worth, capturing rival supply carts.'
+        }
+      ]
+    },
+    {
+      id: 'chain_bandit_2b',
+      role: 'captain',
+      chain: 'black_wolf',
+      stage: 2,
+      title: 'Wulfric Swears by the Oak (II)',
+      text: 'The Black Wolf strides unarmed into your hall with twelve green-cloaked archers, offering to guard your timber cutters from rival reivers.',
+      choices: [
+        {
+          label: 'Name Him Warden of the Chase',
+          hints: ['+12 Manpower', '+24 Timber', '+5 Morale', '?Chain Continues'],
+          reaction: 'good',
+          effects: { manpower: 12, timber: 24, morale: 5 },
+          queue: { id: 'chain_bandit_3a', delayMin: 3, delayMax: 5 },
+          log: 'Appointed Wulfric Warden of the Royal Chase.'
+        }
+      ]
+    },
+
+    // CHAIN 6: THE HERETIC PREACHER OF ASHWICK
+    {
+      id: 'chain_heretic_1',
+      role: 'bishop',
+      chain: 'ashwick_preacher',
+      stage: 1,
+      title: 'The Barefoot Preacher of Ashwick (I)',
+      text: 'A charismatic friar preaches in the market square that bishops should own no silver and tithes belong to the hungry. Hundreds gather nightly.',
+      choices: [
+        {
+          label: 'Arrest Him & Hand Him to the Bishop',
+          hints: ['+12 Favor', '-9 Morale', '?Branching Chain'],
+          reaction: 'warn',
+          effects: { favor: 12, morale: -9 },
+          queue: { id: 'chain_heretic_2a', delayMin: 3, delayMax: 4 },
+          log: 'Delivered the Ashwick preacher to episcopal jail.'
+        },
+        {
+          label: 'Let Him Preach While Keeping Order',
+          hints: ['+9 Morale', '-11 Favor', '?Branching Chain'],
+          reaction: 'warn',
+          effects: { morale: 9, favor: -11 },
+          queue: { id: 'chain_heretic_2b', delayMin: 3, delayMax: 4 },
+          log: 'Permitted the barefoot friar to preach in Ashwick.'
+        }
+      ]
+    },
+    {
+      id: 'chain_heretic_2a',
+      role: 'peasant',
+      chain: 'ashwick_preacher',
+      stage: 2,
+      title: 'Chalk Crosses on the Tithe Barn (II)',
+      text: 'Followers of the jailed friar have painted white crosses on the abbey tithe-barn and refuse to haul church sheaves.',
+      choices: [
+        {
+          label: 'Commute His Sentence to Silent Cloister',
+          hints: ['+7 Morale', '+4 Favor', '?Chain Continues'],
+          reaction: 'good',
+          effects: { morale: 7, favor: 4 },
+          queue: { id: 'chain_heretic_3_calm', delayMin: 2, delayMax: 4 },
+          log: 'Moved the friar to quiet monastic penance, calming the shire.'
+        },
+        {
+          label: 'Let the Ecclesiastical Trial Proceed',
+          hints: ['+10 Favor', '-8 Morale', '?Chain Continues'],
+          reaction: 'bad',
+          effects: { favor: 10, morale: -8 },
+          queue: { id: 'chain_heretic_3_rome', delayMin: 2, delayMax: 4 },
+          log: 'Stood aside for the full episcopal trial.'
+        }
+      ]
+    },
+    {
+      id: 'chain_heretic_2b',
+      role: 'bishop',
+      chain: 'ashwick_preacher',
+      stage: 2,
+      title: 'Papal Inquisitor at the Gate (II)',
+      text: 'News of Ashwick reached Rome. A Dominican inquisitor arrives demanding you silence the preacher at once or face Papal censure.',
+      choices: [
+        {
+          label: 'Bow to Rome & Banish the Preacher',
+          hints: ['+10 Favor', '-7 Morale', '-30 Gold', '?Chain Continues'],
+          reaction: 'neutral',
+          effects: { favor: 10, morale: -7, gold: -30 },
+          queue: { id: 'chain_heretic_3_calm', delayMin: 2, delayMax: 4 },
+          log: 'Banished the friar at the Papal Inquisitor’s demand.'
+        },
+        {
+          label: 'Defy the Inquisitor’s Writ',
+          hints: ['-16 Favor', '+10 Morale', '+5 Loyalty', '?Chain Continues'],
+          reaction: 'bad',
+          effects: { favor: -16, morale: 10, loyalty: 5 },
+          queue: { id: 'chain_heretic_3_defy', delayMin: 2, delayMax: 4 },
+          log: 'Turned the Papal Inquisitor back from Ashwick.'
+        }
+      ]
+    },
+    {
+      id: 'chain_heretic_3_calm',
+      role: 'bishop',
+      chain: 'ashwick_preacher',
+      stage: 3,
+      title: 'Quiet Returns to Ashwick (III)',
+      text: 'With the dispute settled gently, parish tithes and crown rents flow without further tumult.',
+      choices: [
+        {
+          label: 'Thank Providence',
+          hints: ['+40 Gold', '+4 Favor', '+4 Morale'],
+          reaction: 'good',
+          effects: { gold: 40, favor: 4, morale: 4 },
+          log: 'Order and peace returned to Ashwick.'
+        }
+      ]
+    },
+    {
+      id: 'chain_heretic_3_rome',
+      role: 'bishop',
+      chain: 'ashwick_preacher',
+      stage: 3,
+      title: 'A Papal Blessing of Orthodoxy (III)',
+      text: 'Rome sends a letter praising your zeal against heresy, accompanied by a modest church subsidy.',
+      choices: [
+        {
+          label: 'Accept the Curia’s Gift',
+          hints: ['+12 Favor', '+65 Gold'],
+          reaction: 'good',
+          effects: { favor: 12, gold: 65 },
+          log: 'Rome rewarded your orthodoxy with blessing and silver.'
+        }
+      ]
+    },
+    {
+      id: 'chain_heretic_3_defy',
+      role: 'peasant',
+      chain: 'ashwick_preacher',
+      stage: 3,
+      title: 'The Shire Rallies to Your Banner (III)',
+      text: 'Though bishops whisper darkly, common folk call you the defender of poor parishes. Young yeomen flock to serve your garrison.',
+      choices: [
+        {
+          label: 'Welcome the Faithful Levy',
+          hints: ['+16 Manpower', '+8 Morale', '-5 Favor'],
+          reaction: 'good',
+          effects: { manpower: 16, morale: 8, favor: -5 },
+          log: 'Ashwick yeomen rallied enthusiastically to your banner.'
+        }
+      ]
+    },
+
+    // CHAIN 7: THE MASTER MASON'S SECRET BLUEPRINT
+    {
+      id: 'chain_blueprint_1',
+      role: 'mason',
+      chain: 'secret_blueprint',
+      stage: 1,
+      title: 'The Concentric Blueprint (I)',
+      text: 'Your Master Mason unrolls a charcoal plan copied from Welsh border castles: sloped talus bases and murder-holes that shrug off rams, requiring extra dressed stone now.',
+      choices: [
+        {
+          label: 'Fund the Concentric Trial',
+          hints: ['-55 Gold', '-18 Stone', '?Branching Chain'],
+          reaction: 'good',
+          effects: { gold: -55, stone: -18 },
+          queue: { id: 'chain_blueprint_2a', delayMin: 3, delayMax: 4 },
+          log: 'Funded the Master Mason’s experimental concentric design.'
+        },
+        {
+          label: 'Keep to Proven Norman Plans',
+          hints: ['+15 Stone', '+10 Build Progress'],
+          reaction: 'neutral',
+          effects: { stone: 15, masonryBoost: 10 },
+          log: 'Stuck with sturdy traditional Norman stonework.'
+        }
+      ]
+    },
+    {
+      id: 'chain_blueprint_2a',
+      role: 'mason',
+      chain: 'secret_blueprint',
+      stage: 2,
+      title: 'Settling Cracks in the Talus (II)',
+      text: 'Rain softened the clay beneath the new sloped footing. Extra oak pilings will steady it forever—or we can shore it cheaply.',
+      choices: [
+        {
+          label: 'Drive Deep Oak Pilings',
+          hints: ['-22 Timber', '-25 Gold', '?Chain Continues'],
+          reaction: 'good',
+          effects: { timber: -22, gold: -25 },
+          queue: { id: 'chain_blueprint_3a', delayMin: 2, delayMax: 4 },
+          log: 'Drove oak pilings deep beneath the new talus footings.'
+        },
+        {
+          label: 'Patch with Rubble Fill',
+          hints: ['-10 Stone', '?Risky'],
+          reaction: 'warn',
+          effects: { stone: -10 },
+          queue: { id: 'chain_blueprint_3b', delayMin: 2, delayMax: 4 },
+          log: 'Shored the settling footings hastily with rubble.'
+        }
+      ]
+    },
+    {
+      id: 'chain_blueprint_3a',
+      role: 'mason',
+      chain: 'secret_blueprint',
+      stage: 3,
+      title: 'Unbreakable Murder-Holes (III)',
+      text: 'The concentric bastion stands like living rock! Visiting knights marvel at the sloped apron, and your masons work with newfound pride.',
+      choices: [
+        {
+          label: 'Celebrate the Masterwork',
+          hints: ['+50 Build Progress', '+30 Stone', '+8 Loyalty', '+6 Morale'],
+          reaction: 'good',
+          effects: { masonryBoost: 50, stone: 30, loyalty: 8, morale: 6 },
+          log: 'Completed the concentric stonework masterwork!'
+        }
+      ]
+    },
+    {
+      id: 'chain_blueprint_3b',
+      role: 'mason',
+      chain: 'secret_blueprint',
+      stage: 3,
+      title: 'Subsided Retaining Wall (III)',
+      text: 'The cheap rubble patch gave way after heavy frost. Masons spent weeks clearing slipped ashlar.',
+      choices: [
+        {
+          label: 'Pay for Repairs',
+          hints: ['-45 Gold', '-18 Stone'],
+          reaction: 'bad',
+          effects: { gold: -45, stone: -18 },
+          log: 'Paid to rebuild the subsided talus wall.'
+        }
+      ]
+    },
+
+    // CHAIN 8: THE STARVING HAMLET OF HOLLOWFORD
+    {
+      id: 'chain_hamlet_1',
+      role: 'peasant',
+      chain: 'hollowford_winter',
+      stage: 1,
+      seasons: ['Winter', 'Autumn'],
+      title: 'The Empty Barns of Hollowford (I)',
+      text: 'Flooding drowned Hollowford’s oat fields before harvest. The reeve kneels in the rushes, begging fifty bushels from your castle granary.',
+      choices: [
+        {
+          label: 'Open the Crown Granary to Hollowford',
+          hints: ['-45 Food', '+10 Morale', '+5 Favor', '?Branching Chain'],
+          reaction: 'good',
+          effects: { food: -45, morale: 10, favor: 5 },
+          queue: { id: 'chain_hamlet_2a', delayMin: 3, delayMax: 4 },
+          log: 'Opened the castle granary to feed Hollowford.'
+        },
+        {
+          label: 'Sell Them Grain on Credit',
+          hints: ['-25 Food', '+35 Gold', '-3 Morale', '?Branching Chain'],
+          reaction: 'neutral',
+          effects: { food: -25, gold: 35, morale: -3 },
+          queue: { id: 'chain_hamlet_2a', delayMin: 3, delayMax: 4 },
+          log: 'Sold grain to Hollowford on modest winter credit.'
+        },
+        {
+          label: 'Keep Every Bushel for the Garrison',
+          hints: ['-11 Morale', '-5 Favor', '?Branching Chain'],
+          reaction: 'bad',
+          effects: { morale: -11, favor: -5 },
+          queue: { id: 'chain_hamlet_2b', delayMin: 2, delayMax: 4 },
+          log: 'Refused grain relief to starving Hollowford.'
+        }
+      ]
+    },
+    {
+      id: 'chain_hamlet_2a',
+      role: 'peasant',
+      chain: 'hollowford_winter',
+      stage: 2,
+      title: 'Hollowford’s Spring Ploughing (II)',
+      text: 'Having survived the frost thanks to your grain, Hollowford’s farmers ask only for ten logs to mend their waterwheel and drainage sluice.',
+      choices: [
+        {
+          label: 'Send the Oak Logs',
+          hints: ['-12 Timber', '+6 Morale', '?Chain Continues'],
+          reaction: 'good',
+          effects: { timber: -12, morale: 6 },
+          queue: { id: 'chain_hamlet_3a', delayMin: 2, delayMax: 4 },
+          log: 'Supplied timber to restore Hollowford’s sluice.'
+        },
+        {
+          label: 'Wish Them Well Without Timber',
+          hints: ['+25 Food'],
+          reaction: 'neutral',
+          effects: { food: 25 },
+          log: 'Hollowford repaid a modest portion of winter grain.'
+        }
+      ]
+    },
+    {
+      id: 'chain_hamlet_3a',
+      role: 'peasant',
+      chain: 'hollowford_winter',
+      stage: 3,
+      title: 'Bountiful Tithe of Hollowford (III)',
+      text: 'Hollowford’s drained meadows yielded the richest wheat in the march! Wagons creak through your gatehouse piled high, with eager sons walking behind.',
+      choices: [
+        {
+          label: 'Accept the Harvest & Volunteers',
+          hints: ['+95 Food', '+12 Manpower', '+8 Morale'],
+          reaction: 'good',
+          effects: { food: 95, manpower: 12, morale: 8 },
+          log: 'Grateful Hollowford delivered 95 Food and 12 loyal volunteers!'
+        }
+      ]
+    },
+    {
+      id: 'chain_hamlet_2b',
+      role: 'captain',
+      chain: 'hollowford_winter',
+      stage: 2,
+      title: 'Pitchforks on the Causeway (II)',
+      text: 'Desperate folk from Hollowford have blocked the grain road with felled birch trunks, demanding bread before a single cart passes.',
+      choices: [
+        {
+          label: 'Distribute Emergency Bread Now',
+          hints: ['-35 Food', '+4 Morale', '?Chain Continues'],
+          reaction: 'neutral',
+          effects: { food: -35, morale: 4 },
+          queue: { id: 'chain_hamlet_3b_calm', delayMin: 2, delayMax: 3 },
+          log: 'Sent bread carts to clear the Hollowford blockade.'
+        },
+        {
+          label: 'Clear the Road with Mounted Spears',
+          hints: ['-10 Morale', '-4 Manpower', '?Chain Continues'],
+          reaction: 'bad',
+          effects: { morale: -10, manpower: -4 },
+          queue: { id: 'chain_hamlet_3b_burn', delayMin: 2, delayMax: 3 },
+          log: 'Broke the starving peasant blockade by force.'
+        }
+      ]
+    },
+    {
+      id: 'chain_hamlet_3b_calm',
+      role: 'peasant',
+      chain: 'hollowford_winter',
+      stage: 3,
+      title: 'Bitter Peace on the Road (III)',
+      text: 'Hollowford returned to the ploughs. Carts roll again, though no hats are lifted as your riders pass.',
+      choices: [
+        {
+          label: 'Note It in the Ledger',
+          hints: ['+20 Food'],
+          reaction: 'neutral',
+          effects: { food: 20 },
+          log: 'Grain deliveries resumed sullenly from Hollowford.'
+        }
+      ]
+    },
+    {
+      id: 'chain_hamlet_3b_burn',
+      role: 'captain',
+      chain: 'hollowford_winter',
+      stage: 3,
+      title: 'Arson in the Outer Barns (III)',
+      text: 'Bitter arsonists from Hollowford torched a roadside rick-yard under fog before vanishing into a rival’s border.',
+      choices: [
+        {
+          label: 'Douse the Embers',
+          hints: ['-55 Food', '-15 Timber', '-6 Morale'],
+          reaction: 'bad',
+          effects: { food: -55, timber: -15, morale: -6 },
+          log: 'Arsonists burned the roadside grain ricks in vengeance.'
+        }
+      ]
+    },
+
+    // CHAIN 9: THE HAG / THE VIXEN (late-game petitioner, minTurn >= 6)
+    {
+      id: 'chain_hag_1',
+      role: 'hag',
+      chain: 'hag_vixen',
+      stage: 1,
+      minTurn: 6,
+      title: 'The Bent Crone of the Postern Gate (I)',
+      text: 'A hunched old wise-woman in patched wool rags slips past your bailiffs clutching dried nightshade and a bundle of wax-sealed letters. Beneath her grey hood, her eyes are startlingly bright, cold, and sharp. "Your barons whisper sweeter secrets to their mistresses than to their confessor," she rasps. "I want no copper coin—only a private audience in the solar and a blank royal writ of safe-conduct. Favors and secrets outlast silver, Your Grace."',
+      choices: [
+        {
+          label: 'Grant the Private Audience & Blank Safe-Conduct',
+          hints: ['+75 Gold', '+6 Loyalty', '-4 Favor', '?Branching Chain'],
+          reaction: 'warn',
+          effects: { gold: 75, loyalty: 6, favor: -4 },
+          memory: { role: 'hag', key: 'invited', val: true },
+          setFlag: { key: 'hag_stance', val: 'invited' },
+          queue: { id: 'chain_hag_2_vixen_ally', delayMin: 2, delayMax: 3 },
+          log: 'Granted the cunning old crone a blank writ of safe-conduct in exchange for baronial secrets.'
+        },
+        {
+          label: 'Seize Her Letters & Cast the Old Witch Into the Ditch',
+          hints: ['+45 Gold', '+7 Favor', '-5 Loyalty', '?Branching Chain'],
+          reaction: 'bad',
+          effects: { gold: 45, favor: 7, loyalty: -5 },
+          memory: { role: 'hag', key: 'scorned', val: true },
+          setFlag: { key: 'hag_stance', val: 'scorned' },
+          queue: { id: 'chain_hag_2_vixen_rival', delayMin: 2, delayMax: 3 },
+          log: 'Confiscated the hag’s blackmail letters and had the watch throw her from the gate.'
+        },
+        {
+          label: 'Pay Her Plain Silver to Vanish From the March',
+          hints: ['-45 Gold', '+5 Favor', '+4 Morale', '?Branching Chain'],
+          reaction: 'neutral',
+          effects: { gold: -45, favor: 5, morale: 4 },
+          setFlag: { key: 'hag_stance', val: 'paid' },
+          queue: { id: 'chain_hag_2_vixen_ally', delayMin: 3, delayMax: 4 },
+          log: 'Paid the ragged crone silver to leave; she pocketed the coin with a chill, musical laugh.'
+        }
+      ]
+    },
+    {
+      id: 'chain_hag_2_vixen_ally',
+      role: 'vixen',
+      chain: 'hag_vixen',
+      stage: 2,
+      title: 'The Mask Falls in Candlelight (II)',
+      text: function (state, courtier) {
+        var intro = state.flags.hag_stance === 'paid'
+          ? 'The bent shawl and withered croak are gone. Into your hall glides a breathtaking young woman in oxblood velvet, tossing your own silver penny between slender fingers.'
+          : 'The ragged shawl and crooked back are gone. Into your hall glides a breathtaking young woman in oxblood velvet, tapping your royal safe-conduct seal against her lips.';
+        return intro + ' "Did you truly think me a toothless ditch-witch, Your Grace?" purrs ' + courtier.name + ', smiling like a blade. "Men confess everything to a crone they ignore—and twice as much to a woman they covet. I hold love-letters from your richest baron and a Papal clerk’s gambling debts. Coin rusts; blackmail endures. Shall we deal?"';
+      },
+      choices: [
+        {
+          label: 'Make Her Your Secret Mistress of Whispers',
+          hints: ['-50 Gold', '+10 Loyalty', '-8 Favor', '?Chain Continues'],
+          reaction: 'warn',
+          effects: { gold: -50, loyalty: 10, favor: -8 },
+          memory: { role: 'vixen', key: 'spymaster', val: true },
+          setFlag: { key: 'vixen_pact', val: 'spymaster' },
+          queue: { id: 'chain_hag_3_spymaster', delayMin: 2, delayMax: 4 },
+          log: 'Took the unmasked vixen into your privy confidence as Mistress of Whispers.'
+        },
+        {
+          label: 'Wring Coin From the Barons Using Her Blackmail',
+          hints: ['+140 Gold', '-10 Loyalty', '-6 Favor', '?Chain Continues'],
+          reaction: 'warn',
+          effects: { gold: 140, loyalty: -10, favor: -6 },
+          setFlag: { key: 'vixen_pact', val: 'extort' },
+          queue: { id: 'chain_hag_3_trap', delayMin: 2, delayMax: 4 },
+          log: 'Used the vixen’s blackmail packets to bleed silver from terrified barons.'
+        },
+        {
+          label: 'Burn the Letters & Expel the Temptress',
+          hints: ['+12 Favor', '+6 Morale', '-5 Loyalty', '?Chain Continues'],
+          reaction: 'good',
+          effects: { favor: 12, morale: 6, loyalty: -5 },
+          setFlag: { key: 'vixen_pact', val: 'expelled' },
+          queue: { id: 'chain_hag_3_vengeance', delayMin: 2, delayMax: 4 },
+          log: 'Burned the seductive temptress’s blackmail letters and barred her from court.'
+        }
+      ]
+    },
+    {
+      id: 'chain_hag_2_vixen_rival',
+      role: 'vixen',
+      chain: 'hag_vixen',
+      stage: 2,
+      title: 'A Familiar Smile at the Banquet (II)',
+      text: function (state, courtier) {
+        return 'At a candlelit banquet, a ravishing raven-haired woman in oxblood velvet leans close and whispers the exact words you snapped at the old hag at the postern gate. "You should look closer at whom you throw into the mud, Your Grace," murmurs ' + courtier.name + '. "Two of your captains already whisper in my bedchamber, and your Bishop would pay dearly for the letters tucked in my bodice. Name my price, or watch them fly."';
+      },
+      choices: [
+        {
+          label: 'Buy Her Allegiance With a Seat at Court & Favor',
+          hints: ['-65 Gold', '+7 Loyalty', '-6 Favor', '?Chain Continues'],
+          reaction: 'warn',
+          effects: { gold: -65, loyalty: 7, favor: -6 },
+          memory: { role: 'vixen', key: 'spymaster', val: true },
+          setFlag: { key: 'vixen_pact', val: 'spymaster' },
+          queue: { id: 'chain_hag_3_spymaster', delayMin: 2, delayMax: 4 },
+          log: 'Turned the scorned vixen from blackmailer to court whisper-broker.'
+        },
+        {
+          label: 'Signal the Guard to Arrest Her on the Spot',
+          hints: ['+9 Favor', '-10 Loyalty', '-4 Manpower', '?Chain Continues'],
+          reaction: 'bad',
+          effects: { favor: 9, loyalty: -10, manpower: -4 },
+          setFlag: { key: 'vixen_pact', val: 'arrested' },
+          queue: { id: 'chain_hag_3_vengeance', delayMin: 2, delayMax: 4 },
+          log: 'Ordered the vixen seized at banquet; she vanished through a servant stair while bewitched guards hesitated.'
+        },
+        {
+          label: 'Feed Her Rival Lords’ Secrets to Redirect Her Bite',
+          hints: ['+55 Gold', '+8 Loyalty', '-8 Favor', '?Chain Continues'],
+          reaction: 'warn',
+          effects: { gold: 55, loyalty: 8, favor: -8 },
+          setFlag: { key: 'vixen_pact', val: 'redirected' },
+          queue: { id: 'chain_hag_3_trap', delayMin: 2, delayMax: 4 },
+          log: 'Traded rival border secrets with the vixen to keep her knives aimed outward.'
+        }
+      ]
+    },
+    {
+      id: 'chain_hag_3_spymaster',
+      role: 'vixen',
+      chain: 'hag_vixen',
+      stage: 3,
+      title: 'The Velvet Noose (III)',
+      text: function (state, courtier) {
+        return courtier.name + ' lays three crimson-sealed packets across your oak desk: rival garrison maps, diverted merchant tolls, and a prelate’s indiscreet vow. Her eyes gleam in the hearthlight. "Half the borderland nobility dances on my thread now, Your Grace. Grant me a tax-free charter over the riverside manor, and every secret in seven provinces stays yours."';
+      },
+      choices: [
+        {
+          label: 'Seal Her Riverside Charter & Keep Her Web Turning',
+          hints: ['+145 Gold', '+14 Manpower', '+10 Loyalty', '-8 Favor'],
+          reaction: 'good',
+          effects: { gold: 145, manpower: 14, loyalty: 10, favor: -8 },
+          memory: { role: 'vixen', key: 'patron', val: true },
+          log: 'Endowed the Lady of Whispers with a riverside manor; intelligence and diverted coin flooded the crown.'
+        },
+        {
+          label: 'Take the Packets & Betray Her to the Bishop’s Court',
+          hints: ['+85 Gold', '+15 Favor', '-12 Loyalty', '-5 Morale'],
+          reaction: 'bad',
+          effects: { gold: 85, favor: 15, loyalty: -12, morale: -5 },
+          log: 'Seized the vixen’s intelligence and denounced her to the Church—though she slipped her irons before dawn.'
+        }
+      ]
+    },
+    {
+      id: 'chain_hag_3_trap',
+      role: 'vixen',
+      chain: 'hag_vixen',
+      stage: 3,
+      title: 'The Ledger Turns on Its Master (III)',
+      text: function (state, courtier) {
+        return courtier.name + ' swirls spiced claret in your own silver cup, dangling a ribbon-tied sheaf of your private orders. "Did you think a hunter never notes the hand holding her leash? Your steward talks freely in the dark, darling. Pay my quiet retainer—or Rome reads every line before Vespers."';
+      },
+      choices: [
+        {
+          label: 'Pay Her Blackmail Quietly & Burn the Copies',
+          hints: ['-110 Gold', '+8 Loyalty', '+4 Favor'],
+          reaction: 'warn',
+          effects: { gold: -110, loyalty: 8, favor: 4 },
+          log: 'Paid 110 Gold to silence the vixen’s blackmail before it reached Rome.'
+        },
+        {
+          label: 'Call Her Bluff & Endure the Scandal',
+          hints: ['-14 Favor', '-10 Loyalty', '+45 Gold'],
+          reaction: 'bad',
+          effects: { favor: -14, loyalty: -10, gold: 45 },
+          log: 'Refused the vixen’s blackmail; venomous letters rattled both barons and Rome.'
+        }
+      ]
+    },
+    {
+      id: 'chain_hag_3_vengeance',
+      role: 'vixen',
+      chain: 'hag_vixen',
+      stage: 3,
+      title: 'Perfumed Ashes on the Throne (III)',
+      text: function (state, courtier) {
+        return 'A crimson silk ribbon lies pinned to your oak throne by a silver hairpin, scented with nightshade and rosewater. ' + courtier.name + ' is gone like hearth-smoke—yet half your barons received scandalous rumors overnight and the Bishop demands an inquiry into "unholy revels" at your court.';
+      },
+      choices: [
+        {
+          label: 'Quell the Rumors With Penance & Quiet Coin',
+          hints: ['-55 Gold', '-5 Favor', '-4 Loyalty'],
+          reaction: 'warn',
+          effects: { gold: -55, favor: -5, loyalty: -4 },
+          log: 'Spent coin and penance to smother the scorned vixen’s parting scandal.'
+        },
+        {
+          label: 'Laugh Off the Gossip & Double the Watch',
+          hints: ['-10 Favor', '+8 Manpower', '+4 Loyalty'],
+          reaction: 'neutral',
+          effects: { favor: -10, manpower: 8, loyalty: 4 },
+          log: 'Weathered the vixen’s parting sting with steel nerves and tighter sentries.'
+        }
+      ]
+    }
+  ];
+
+  // =========================================================================
+  // 10 OPTIONAL FOLKLORE SCENARIOS (active ONLY when Folklore Mode is enabled)
+  // =========================================================================
+  var FOLKLORE_POOL = [
+    {
+      id: 'folk_fey_stone',
+      role: 'stranger',
+      folklore: true,
+      title: 'The Mossy Boundary Monolith',
+      text: 'Your quarrymen unearthed a spiral-carved standing stone humming faintly in the mist. A pale hooded woman warns that breaking it wakes the old lords beneath the hill.',
+      choices: [
+        {
+          label: 'Leave the Monolith Untouched & Lay Milk Beside It',
+          hints: ['+8 Morale', '-4 Favor', '+35 Food'],
+          reaction: 'good',
+          effects: { morale: 8, favor: -4, food: 35 },
+          log: 'Spared the fey standing stone; the valley orchards blossomed early.'
+        },
+        {
+          label: 'Smash It Into Curtain-Wall Ashlar',
+          hints: ['+38 Stone', '+6 Favor', '-8 Morale', '?Eerie Omen'],
+          reaction: 'warn',
+          effects: { stone: 38, favor: 6, morale: -8 },
+          queue: { id: 'folk_fey_wrath', delayMin: 2, delayMax: 4 },
+          log: 'Quarried the ancient standing stone; eerie fog crept over the ditch.'
+        }
+      ]
+    },
+    {
+      id: 'folk_fey_wrath',
+      role: 'mason',
+      folklore: true,
+      chain: 'fey_stone',
+      stage: 2,
+      title: 'Unset Mortar at Midnight',
+      text: 'Every block cut from the spiral monolith was found neatly stacked back on the grass at dawn—not a single sentry heard a sound.',
+      choices: [
+        {
+          label: 'Have the Bishop Sprinkle Holy Water & Rebuild',
+          hints: ['-25 Gold', '+6 Favor', '+12 Build Progress'],
+          reaction: 'neutral',
+          effects: { gold: -25, favor: 6, masonryBoost: 12 },
+          log: 'Blessed the stubborn stones; at last they held their mortar.'
+        },
+        {
+          label: 'Return the Stones to the Hill',
+          hints: ['-18 Stone', '+7 Morale'],
+          reaction: 'good',
+          effects: { stone: -18, morale: 7 },
+          log: 'Returned the fey stones to the hill; the uncanny fog lifted.'
+        }
+      ]
+    },
+    {
+      id: 'folk_ghost_vespers',
+      role: 'stranger',
+      folklore: true,
+      title: 'Ghostly Vespers of St. Bede',
+      text: 'Watchmen swear pale chanting monks walk in procession through the ruined chapel at midnight, carrying lanterns that cast no heat.',
+      choices: [
+        {
+          label: 'Endow a Requiem Mass for Their Rest',
+          hints: ['-35 Gold', '+12 Favor', '+7 Morale'],
+          reaction: 'good',
+          effects: { gold: -35, favor: 12, morale: 7 },
+          log: 'Chanted a solemn requiem; the phantom vespers faded in golden peace.'
+        },
+        {
+          label: 'Search the Ruined Crypt Beneath Their Steps',
+          hints: ['+95 Gold', '-6 Favor', '-5 Morale'],
+          reaction: 'warn',
+          effects: { gold: 95, favor: -6, morale: -5 },
+          log: 'Unearthed a forgotten silver chalice beneath the haunted chapel.'
+        }
+      ]
+    },
+    {
+      id: 'folk_cursed_ring',
+      role: 'mason',
+      folklore: true,
+      title: 'The Black Iron Signet',
+      text: 'Ditch-diggers found a cold iron ring engraved with a crowned serpent. Whichever mason wears it works twice as fast—yet wakes screaming of drowning.',
+      choices: [
+        {
+          label: 'Melt It Down in the Forge',
+          hints: ['+7 Favor', '+4 Morale'],
+          reaction: 'good',
+          effects: { favor: 7, morale: 4 },
+          log: 'Consigned the uncanny serpent ring to the smithy flames.'
+        },
+        {
+          label: 'Lock It in the Royal Vault & Study Its Runes',
+          hints: ['+75 Gold', '+22 Build Progress', '-8 Favor'],
+          reaction: 'warn',
+          effects: { gold: 75, masonryBoost: 22, favor: -8 },
+          log: 'Kept the cold iron signet; builders worked feverishly through the dusk.'
+        }
+      ]
+    },
+    {
+      id: 'folk_green_man',
+      role: 'stranger',
+      folklore: true,
+      seasons: ['Spring', 'Summer'],
+      title: 'The Green Man’s Tithe',
+      text: 'Woodcutters found oak saplings twisted overnight into an arch across the logging trail, hung with antlers and fresh honeycomb.',
+      choices: [
+        {
+          label: 'Leave the Ancient Grove Uncut',
+          hints: ['-10 Timber', '+55 Food', '+8 Morale', '-3 Favor'],
+          reaction: 'good',
+          effects: { timber: -10, food: 55, morale: 8, favor: -3 },
+          log: 'Respected the Green Man’s grove; hives and fields overflowed.'
+        },
+        {
+          label: 'Fell the Grove & Bless the Axes',
+          hints: ['+36 Timber', '+6 Favor', '-6 Morale'],
+          reaction: 'warn',
+          effects: { timber: 36, favor: 6, morale: -6 },
+          log: 'Felled the ancient timber arch under priestly blessing.'
+        }
+      ]
+    },
+    {
+      id: 'folk_weeping_well',
+      role: 'peasant',
+      folklore: true,
+      title: 'The Weeping Well',
+      text: 'Before dawn, the courtyard well-water ran clear as silver and cured a boy’s winter cough. Now folk whisper it is either a saint’s miracle or a nixie’s bargain.',
+      choices: [
+        {
+          label: 'Build a Stone Shrine Over the Well',
+          hints: ['-20 Gold', '-10 Stone', '+10 Morale', '+10 Favor'],
+          reaction: 'good',
+          effects: { gold: -20, stone: -10, morale: 10, favor: 10 },
+          log: 'Crowned the healing well with carved ashlar; pilgrims blessed your keep.'
+        },
+        {
+          label: 'Charge a Silver Farthing per Pitcher',
+          hints: ['+75 Gold', '-6 Favor', '-6 Morale'],
+          reaction: 'warn',
+          effects: { gold: 75, favor: -6, morale: -6 },
+          log: 'Sold water from the miraculous well; by week’s end it tasted merely of chalk.'
+        }
+      ]
+    },
+    {
+      id: 'folk_phantom_knight',
+      role: 'captain',
+      folklore: true,
+      title: 'The Grey Knight on the Causeway',
+      text: 'A rider in rusted antique mail halted before the gatehouse, pointed silently toward the eastern hills, and vanished when the bell tolled prime.',
+      choices: [
+        {
+          label: 'Heed the Omen & Drill the Watch',
+          hints: ['-15 Gold', '+12 Manpower', '+6 Loyalty'],
+          reaction: 'good',
+          effects: { gold: -15, manpower: 12, loyalty: 6 },
+          log: 'Heeded the spectral warning and sharpened the castle watch.'
+        },
+        {
+          label: 'Dismiss It as Ale & Fog',
+          hints: ['+4 Favor', '-4 Morale'],
+          reaction: 'neutral',
+          effects: { favor: 4, morale: -4 },
+          log: 'Scolded the sentries for seeing ghosts in valley mist.'
+        }
+      ]
+    },
+    {
+      id: 'folk_witch_poultice',
+      role: 'stranger',
+      folklore: true,
+      title: 'The Wise-Woman’s Marsh Poultice',
+      text: 'Marsh fever creeps through the lower cottages. Old Mother Morwen offers bitter willow-bark draughts that heal fast, though the archdeacon mutters of charms.',
+      choices: [
+        {
+          label: 'Buy Her Poultices for the Cottages',
+          hints: ['-25 Gold', '+10 Morale', '+6 Manpower', '-6 Favor'],
+          reaction: 'good',
+          effects: { gold: -25, morale: 10, manpower: 6, favor: -6 },
+          log: 'Mother Morwen’s bitter draughts broke the marsh fever overnight.'
+        },
+        {
+          label: 'Rely Solely on Prayer & Abbey Herbs',
+          hints: ['+9 Favor', '-5 Manpower', '-4 Morale'],
+          reaction: 'neutral',
+          effects: { favor: 9, manpower: -5, morale: -4 },
+          log: 'Refused folk charms; the abbey tended the sick as best it could.'
+        }
+      ]
+    },
+    {
+      id: 'folk_red_comet',
+      role: 'stranger',
+      folklore: true,
+      title: 'The Bearded Star Over the Keep',
+      text: 'A fiery red comet trails sparks across the northern sky. Peasants kneel in the mud crying that crowns shall topple before the next harvest.',
+      choices: [
+        {
+          label: 'Proclaim It Heaven’s Sign of Your Victory',
+          hints: ['+9 Loyalty', '+8 Morale', '-5 Favor'],
+          reaction: 'good',
+          effects: { loyalty: 9, morale: 8, favor: -5 },
+          log: 'Turned the blazing comet into a bold omen for your banners.'
+        },
+        {
+          label: 'Lead a Fasting Procession with the Bishop',
+          hints: ['+12 Favor', '+4 Morale', '+25 Food'],
+          reaction: 'good',
+          effects: { favor: 12, morale: 4, food: 25 },
+          log: 'Led a solemn fast beneath the comet, soothing fearful hearts.'
+        }
+      ]
+    },
+    {
+      id: 'folk_moat_bell',
+      role: 'stranger',
+      folklore: true,
+      title: 'The Sunken Bell Beneath the Ford',
+      text: 'Fishermen swear an ancient bronze bell rings underwater whenever treachery approaches. An abbess offers to dive for its clapper or leave it to guard your waters.',
+      choices: [
+        {
+          label: 'Leave the Bell to Watch the Waters',
+          hints: ['+6 Morale', '+6 Loyalty', '+10 Build Progress'],
+          reaction: 'good',
+          effects: { morale: 6, loyalty: 6, masonryBoost: 10 },
+          log: 'Left the sunken bell undisturbed; sentries felt safer on the ramparts.'
+        },
+        {
+          label: 'Dredge the Bronze & Cast It Into Coin',
+          hints: ['+95 Gold', '-6 Morale', '-4 Favor'],
+          reaction: 'warn',
+          effects: { gold: 95, morale: -6, favor: -4 },
+          log: 'Dredged the ancient river bell and melted its bronze.'
+        }
+      ]
+    }
+  ];
+
+  // Build quick lookup by ID for delayed event chains
+  var BY_ID = {};
+  HISTORICAL_POOL.concat(FOLKLORE_POOL).forEach(function (ev) {
+    BY_ID[ev.id] = ev;
+  });
+
+  function isDrawableRandomly(ev, state) {
+    // Only stage 1 (or standalone events without stage > 1) are drawn randomly
+    if (ev.stage && ev.stage > 1) return false;
+    if (ev.minTurn && state.turn < ev.minTurn) return false;
+    if (ev.folklore && !state.config.folkloreMode) return false;
+    if (ev.seasons && ev.seasons.indexOf(KC.WorldData.SEASONS[state.seasonIndex]) === -1) return false;
+    // Prevent repeating recent events or repeating a chain
+    if (ev.chain && state.flags['chain_started_' + ev.chain]) return false;
+    if (state.recentEventIds.indexOf(ev.id) !== -1) return false;
+    return true;
+  }
+
+  function drawSeasonPetitions(state, rng) {
+    var count = rng.chance(0.45) ? 3 : 2;
+    var selected = [];
+    var usedIds = {};
+
+    // 1. Pop due delayed chain events first (up to 2 per season)
+    var remainingQueue = [];
+    for (var i = 0; i < state.delayedQueue.length; i++) {
+      var item = state.delayedQueue[i];
+      if (item.dueTurn <= state.turn && selected.length < count && BY_ID[item.id] && !usedIds[item.id]) {
+        selected.push(BY_ID[item.id]);
+        usedIds[item.id] = true;
+      } else {
+        remainingQueue.push(item);
+      }
+    }
+    state.delayedQueue = remainingQueue;
+
+    // 2. Fill remaining slots from eligible historical + (if enabled) folklore pool
+    var allPool = state.config.folkloreMode
+      ? HISTORICAL_POOL.concat(FOLKLORE_POOL)
+      : HISTORICAL_POOL;
+
+    var candidates = allPool.filter(function (ev) {
+      return !usedIds[ev.id] && isDrawableRandomly(ev, state);
+    });
+
+    // Fallback if recentEventIds exhausted pool
+    if (candidates.length < (count - selected.length)) {
+      candidates = allPool.filter(function (ev) {
+        if (ev.stage && ev.stage > 1) return false;
+        if (ev.minTurn && state.turn < ev.minTurn) return false;
+        if (ev.folklore && !state.config.folkloreMode) return false;
+        if (ev.chain && state.flags['chain_started_' + ev.chain]) return false;
+        return !usedIds[ev.id];
+      });
+    }
+
+    var shuffled = rng.shuffle(candidates);
+
+    // Give the late-game Hag chain a natural mid-reign arrival cadence once Turn 6+ is reached
+    if (state.turn >= 6 && !state.flags['chain_started_hag_vixen'] && BY_ID.chain_hag_1 && !usedIds.chain_hag_1 && selected.length < count) {
+      if (rng.chance(0.30)) {
+        selected.push(BY_ID.chain_hag_1);
+        usedIds.chain_hag_1 = true;
+      }
+    }
+
+    // Prioritize a folklore event ~28% of the time if folkloreMode is active and none selected yet
+    if (state.config.folkloreMode && rng.chance(0.28)) {
+      var folkCands = shuffled.filter(function (e) { return e.folklore; });
+      if (folkCands.length && selected.length < count) {
+        selected.push(folkCands[0]);
+        usedIds[folkCands[0].id] = true;
+      }
+    }
+
+    for (var j = 0; j < shuffled.length && selected.length < count; j++) {
+      var ev = shuffled[j];
+      if (!usedIds[ev.id]) {
+        selected.push(ev);
+        usedIds[ev.id] = true;
+      }
+    }
+
+    // Track recent event IDs (last 18) and started chains
+    selected.forEach(function (ev) {
+      state.recentEventIds.push(ev.id);
+      if (ev.chain) {
+        state.flags['chain_started_' + ev.chain] = true;
+      }
+    });
+    if (state.recentEventIds.length > 20) {
+      state.recentEventIds = state.recentEventIds.slice(state.recentEventIds.length - 20);
+    }
+
+    return selected.map(function (ev) {
+      var courtier = state.courtiers[ev.role] || state.courtiers.peasant;
+      var body = typeof ev.text === 'function' ? ev.text(state, courtier) : ev.text;
+      return {
+        id: ev.id,
+        role: ev.role,
+        title: ev.title,
+        folklore: !!ev.folklore,
+        chain: ev.chain || null,
+        stage: ev.stage || 1,
+        speakerName: courtier.name,
+        speakerTitle: courtier.title,
+        portrait: courtier.portrait,
+        text: body,
+        choices: ev.choices,
+        resolved: false,
+        chosenIndex: -1
+      };
+    });
+  }
+
+  KC.Scenarios = {
+    HISTORICAL_POOL: HISTORICAL_POOL,
+    FOLKLORE_POOL: FOLKLORE_POOL,
+    BY_ID: BY_ID,
+    drawSeasonPetitions: drawSeasonPetitions
+  };
+})(window);

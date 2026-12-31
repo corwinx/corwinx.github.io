@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Keep &amp; Crown — Medieval Strategy &amp; Throne Room</title>
+  <meta name="description" content="A 1990s VGA medieval castle-building, court intrigue, and borderland conquest strategy game inspired by Castles (1991) and Castles II: Siege and Conquest (1992).">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400&family=VT323&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="./assets/portrait_peasant.png">
+  <link rel="preload" as="image" href="./assets/portrait_noble.png">
+  <link rel="preload" as="image" href="./assets/portrait_bishop.png">
+  <link rel="preload" as="image" href="./assets/portrait_merchant.png">
+  <link rel="preload" as="image" href="./assets/portrait_mason.png">
+  <link rel="preload" as="image" href="./assets/portrait_captain.png">
+  <link rel="preload" as="image" href="./assets/portrait_stranger.png">
+  <link rel="preload" as="image" href="./assets/portrait_hag.png">
+  <link rel="preload" as="image" href="./assets/portrait_vixen.png">
+  <link rel="preload" as="image" href="./assets/tiles/grass.png">
+  <link rel="preload" as="image" href="./assets/tiles/grass_alt.png">
+  <link rel="preload" as="image" href="./assets/tiles/scaffolding.png">
+  <link rel="preload" as="image" href="./assets/tiles/wall_0.png">
+  <link rel="preload" as="image" href="./assets/tiles/wall_10.png">
+  <link rel="preload" as="image" href="./assets/tiles/tower.png">
+  <link rel="preload" as="image" href="./assets/tiles/gatehouse.png">
+  <link rel="preload" as="image" href="./assets/tiles/moat.png">
+  <link rel="preload" as="image" href="./assets/tiles/granary.png">
+  <link rel="preload" as="image" href="./assets/tiles/barracks.png">
+  <link rel="preload" as="image" href="./assets/tiles/rubble.png">
+  <link rel="preload" as="image" href="./assets/tiles/keep_1.png">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./js/rng.js" defer></script>
+  <script src="./js/audio.js" defer></script>
+  <script src="./js/data_world.js" defer></script>
+  <script src="./js/data_scenarios.js" defer></script>
+  <script src="./js/castle.js" defer></script>
+  <script src="./js/state.js" defer></script>
+  <script src="./js/game.js" defer></script>
+  <script src="./js/ui.js" defer></script>
+</head>
+<body>
+  <!-- TITLE SCREEN -->
+  <section id="title-screen" class="title-screen" aria-label="Keep and Crown Title Screen">
+    <img src="./assets/title.png" alt="Medieval stone castle perched on crags at golden dusk" class="title-bg pixel-art">
+    <div class="title-vignette"></div>
+    <div class="title-content">
+      <div class="title-emblem">
+        <span class="title-year">A.D. 1283</span>
+        <h1 class="game-logo">KEEP &amp; CROWN</h1>
+        <p class="game-subtitle">A Chronicle of Stone, Fealty &amp; Siege</p>
+      </div>
+      <nav class="title-menu" aria-label="Main Menu">
+        <button id="btn-new-reign" class="btn btn-primary btn-lg" type="button">NEW REIGN</button>
+        <button id="btn-continue" class="btn btn-secondary btn-lg" type="button" disabled>CONTINUE</button>
+        <div class="title-menu-row">
+          <button id="btn-hof" class="btn btn-ghost" type="button">HALL OF FAME</button>
+          <button id="btn-credits" class="btn btn-ghost" type="button">CREDITS</button>
+        </div>
+      </nav>
+    </div>
+  </section>
+
+  <!-- MAIN GAME SHELL -->
+  <div id="game-shell" class="game-shell hidden">
+    <!-- Decorative stone-frame corner rivets -->
+    <button type="button" class="frame-rivet rivet-tl" data-rivet="tl" aria-hidden="true" tabindex="-1"></button>
+    <button type="button" class="frame-rivet rivet-tr" data-rivet="tr" aria-hidden="true" tabindex="-1"></button>
+    <button type="button" class="frame-rivet rivet-bl" data-rivet="bl" aria-hidden="true" tabindex="-1"></button>
+    <button type="button" class="frame-rivet rivet-br" data-rivet="br" aria-hidden="true" tabindex="-1"></button>
+
+    <!-- TOP HUD HEADER -->
+    <header class="hud-bar" id="hud-bar">
+      <div class="hud-identity">
+        <button type="button" id="crown-crest" class="crown-crest" title="Royal Crown Crest" aria-label="Royal Crown Crest">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M2 18h20v3H2v-3zm1-2L1 7l6 4 5-7 5 7 6-4-2 9H3z" fill="currentColor"/>
+          </svg>
+        </button>
+        <div class="hud-title-block">
+          <div class="hud-ruler-row">
+            <span id="hud-ruler" class="hud-ruler">Edward</span>
+            <span id="hud-house" class="hud-house-badge">House of Stone</span>
+          </div>
+          <div class="hud-date-row">
+            <span id="hud-date" class="hud-date">Spring 1283</span>
+            <span id="hud-provinces" class="hud-prov-count">1/7 Prov</span>
+            <span id="hud-papal-flag" class="hud-crisis-pill hidden">EXCOMMUNICATED</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-resources" id="hud-resources" aria-label="Royal Stockpiles">
+        <div class="res-chip" title="Gold Treasury"><span class="res-ico ico-gold">G</span><span id="res-gold" class="res-val">0</span></div>
+        <div class="res-chip" title="Granary Food"><span class="res-ico ico-food">F</span><span id="res-food" class="res-val">0</span></div>
+        <div class="res-chip" title="Quarried Stone"><span class="res-ico ico-stone">S</span><span id="res-stone" class="res-val">0</span></div>
+        <div class="res-chip" title="Seasoned Timber"><span class="res-ico ico-timber">T</span><span id="res-timber" class="res-val">0</span></div>
+        <div class="res-chip" title="Manpower (Builders / Garrison)"><span class="res-ico ico-men">M</span><span id="res-men" class="res-val">0/0</span></div>
+      </div>
+
+      <div class="hud-meters" aria-label="Realm Standing">
+        <div class="meter-chip" title="Peasant Morale">
+          <span class="meter-lbl">Morale</span>
+          <div class="meter-track"><div id="bar-morale" class="meter-fill fill-morale"></div></div>
+          <span id="val-morale" class="meter-num">60</span>
+        </div>
+        <div class="meter-chip" title="Noble Loyalty">
+          <span class="meter-lbl">Loyalty</span>
+          <div class="meter-track"><div id="bar-loyalty" class="meter-fill fill-loyalty"></div></div>
+          <span id="val-loyalty" class="meter-num">60</span>
+        </div>
+        <div class="meter-chip" title="Papal Favor">
+          <span class="meter-lbl">Rome</span>
+          <div class="meter-track"><div id="bar-favor" class="meter-fill fill-favor"></div></div>
+          <span id="val-favor" class="meter-num">50</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-hearth" class="icon-btn" type="button" title="Toggle Hearth Crackle" aria-label="Toggle Hearth Crackle">🔥</button>
+        <button id="btn-mute" class="icon-btn" type="button" title="Mute / Unmute Audio" aria-label="Mute or Unmute Audio">🔊</button>
+        <button id="btn-menu" class="icon-btn" type="button" title="Save &amp; Menu" aria-label="Save and Menu">☰</button>
+        <button id="btn-end-season" class="btn btn-gold btn-end-season" type="button">END SEASON</button>
+      </div>
+    </header>
+
+    <!-- FLOATING DELTA POPUP CONTAINER -->
+    <div id="delta-layer" class="delta-layer" aria-live="polite"></div>
+
+    <!-- DESKTOP TAB BAR -->
+    <nav class="desktop-tabs" aria-label="Primary Views">
+      <button class="tab-btn active" data-tab="court" type="button"><span class="kbd-hint">Q</span> Throne Room <span id="badge-court" class="tab-badge">2</span></button>
+      <button class="tab-btn" data-tab="castle" type="button"><span class="kbd-hint">W</span> Castle Yard <span id="badge-castle" class="tab-badge subtle">Def</span></button>
+      <button class="tab-btn" data-tab="map" type="button"><span class="kbd-hint">E</span> Realm Map <span id="badge-map" class="tab-badge subtle">Act</span></button>
+      <button class="tab-btn" data-tab="log" type="button"><span class="kbd-hint">R</span> Chronicles</button>
+      <button id="btn-toggle-sidebar" class="tab-sidebar-toggle" type="button" title="Toggle Chronicles Sidebar">Hide Ledger</button>
+    </nav>
+
+    <!-- WORKSPACE BODY -->
+    <div class="workspace" id="workspace">
+      <main class="main-pane" id="main-pane">
+
+        <!-- TAB 1: THRONE ROOM -->
+        <section id="tab-court" class="tab-panel active" aria-label="Throne Room">
+          <div id="throne-stage" class="throne-stage season-spring">
+            <img src="./assets/throne_room.png" alt="Medieval stone throne room with oak throne and hearth fire" class="throne-bg pixel-art">
+            <div class="throne-tint"></div>
+            <div class="throne-overlay-top">
+              <div id="petition-pips" class="petition-pips"></div>
+              <div id="season-banner" class="season-banner">Spring — Normal Masonry &amp; Campaign Season</div>
+            </div>
+
+            <div class="court-content" id="court-content">
+              <!-- Dynamically rendered petition card or all-answered summary -->
+            </div>
+
+            <div id="wax-seal-fx" class="wax-seal-fx hidden" aria-hidden="true">SEALED</div>
+          </div>
+
+          <!-- CROWN POLICY STRIP -->
+          <div class="policy-strip parchment-panel">
+            <div class="policy-group">
+              <span class="policy-label">Crown Tax:</span>
+              <div class="segmented" id="tax-controls" role="group" aria-label="Tax Rate">
+                <button type="button" class="seg-btn" data-tax="light">Light (+Morale)</button>
+                <button type="button" class="seg-btn active" data-tax="normal">Normal</button>
+                <button type="button" class="seg-btn" data-tax="heavy">Heavy (+Gold)</button>
+              </div>
+            </div>
+            <div class="policy-group">
+              <button type="button" id="btn-brazier" class="btn btn-sm btn-secondary">Winter Braziers: OFF</button>
+              <button type="button" id="btn-recruit-court" class="btn btn-sm btn-primary">Recruit +10 Levy</button>
+            </div>
+          </div>
+          <div id="intel-strip" class="intel-strip hidden"></div>
+        </section>
+
+        <!-- TAB 2: CASTLE YARD -->
+        <section id="tab-castle" class="tab-panel" aria-label="Castle Yard">
+          <div class="castle-layout">
+            <div class="castle-grid-wrap">
+              <div class="castle-grid-header">
+                <div class="castle-def-summary">
+                  <span class="def-pill">Defense: <strong id="castle-def-val">28</strong></span>
+                  <span id="castle-enclosure-pill" class="enc-pill exposed">Keep Exposed</span>
+                  <span id="castle-gate-pill" class="sub-pill">No Gatehouse</span>
+                </div>
+                <div class="castle-quick-actions">
+                  <button type="button" id="btn-undo-castle" class="btn btn-sm btn-secondary" disabled>Undo Last</button>
+                  <button type="button" id="btn-upgrade-keep" class="btn btn-sm btn-gold">Upgrade Keep</button>
+                </div>
+              </div>
+
+              <div id="castle-grid" class="castle-grid" role="grid" aria-label="10 by 10 Castle Yard"></div>
+
+              <div id="castle-preview-bar" class="castle-preview-bar parchment-panel">
+                Select a structure below, then tap or click a grass tile on the 10×10 yard.
+              </div>
+            </div>
+
+            <aside class="castle-controls">
+              <div class="parchment-panel">
+                <h3 class="panel-heading">Masonry Palette</h3>
+                <div id="build-palette" class="build-palette"></div>
+              </div>
+
+              <div class="parchment-panel">
+                <h3 class="panel-heading">Manpower Assignment</h3>
+                <div class="manpower-row">
+                  <span>Builders: <strong id="mp-builders">18</strong></span>
+                  <span>Garrison: <strong id="mp-garrison">30</strong></span>
+                </div>
+                <input type="range" id="mp-slider" class="kc-slider" min="0" max="50" value="18" aria-label="Builders vs Garrison split">
+                <div class="manpower-foot">
+                  <span id="mp-cap-note" class="muted-text">Cap: 90</span>
+                  <button type="button" id="btn-recruit-castle" class="btn btn-sm btn-primary">Recruit +10</button>
+                </div>
+              </div>
+
+              <div class="parchment-panel castle-breakdown" id="castle-breakdown"></div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- TAB 3: REALM MAP -->
+        <section id="tab-map" class="tab-panel" aria-label="Realm Map">
+          <div class="map-layout">
+            <div class="map-stage-wrap">
+              <div class="map-stage" id="map-stage">
+                <img src="./assets/realm_map.png" alt="Seven-province parchment borderland map" class="map-bg pixel-art">
+                <svg id="map-roads-svg" class="map-roads-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <div id="map-nodes" class="map-nodes"></div>
+              </div>
+              <div class="map-legend">
+                <span><i class="dot dot-player"></i> Your Crown</span>
+                <span><i class="dot dot-border"></i> Bordering Rival</span>
+                <span><i class="dot dot-far"></i> Distant Rival</span>
+                <span id="map-action-status" class="map-status-tag">1 Map Action Ready</span>
+              </div>
+            </div>
+
+            <aside class="map-side">
+              <div id="province-inspector" class="parchment-panel">
+                <h3 class="panel-heading">Province Council</h3>
+                <p class="muted-text">Select any province shield on the map to conduct diplomacy, intrigue, or conquest.</p>
+              </div>
+
+              <div id="papal-panel" class="parchment-panel"></div>
+              <div id="bank-panel" class="parchment-panel"></div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- TAB 4: CHRONICLES -->
+        <section id="tab-log" class="tab-panel" aria-label="Chronicles and Ledger">
+          <div class="chronicles-layout">
+            <div id="latest-summary-card" class="parchment-panel"></div>
+            <div class="parchment-panel chronicle-full">
+              <h3 class="panel-heading">Royal Chronicle</h3>
+              <ul id="chronicle-full-list" class="chronicle-list"></ul>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- DESKTOP COLLAPSIBLE SIDEBAR -->
+      <aside id="desktop-sidebar" class="desktop-sidebar" aria-label="Crown Ledger Sidebar">
+        <div class="sidebar-section">
+          <h3 class="sidebar-heading">Victory Progress</h3>
+          <div id="victory-tracker" class="victory-tracker"></div>
+        </div>
+        <div class="sidebar-section sidebar-chronicle-wrap">
+          <h3 class="sidebar-heading">Recent Chronicles</h3>
+          <ul id="sidebar-chronicle" class="chronicle-list compact"></ul>
+        </div>
+      </aside>
+    </div>
+
+    <!-- MOBILE BOTTOM NAVIGATION -->
+    <nav class="mobile-nav" aria-label="Mobile Navigation">
+      <button class="mnav-btn active" data-tab="court" type="button"><span>👑</span><small>Court</small><em id="mbadge-court" class="mbadge">2</em></button>
+      <button class="mnav-btn" data-tab="castle" type="button"><span>🏰</span><small>Castle</small></button>
+      <button class="mnav-btn" data-tab="map" type="button"><span>🗺</span><small>Map</small></button>
+      <button class="mnav-btn" data-tab="log" type="button"><span>📜</span><small>Log</small></button>
+    </nav>
+  </div>
+
+  <!-- MODALS BACKDROP & CONTAINERS -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <!-- NEW REIGN MODAL -->
+    <div id="modal-new-reign" class="modal-card parchment-modal hidden">
+      <div class="modal-head">
+        <h2>Begin a New Reign</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="input-ruler-name">By what name shall the chroniclers record your reign?</label>
+        <div class="input-row">
+          <input id="input-ruler-name" type="text" maxlength="24" value="Edward" class="kc-input" autocomplete="off">
+          <button type="button" id="btn-random-name" class="btn btn-secondary" title="Roll Historical Name">🎲 Random</button>
+        </div>
+
+        <label class="field-label">House Sigil &amp; Starting Perk</label>
+        <div id="house-grid" class="option-grid two-col"></div>
+
+        <label class="field-label">Difficulty</label>
+        <div id="difficulty-grid" class="option-grid three-col"></div>
+
+        <div class="mode-seed-row">
+          <div class="mode-box">
+            <label class="field-label">Chronicle Mode</label>
+            <div class="segmented" id="mode-toggle">
+              <button type="button" class="seg-btn active" data-mode="historical">Historical</button>
+              <button type="button" class="seg-btn" data-mode="folklore">Folklore</button>
+            </div>
+            <p class="field-help" id="mode-help">Grounded 13th-century feudal politics, church intrigue, and border war.</p>
+          </div>
+          <div class="seed-box">
+            <label class="field-label" for="input-seed">Run Seed</label>
+            <div class="input-row">
+              <input id="input-seed" type="text" maxlength="24" class="kc-input mono" autocomplete="off">
+              <button type="button" id="btn-random-seed" class="btn btn-secondary" title="New Random Seed">🎲</button>
+            </div>
+            <p class="field-help">Share a seed to replay the exact realm, lords, and harvests.</p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+        <button type="button" id="btn-launch-reign" class="btn btn-primary btn-lg">Take the Throne</button>
+      </div>
+    </div>
+
+    <!-- END-OF-SEASON SUMMARY MODAL -->
+    <div id="modal-summary" class="modal-card parchment-modal hidden">
+      <div class="modal-head">
+        <h2 id="summary-title">Season Ledger</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+      </div>
+      <div id="summary-body" class="modal-body"></div>
+      <div class="modal-foot">
+        <button type="button" id="btn-summary-ok" class="btn btn-primary" data-close-modal>Continue (Space)</button>
+      </div>
+    </div>
+
+    <!-- ANIMATED BATTLE REPORT MODAL -->
+    <div id="modal-battle" class="modal-card parchment-modal hidden">
+      <div class="modal-head">
+        <h2 id="battle-title">Battle Report</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+      </div>
+      <div id="battle-body" class="modal-body"></div>
+      <div class="modal-foot">
+        <button type="button" id="btn-battle-next" class="btn btn-primary">Next Beat (Space)</button>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE 3-BEAT SIEGE COUNCIL MODAL -->
+    <div id="modal-siege" class="modal-card siege-modal hidden">
+      <div class="modal-head">
+        <h2 id="siege-title">Siege at the Gates!</h2>
+      </div>
+      <div id="siege-body" class="modal-body"></div>
+      <div id="siege-foot" class="modal-foot"></div>
+    </div>
+
+    <!-- SAVE / MENU MODAL -->
+    <div id="modal-menu" class="modal-card parchment-modal hidden">
+      <div class="modal-head">
+        <h2>Crown Ledger &amp; Save</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="menu-btn-stack">
+          <button type="button" id="btn-manual-save" class="btn btn-primary">Save Current Reign</button>
+          <button type="button" id="btn-manual-load" class="btn btn-secondary">Reload Last Saved Reign</button>
+          <button type="button" id="btn-return-title" class="btn btn-ghost">Return to Title Screen</button>
+        </div>
+        <hr class="parchment-hr">
+        <label class="field-label" for="save-json-area">Export / Import Save Parchment (JSON)</label>
+        <textarea id="save-json-area" class="kc-textarea mono" rows="4" placeholder="Click Export to copy your save string, or paste a save string and click Import."></textarea>
+        <div class="input-row" style="margin-top:0.5rem;">
+          <button type="button" id="btn-export-save" class="btn btn-sm btn-secondary">Export &amp; Copy</button>
+          <button type="button" id="btn-import-save" class="btn btn-sm btn-primary">Import Save</button>
+        </div>
+        <p id="save-feedback" class="field-help"></p>
+      </div>
+    </div>
+
+    <!-- HALL OF FAME MODAL -->
+    <div id="modal-hof" class="modal-card parchment-modal hidden">
+      <div class="modal-head">
+        <h2>Hall of Fame — Past Reigns</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+      </div>
+      <div id="hof-body" class="modal-body"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-primary" data-close-modal>Close</button>
+      </div>
+    </div>
+
+    <!-- CREDITS MODAL -->
+    <div id="modal-credits" class="modal-card parchment-modal hidden">
+      <div class="modal-head">
+        <h2>Credits</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p><strong>Keep &amp; Crown</strong> is a static, zero-dependency medieval strategy and throne room tribute inspired by the 1991 and 1992 MS-DOS classics <em>Castles</em> and <em>Castles II: Siege and Conquest</em>.</p>
+        <ul class="credits-list">
+          <li><strong>Architecture:</strong> Pure HTML5, CSS3, classic deferred JavaScript, Seeded Mulberry32 PRNG, and procedural Web Audio API foley.</li>
+          <li><strong>Visuals:</strong> 1990s VGA 32-color earthy pixel-art scenes, character portraits, and 16-bitmask auto-tiled castle masonry.</li>
+          <li><strong>Shortcuts:</strong> <code>1/2/3</code> answer petitions · <code>Q/W/E/R</code> switch views · <code>Space/Enter</code> advance reports · <code>Esc</code> close modals.</li>
+        </ul>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-primary" data-close-modal>Close</button>
+      </div>
+    </div>
+
+    <!-- END GAME MODAL -->
+    <div id="modal-gameover" class="modal-card parchment-modal hidden">
+      <div class="modal-head">
+        <h2 id="gameover-title">Reign Concluded</h2>
+      </div>
+      <div id="gameover-body" class="modal-body"></div>
+      <div class="modal-foot">
+        <button type="button" id="btn-go-hof" class="btn btn-secondary">Hall of Fame</button>
+        <button type="button" id="btn-go-new" class="btn btn-primary">Begin New Reign</button>
+      </div>
+    </div>
+
+    <!-- HIDDEN MODAL -->
+    <div id="modal-forbidden" class="modal-card forbidden-modal hidden">
+      <div class="modal-head">
+        <h2>The Forbidden Ledger</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="forbidden-epigraph">“Thou hast unsealed what should remain buried. The chroniclers shall remember thy hubris.”</p>
+        <div class="forbidden-grid">
+          <button type="button" class="btn btn-arcane" data-cheat="gold">+5000 Gold</button>
+          <button type="button" class="btn btn-arcane" data-cheat="food">+5000 Food</button>
+          <button type="button" class="btn btn-arcane" data-cheat="materials">+1000 Stone &amp; Timber</button>
+          <button type="button" class="btn btn-arcane" data-cheat="finish_build">Instant Finish Construction</button>
+          <button type="button" class="btn btn-arcane" data-cheat="favor_100">Set Papal Favor 100</button>
+          <button type="button" class="btn btn-arcane" data-cheat="favor_0">Favor 0 (Trigger Crusade)</button>
+          <button type="button" class="btn btn-arcane" data-cheat="knights">Summon 1000 Knights</button>
+          <button type="button" class="btn btn-arcane" data-cheat="smite_siege">Smite Active Siege/Crusade</button>
+          <button type="button" class="btn btn-arcane" data-cheat="keep_3">Upgrade Keep to Tier III</button>
+          <button type="button" class="btn btn-arcane" data-cheat="reveal" id="btn-cheat-reveal">Reveal Hidden Flags/Intents</button>
+          <button type="button" class="btn btn-arcane" data-cheat="godmode" id="btn-cheat-godmode">God Mode: OFF</button>
+        </div>
+        <p id="forbidden-feedback" class="forbidden-status"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-close-modal>Seal the Ledger</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

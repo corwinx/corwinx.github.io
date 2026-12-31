@@ -1,0 +1,1233 @@
+(function (global) {
+  'use strict';
+
+  var KC = global.KC = global.KC || {};
+
+  var activeTab = 'court';
+  var selectedTool = 'wall';
+  var selectedProvinceId = 1;
+  var invasionCommitPct = 75;
+  var newReignHouse = 'stone';
+  var newReignDiff = 'lord';
+  var newReignFolklore = false;
+
+  // Battle report multi-beat state
+  var battleReportState = null;
+
+  // Secret access trackers
+  var keyBuffer = '';
+  var SECRET_WORD = 'quicksilver';
+  var rivetSeq = [];
+  var rivetStartTs = 0;
+  var rivetArmedUntil = 0;
+  var RIVET_TARGET = ['tl', 'br', 'tr', 'bl'];
+  var crownPressTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showToastDeltas(deltas) {
+    var layer = $('delta-layer');
+    if (!layer || !deltas) return;
+    var labels = {
+      gold: 'Gold', food: 'Food', stone: 'Stone', timber: 'Timber',
+      manpower: 'Manpower', morale: 'Morale', loyalty: 'Loyalty',
+      favor: 'Papal Favor', masonryBoost: 'Masonry'
+    };
+    Object.keys(deltas).forEach(function (k) {
+      var val = deltas[k];
+      if (!val || !labels[k]) return;
+      var el = document.createElement('div');
+      el.className = 'delta-toast ' + (val > 0 ? 'pos' : 'neg');
+      el.textContent = (val > 0 ? '+' : '') + val + ' ' + labels[k];
+      layer.appendChild(el);
+      global.setTimeout(function () {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 1600);
+    });
+  }
+
+  function openModal(modalId) {
+    var backdrop = $('modal-backdrop');
+    backdrop.classList.remove('hidden');
+    var cards = backdrop.querySelectorAll('.modal-card');
+    for (var i = 0; i < cards.length; i++) {
+      cards[i].classList.add('hidden');
+    }
+    var target = $(modalId);
+    if (target) target.classList.remove('hidden');
+  }
+
+  function closeModals() {
+    var state = KC.Game.getState();
+    // Do not allow Esc to dismiss an unresolved active siege
+    if (state && state.activeSiege && !state.activeSiege.resolved) return;
+    var backdrop = $('modal-backdrop');
+    backdrop.classList.add('hidden');
+    var cards = backdrop.querySelectorAll('.modal-card');
+    for (var i = 0; i < cards.length; i++) {
+      cards[i].classList.add('hidden');
+    }
+  }
+
+  function isModalOpen() {
+    return !$('modal-backdrop').classList.contains('hidden');
+  }
+
+  function switchTab(tabName) {
+    if (['court', 'castle', 'map', 'log'].indexOf(tabName) === -1) return;
+    activeTab = tabName;
+    KC.Audio.play('parchment');
+    document.querySelectorAll('.tab-panel').forEach(function (p) {
+      p.classList.toggle('active', p.id === 'tab-' + tabName);
+    });
+    document.querySelectorAll('.tab-btn, .mnav-btn').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-tab') === tabName);
+    });
+    renderAll();
+  }
+
+  // ================= TITLE SCREEN & NEW REIGN MODAL =================
+  function updateTitleScreen() {
+    var hasSave = KC.State.hasValidSave();
+    var btnCont = $('btn-continue');
+    if (btnCont) btnCont.disabled = !hasSave;
+  }
+
+  function showTitleScreen() {
+    updateTitleScreen();
+    $('title-screen').classList.remove('hidden');
+    $('game-shell').classList.add('hidden');
+    closeModals();
+  }
+
+  function showGameShell() {
+    $('title-screen').classList.add('hidden');
+    $('game-shell').classList.remove('hidden');
+    renderAll();
+  }
+
+  function openNewReignModal() {
+    KC.Audio.unlock();
+    KC.Audio.play('parchment');
+    $('input-seed').value = KC.RNG.randomSeedCode();
+    renderNewReignOptions();
+    openModal('modal-new-reign');
+  }
+
+  function renderNewReignOptions() {
+    var hGrid = $('house-grid');
+    hGrid.innerHTML = Object.keys(KC.WorldData.HOUSES).map(function (id) {
+      var h = KC.WorldData.HOUSES[id];
+      return '<button type="button" class="select-card ' + (newReignHouse === id ? 'active' : '') + '" data-house="' + id + '">' +
+        '<strong>' + esc(h.name) + '</strong>' +
+        '<small>' + esc(h.perkText) + '</small>' +
+      '</button>';
+    }).join('');
+    hGrid.querySelectorAll('[data-house]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        newReignHouse = btn.getAttribute('data-house');
+        KC.Audio.play('click');
+        renderNewReignOptions();
+      });
+    });
+
+    var dGrid = $('difficulty-grid');
+    dGrid.innerHTML = Object.keys(KC.WorldData.DIFFICULTIES).map(function (id) {
+      var d = KC.WorldData.DIFFICULTIES[id];
+      return '<button type="button" class="select-card ' + (newReignDiff === id ? 'active' : '') + '" data-diff="' + id + '">' +
+        '<strong>' + esc(d.name) + '</strong>' +
+        '<small>' + esc(d.desc) + '</small>' +
+      '</button>';
+    }).join('');
+    dGrid.querySelectorAll('[data-diff]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        newReignDiff = btn.getAttribute('data-diff');
+        KC.Audio.play('click');
+        renderNewReignOptions();
+      });
+    });
+
+    $('mode-toggle').querySelectorAll('[data-mode]').forEach(function (btn) {
+      var isFolk = btn.getAttribute('data-mode') === 'folklore';
+      btn.classList.toggle('active', isFolk === newReignFolklore);
+    });
+    $('mode-help').textContent = newReignFolklore
+      ? 'Adds eerie 1991 Castles folklore: fey border stones, ghostly monks, cursed relics & omens.'
+      : 'Grounded 13th-century feudal politics, church intrigue, and border war.';
+  }
+
+  // ================= MAIN HUD & SIDEBAR =================
+  function renderHud(state) {
+    var house = KC.Game.getHouse(state);
+    var seasonName = KC.WorldData.SEASONS[state.seasonIndex];
+    var playerProvs = KC.Game.getPlayerProvinces(state).length;
+    var analysis = KC.Castle.analyze(state.castle.grid);
+
+    $('hud-ruler').textContent = state.config.rulerName;
+    $('hud-house').textContent = house.name;
+    $('hud-date').textContent = seasonName + ' ' + state.year;
+    $('hud-provinces').textContent = playerProvs + '/7 Prov';
+
+    var crisisPill = $('hud-papal-flag');
+    if (state.papal.excommunicated) {
+      crisisPill.classList.remove('hidden');
+      crisisPill.textContent = state.papal.crusadeEta > 0
+        ? 'EXCOMM · CRUSADE IN ' + state.papal.crusadeEta
+        : 'EXCOMMUNICATED';
+    } else if (state.papal.warned) {
+      crisisPill.classList.remove('hidden');
+      crisisPill.textContent = 'PAPAL WARNING';
+    } else {
+      crisisPill.classList.add('hidden');
+    }
+
+    $('res-gold').textContent = state.resources.gold;
+    $('res-food').textContent = state.resources.food;
+    $('res-stone').textContent = state.resources.stone;
+    $('res-timber').textContent = state.resources.timber;
+    $('res-men').textContent = state.manpower.builders + '/' + state.manpower.garrison;
+
+    $('bar-morale').style.width = state.meters.morale + '%';
+    $('val-morale').textContent = state.meters.morale;
+    $('bar-loyalty').style.width = state.meters.loyalty + '%';
+    $('val-loyalty').textContent = state.meters.loyalty;
+    $('bar-favor').style.width = state.meters.favor + '%';
+    $('val-favor').textContent = state.meters.favor;
+
+    var unresolved = state.petitions.filter(function (p) { return !p.resolved; }).length;
+    $('badge-court').textContent = unresolved;
+    $('badge-court').style.display = unresolved > 0 ? 'inline-block' : 'none';
+    $('mbadge-court').textContent = unresolved;
+    $('mbadge-court').style.display = unresolved > 0 ? 'inline-block' : 'none';
+    $('badge-castle').textContent = 'Def ' + analysis.totalDefense;
+    $('badge-map').textContent = state.turnActions.mapUsed ? 'Done' : 'Ready';
+
+    var endBtn = $('btn-end-season');
+    var ready = unresolved === 0 && !state.activeSiege && state.status === 'playing';
+    endBtn.disabled = !ready;
+    endBtn.classList.toggle('ready', ready);
+    endBtn.title = ready ? 'Advance to next season' : 'Resolve all Throne Room petitions first';
+
+    $('btn-mute').textContent = KC.Audio.isMuted() ? '🔇' : '🔊';
+    $('btn-hearth').classList.toggle('active', KC.Audio.isHearthOn());
+
+    // Victory tracker in sidebar
+    var vt = $('victory-tracker');
+    if (vt) {
+      vt.innerHTML =
+        '<div class="v-row ' + (playerProvs >= 5 ? 'done' : '') + '"><span>Provinces Held</span><strong>' + playerProvs + ' / 5</strong></div>' +
+        '<div class="v-row ' + (analysis.keepTier >= 3 ? 'done' : '') + '"><span>Central Keep Tier</span><strong>Tier ' + analysis.keepTier + ' / 3</strong></div>' +
+        '<div class="v-row ' + (state.meters.favor >= 70 && !state.papal.excommunicated ? 'done' : '') + '"><span>Anointed Path (Rome)</span><strong>' + state.meters.favor + ' / 70</strong></div>' +
+        '<div class="v-row ' + (state.papal.crusadeDefeated ? 'done' : '') + '"><span>Usurper Path (Crusade)</span><strong>' + (state.papal.crusadeDefeated ? 'Defeated' : (state.papal.excommunicated ? 'Active' : 'Dormant')) + '</strong></div>' +
+        (state.debt.principal > 0 ? '<div class="v-row" style="color:#f5a38e"><span>Crown Debt</span><strong>' + state.debt.principal + 'g</strong></div>' : '');
+    }
+
+    var sideChron = $('sidebar-chronicle');
+    if (sideChron) {
+      sideChron.innerHTML = state.chronicle.slice(0, 14).map(renderChronicleItem).join('');
+    }
+  }
+
+  function renderChronicleItem(entry) {
+    return '<li class="chron-item type-' + esc(entry.type) + '">' +
+      '<span class="chron-date">[' + esc(entry.season.slice(0, 3)) + ' ' + entry.year + ']</span>' +
+      esc(entry.text) +
+    '</li>';
+  }
+
+  // ================= TAB 1: THRONE ROOM =================
+  function renderCourt(state) {
+    var stage = $('throne-stage');
+    var seasonKey = KC.WorldData.SEASONS[state.seasonIndex].toLowerCase();
+    stage.className = 'throne-stage season-' + seasonKey + ((state.papal.excommunicated || state.activeSiege) ? ' crisis-flicker' : '');
+
+    var seasonHints = {
+      spring: 'Spring — Normal Masonry & Campaign Season',
+      summer: 'Summer — Peak Trade, Tournaments & Campaigns',
+      autumn: 'Autumn — Harvest Collected; Stockpile Grain for Frost',
+      winter: 'Winter — Mortar Freezes & Extra Grain Burned'
+    };
+    $('season-banner').textContent = seasonHints[seasonKey] || '';
+
+    // Petition pips
+    var pipsHtml = state.petitions.map(function (p, idx) {
+      var cls = 'pip-btn' + (idx === state.activePetitionIndex ? ' active' : '') + (p.resolved ? ' done' : '');
+      return '<button type="button" class="' + cls + '" data-pip="' + idx + '">' +
+        'Petition ' + (idx + 1) + (p.resolved ? ' ✓' : '') +
+      '</button>';
+    }).join('');
+    $('petition-pips').innerHTML = pipsHtml;
+    $('petition-pips').querySelectorAll('[data-pip]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.activePetitionIndex = Number(btn.getAttribute('data-pip'));
+        KC.Audio.play('parchment');
+        renderCourt(state);
+      });
+    });
+
+    var allDone = KC.Game.allPetitionsResolved(state);
+    var pet = state.petitions[state.activePetitionIndex] || state.petitions[0];
+    var content = $('court-content');
+
+    if (allDone && pet && pet.resolved) {
+      content.innerHTML =
+        '<div class="court-done-card">' +
+          '<h3 class="petition-title">The Hall Falls Quiet</h3>' +
+          '<p class="petition-text">All ' + state.petitions.length + ' petitions for ' + KC.WorldData.SEASONS[state.seasonIndex] + ' ' + state.year + ' have been sealed. Manage your Castle Yard or Realm Map, then click <strong>End Season</strong>.</p>' +
+          '<div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;margin-top:0.7rem;">' +
+            '<button type="button" class="btn btn-secondary" id="btn-jump-castle">Inspect Castle Yard</button>' +
+            '<button type="button" class="btn btn-secondary" id="btn-jump-map">Survey Realm Map</button>' +
+            '<button type="button" class="btn btn-gold" id="btn-court-end">End Season →</button>' +
+          '</div>' +
+        '</div>';
+      $('btn-jump-castle').addEventListener('click', function () { switchTab('castle'); });
+      $('btn-jump-map').addEventListener('click', function () { switchTab('map'); });
+      $('btn-court-end').addEventListener('click', handleEndSeason);
+    } else if (pet) {
+      var choicesHtml = pet.choices.map(function (ch, ci) {
+        var hintsHtml = (ch.hints || []).map(function (h) {
+          var cls = 'hint-chip';
+          if (h.indexOf('+') === 0) cls += ' pos';
+          else if (h.indexOf('-') === 0) cls += ' neg';
+          else if (h.indexOf('?') === 0) cls += ' myst';
+          return '<span class="' + cls + '">' + esc(h) + '</span>';
+        }).join('');
+        var chosenCls = pet.resolved && pet.chosenIndex === ci ? ' chosen' : '';
+        return '<button type="button" class="choice-btn' + chosenCls + '" data-choice="' + ci + '"' + (pet.resolved ? ' disabled' : '') + '>' +
+          '<span class="choice-label-row"><span class="choice-key">' + (ci + 1) + '</span>' + esc(ch.label) + '</span>' +
+          '<span class="choice-hints">' + hintsHtml + '</span>' +
+        '</button>';
+      }).join('');
+
+      var tags = '';
+      if (pet.folklore) tags += '<span class="tag-pill folklore">Folklore</span>';
+      if (pet.chain) tags += '<span class="tag-pill">Chronicle Chain · Stage ' + pet.stage + '</span>';
+
+      content.innerHTML =
+        '<article class="petition-card">' +
+          '<div class="portrait-frame">' +
+            '<div class="portrait-img-box" id="active-portrait-box"><img src="' + esc(pet.portrait) + '" alt="' + esc(pet.speakerTitle) + '" class="pixel-art"></div>' +
+            '<div><div class="speaker-name">' + esc(pet.speakerName) + '</div><div class="speaker-role">' + esc(pet.speakerTitle) + '</div></div>' +
+          '</div>' +
+          '<div class="petition-body-col">' +
+            '<div class="petition-header-row"><h3 class="petition-title">' + esc(pet.title) + '</h3>' + tags + '</div>' +
+            '<p class="petition-text">' + esc(pet.text) + '</p>' +
+            '<div class="choices-list">' + choicesHtml + '</div>' +
+          '</div>' +
+        '</article>';
+
+      content.querySelectorAll('[data-choice]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var ci = Number(btn.getAttribute('data-choice'));
+          triggerPetitionChoice(state.activePetitionIndex, ci);
+        });
+      });
+    }
+
+    // Policy controls
+    $('tax-controls').querySelectorAll('[data-tax]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-tax') === state.policy.taxRate);
+    });
+    var braz = $('btn-brazier');
+    braz.textContent = 'Winter Braziers: ' + (state.policy.winterBraziers ? 'ON (-35g/-15t)' : 'OFF');
+    braz.classList.toggle('btn-gold', state.policy.winterBraziers);
+    braz.classList.toggle('btn-secondary', !state.policy.winterBraziers);
+
+    var rCost = KC.Game.getRecruitCost(state);
+    $('btn-recruit-court').textContent = 'Recruit +10 Levy (' + rCost + 'g)';
+
+    // Secret intel reveal strip
+    var intel = $('intel-strip');
+    if (state.revealIntents) {
+      intel.classList.remove('hidden');
+      var qList = state.delayedQueue.map(function (q) { return q.id + ' (Turn ' + q.dueTurn + ')'; }).join(', ') || 'None';
+      var rList = state.provinces.filter(function (p) { return p.owner !== 'player'; })
+        .map(function (p) { return p.name + ': ' + p.personality + ' (Rel ' + p.relation + ', Gar ' + p.garrison + ')'; }).join(' | ');
+      intel.innerHTML = '<strong>[FORBIDDEN SIGHT]</strong> Queued Chains: ' + esc(qList) + '<br>Rival Intents: ' + esc(rList);
+    } else {
+      intel.classList.add('hidden');
+    }
+  }
+
+  function triggerPetitionChoice(pIdx, cIdx) {
+    KC.Audio.unlock();
+    var state = KC.Game.getState();
+    if (!state) return;
+    var pet = state.petitions[pIdx];
+    if (!pet || pet.resolved) return;
+    var reaction = (pet.choices[cIdx] && pet.choices[cIdx].reaction) || 'neutral';
+
+    var box = $('active-portrait-box');
+    if (box) {
+      box.classList.remove('react-good', 'react-warn', 'react-bad');
+      if (reaction === 'good') box.classList.add('react-good');
+      else if (reaction === 'warn') box.classList.add('react-warn');
+      else if (reaction === 'bad') box.classList.add('react-bad');
+    }
+
+    var seal = $('wax-seal-fx');
+    if (seal) {
+      seal.classList.remove('hidden');
+      seal.style.animation = 'none';
+      void seal.offsetWidth;
+      seal.style.animation = '';
+      global.setTimeout(function () { seal.classList.add('hidden'); }, 760);
+    }
+
+    global.setTimeout(function () {
+      KC.Game.choosePetition(pIdx, cIdx);
+    }, 180);
+  }
+
+  // ================= TAB 2: CASTLE YARD =================
+  function getTileSpritePath(grid, r, c) {
+    var cell = grid[r][c];
+    if (cell.type === 'keep') return './assets/tiles/grass.png';
+    if (cell.underConstruction) return './assets/tiles/scaffolding.png';
+    if (cell.type === 'grass') return ((r + c) % 2 === 0) ? './assets/tiles/grass.png' : './assets/tiles/grass_alt.png';
+    if (cell.type === 'wall') return './assets/tiles/wall_' + KC.Castle.getWallMask(grid, r, c) + '.png';
+    return './assets/tiles/' + cell.type + '.png';
+  }
+
+  function renderCastle(state) {
+    var grid = state.castle.grid;
+    var analysis = KC.Castle.analyze(grid);
+    var gridEl = $('castle-grid');
+
+    $('castle-def-val').textContent = analysis.totalDefense;
+    var encPill = $('castle-enclosure-pill');
+    encPill.className = 'enc-pill ' + (analysis.keepEnclosed ? 'sealed' : 'exposed');
+    encPill.textContent = analysis.keepEnclosed
+      ? 'Keep Enclosed (+' + analysis.enclosureBonus + ' Def)'
+      : 'Keep Exposed (Close Wall Loop!)';
+
+    var gatePill = $('castle-gate-pill');
+    gatePill.textContent = analysis.gateSallyReady
+      ? 'Gatehouse Sally Ready'
+      : (analysis.hasGatehouse ? 'Gatehouse Built' : 'No Gatehouse');
+
+    $('btn-undo-castle').disabled = !state.turnActions.lastUndo;
+
+    var upBtn = $('btn-upgrade-keep');
+    if (analysis.keepTier >= 3) {
+      upBtn.textContent = 'Keep Tier III (Max)';
+      upBtn.disabled = true;
+    } else if (analysis.keepUpgrading) {
+      var kc = KC.Castle.getKeepCell(grid);
+      var pct = Math.min(99, Math.round((kc.workDone / Math.max(1, kc.workRequired)) * 100));
+      upBtn.textContent = 'Upgrading Keep (' + pct + '%)';
+      upBtn.disabled = true;
+    } else {
+      var nxt = KC.Castle.KEEP_UPGRADES[analysis.keepTier + 1];
+      upBtn.textContent = 'Keep Tier ' + nxt.tier + ' (' + nxt.cost.gold + 'g/' + nxt.cost.stone + 's/' + nxt.cost.timber + 't)';
+      upBtn.disabled = !KC.Castle.canAfford(state.resources, nxt.cost);
+    }
+
+    // Render 100 cells + 2x2 Keep overlay
+    var html = '';
+    for (var r = 0; r < KC.Castle.GRID_SIZE; r++) {
+      for (var c = 0; c < KC.Castle.GRID_SIZE; c++) {
+        var cell = grid[r][c];
+        var key = r + ',' + c;
+        var cls = 'c-tile';
+        if (analysis.enclosedKeys[key]) cls += ' enclosed';
+        else if (analysis.breachKeys[key]) cls += ' breach';
+        var bg = getTileSpritePath(grid, r, c);
+        var bar = '';
+        if (cell.underConstruction && cell.type !== 'keep') {
+          var p = Math.min(100, Math.round((cell.workDone / Math.max(1, cell.workRequired)) * 100));
+          bar = '<div class="scaffold-bar"><div class="scaffold-fill" style="width:' + p + '%"></div></div>';
+        }
+        html += '<button type="button" class="' + cls + '" data-r="' + r + '" data-c="' + c + '" style="background-image:url(\'' + bg + '\')" aria-label="Tile ' + r + ',' + c + ' ' + cell.type + '">' + bar + '</button>';
+      }
+    }
+
+    var keepCell = KC.Castle.getKeepCell(grid);
+    html += '<img src="./assets/tiles/keep_' + analysis.keepTier + '.png" alt="Central Keep Tier ' + analysis.keepTier + '" class="keep-overlay pixel-art">';
+    html += '<div class="keep-tier-tag">KEEP T' + analysis.keepTier + (keepCell.underConstruction ? ' ⚒' : '') + '</div>';
+    gridEl.innerHTML = html;
+
+    gridEl.querySelectorAll('.c-tile').forEach(function (tile) {
+      var r = Number(tile.getAttribute('data-r'));
+      var c = Number(tile.getAttribute('data-c'));
+      tile.addEventListener('mouseenter', function () { updateCastlePreview(state, r, c); });
+      tile.addEventListener('focus', function () { updateCastlePreview(state, r, c); });
+      tile.addEventListener('click', function () {
+        KC.Audio.unlock();
+        var res = KC.Game.actOnTile(selectedTool, r, c);
+        if (!res.ok) {
+          $('castle-preview-bar').textContent = res.msg;
+        } else {
+          updateCastlePreview(KC.Game.getState(), r, c);
+        }
+      });
+    });
+
+    // Palette
+    var tools = [
+      { id: 'wall', thumb: './assets/tiles/wall_10.png', name: 'Curtain Wall', cost: '12g 14s 4t' },
+      { id: 'tower', thumb: './assets/tiles/tower.png', name: 'Corner Tower', cost: '28g 24s 8t' },
+      { id: 'gatehouse', thumb: './assets/tiles/gatehouse.png', name: 'Gatehouse', cost: '32g 22s 14t' },
+      { id: 'moat', thumb: './assets/tiles/moat.png', name: 'Water Moat', cost: '18g 4s 6t' },
+      { id: 'granary', thumb: './assets/tiles/granary.png', name: 'Granary', cost: '24g 8s 18t' },
+      { id: 'barracks', thumb: './assets/tiles/barracks.png', name: 'Barracks', cost: '30g 14s 18t' },
+      { id: 'demolish', thumb: './assets/tiles/rubble.png', name: 'Salvage / Clear', cost: '50% / 6g' }
+    ];
+    var pal = $('build-palette');
+    pal.innerHTML = tools.map(function (t) {
+      return '<button type="button" class="tool-btn ' + (selectedTool === t.id ? 'active' : '') + '" data-tool="' + t.id + '">' +
+        '<img src="' + t.thumb + '" alt="" class="tool-thumb pixel-art">' +
+        '<span class="tool-meta"><span class="tool-name">' + t.name + '</span><span class="tool-cost">' + t.cost + '</span></span>' +
+      '</button>';
+    }).join('');
+    pal.querySelectorAll('[data-tool]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        selectedTool = b.getAttribute('data-tool');
+        KC.Audio.play('click');
+        renderCastle(state);
+        var info = KC.Castle.STRUCTURES[selectedTool];
+        $('castle-preview-bar').textContent = info
+          ? info.name + ': ' + info.desc
+          : 'Salvage / Clear: Click rubble to clear (6 Gold), or any non-Keep building to salvage 50% Stone & Timber.';
+      });
+    });
+
+    // Manpower slider
+    $('mp-builders').textContent = state.manpower.builders;
+    $('mp-garrison').textContent = state.manpower.garrison;
+    var slider = $('mp-slider');
+    slider.max = Math.max(0, state.manpower.total);
+    slider.value = state.manpower.builders;
+    $('mp-cap-note').textContent = 'Total: ' + state.manpower.total + ' / ' + analysis.manpowerCap + ' Cap';
+    $('btn-recruit-castle').textContent = 'Recruit +10 (' + KC.Game.getRecruitCost(state) + 'g)';
+
+    // Architecture Breakdown
+    $('castle-breakdown').innerHTML =
+      '<h3 class="panel-heading">Architectural Standing</h3>' +
+      '<div class="breakdown-grid">' +
+        '<span>Base Masonry: <strong>+' + analysis.baseDefense + '</strong></span>' +
+        '<span>Enclosure Bonus: <strong>+' + analysis.enclosureBonus + '</strong></span>' +
+        '<span>Flanking Towers: <strong>+' + analysis.flankingBonus + '</strong></span>' +
+        '<span>Exterior Moats: <strong>+' + analysis.moatBonus + '</strong></span>' +
+        '<span>Spoilage Cut: <strong>-' + Math.round(analysis.spoilageReduction * 100) + '%</strong></span>' +
+        '<span>Active Scaffolds: <strong>' + analysis.constructionCount + '</strong></span>' +
+      '</div>';
+  }
+
+  function updateCastlePreview(state, r, c) {
+    var prev = KC.Castle.getPlacementPreview(state, selectedTool, r, c);
+    var bar = $('castle-preview-bar');
+    if (!prev) return;
+    if (!prev.valid) {
+      bar.innerHTML = '<span><strong>(' + r + ',' + c + '):</strong> ' + esc(prev.reason) + '</span>';
+      return;
+    }
+    var costBits = [];
+    if (prev.cost && prev.cost.gold) costBits.push(prev.cost.gold + ' Gold');
+    if (prev.cost && prev.cost.stone) costBits.push(prev.cost.stone + ' Stone');
+    if (prev.cost && prev.cost.timber) costBits.push(prev.cost.timber + ' Timber');
+    var deltaStr = prev.deltaDefense !== 0
+      ? ' · Defense ' + (prev.deltaDefense > 0 ? '+' : '') + prev.deltaDefense
+      : '';
+    bar.innerHTML = '<span><strong>' + esc(prev.label) + '</strong> (' + (costBits.join(', ') || 'Free') + ')' + deltaStr + '</span><span>' + esc(prev.reason) + '</span>';
+  }
+
+  // ================= TAB 3: REALM MAP =================
+  function renderMap(state) {
+    var svg = $('map-roads-svg');
+    var drawn = {};
+    var lines = '';
+    state.provinces.forEach(function (p) {
+      p.neighbors.forEach(function (nid) {
+        var key = Math.min(p.id, nid) + '-' + Math.max(p.id, nid);
+        if (drawn[key]) return;
+        drawn[key] = true;
+        var nb = state.provinces[nid];
+        var activeFront = (p.owner === 'player') !== (nb.owner === 'player');
+        lines += '<line x1="' + p.x + '" y1="' + p.y + '" x2="' + nb.x + '" y2="' + nb.y + '" ' +
+          'stroke="' + (activeFront ? '#b83c3c' : '#5e4326') + '" ' +
+          'stroke-width="' + (activeFront ? '0.9' : '0.55') + '" ' +
+          'stroke-dasharray="' + (activeFront ? '2 1.2' : '1.5 1.5') + '" opacity="0.85" />';
+      });
+    });
+    svg.innerHTML = lines;
+
+    var nodes = $('map-nodes');
+    var house = KC.Game.getHouse(state);
+    nodes.innerHTML = state.provinces.map(function (p) {
+      var isPlayer = p.owner === 'player';
+      var bordering = !isPlayer && KC.Game.isBorderingPlayer(state, p.id);
+      var sp = KC.WorldData.SPECIALIZATIONS[p.spec];
+      var bg = isPlayer ? house.color : (p.heraldry ? p.heraldry.bg : '#663333');
+      var cls = 'prov-node' + (p.id === selectedProvinceId ? ' selected' : '') + (bordering ? ' bordering' : '');
+      var topBadge = isPlayer
+        ? (p.pacifyTurns > 0 ? 'PAC ' + p.pacifyTurns : 'CROWN')
+        : ('⚔ ' + p.garrison);
+      var extraMark = p.claim ? ' ✝' : (p.truceUntil > state.turn ? ' 🕊' : '');
+      return '<button type="button" class="' + cls + '" data-prov="' + p.id + '" style="left:' + p.x + '%;top:' + p.y + '%">' +
+        '<span class="prov-shield" style="background:' + bg + '"><span>' + topBadge + extraMark + '</span></span>' +
+        '<span class="prov-label">' + esc(p.name) + '</span>' +
+        '<span class="prov-spec-tag">' + esc(sp.badge) + '</span>' +
+      '</button>';
+    }).join('');
+
+    nodes.querySelectorAll('[data-prov]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        selectedProvinceId = Number(btn.getAttribute('data-prov'));
+        KC.Audio.play('click');
+        renderMap(state);
+      });
+    });
+
+    $('map-action-status').textContent = state.turnActions.mapUsed
+      ? 'Season Map Action Used'
+      : '1 Realm Map Action Ready';
+
+    renderProvinceInspector(state);
+    renderPapalPanel(state);
+    renderBankPanel(state);
+  }
+
+  function renderProvinceInspector(state) {
+    var box = $('province-inspector');
+    var prov = state.provinces[selectedProvinceId] || state.provinces[0];
+    var sp = KC.WorldData.SPECIALIZATIONS[prov.spec];
+
+    if (prov.owner === 'player') {
+      box.innerHTML =
+        '<h3 class="panel-heading">' + esc(prov.name) + ' — Crown Territory</h3>' +
+        '<p class="muted-text"><strong>' + esc(sp.name) + ':</strong> ' + esc(sp.desc) + '</p>' +
+        '<p style="margin:0.35rem 0;">Yields/Season: <strong>+' + sp.yields.gold + 'g</strong>, +' + sp.yields.food + ' Food (+' + sp.autumnFoodBonus + ' Autumn), +' + sp.yields.stone + ' Stone, +' + sp.yields.timber + ' Timber' +
+        (sp.yields.favor ? ', +' + sp.yields.favor + ' Favor' : '') + '.</p>' +
+        (prov.pacifyTurns > 0 ? '<div class="warning-box">Pacifying (' + prov.pacifyTurns + ' season left): yields halved.</div>' : '');
+      return;
+    }
+
+    var bordering = KC.Game.isBorderingPlayer(state, prov.id);
+    var dis = state.turnActions.mapUsed ? ' disabled' : '';
+    var gar = state.manpower.garrison;
+    var commit = Math.max(5, Math.min(gar, Math.round(gar * (invasionCommitPct / 100))));
+    if (gar < 5) commit = gar;
+    var odds = KC.Game.computeBattleOdds(state, prov.id, Math.max(1, commit));
+
+    var marchWarn = '';
+    if (!prov.claim) {
+      marchWarn = sp.churchProtected
+        ? '⚠ Abbey Land without Papal Claim: -22 Papal Favor!'
+        : '⚠ No Papal Claim: -10 Papal Favor.';
+    } else {
+      marchWarn = '✝ Papal Claim held: Just War (0 Favor loss).';
+    }
+    if (state.seasonIndex === 3) marchWarn += ' ❄ Winter marching attrition!';
+
+    box.innerHTML =
+      '<h3 class="panel-heading">' + esc(prov.name) + ' (' + esc(sp.badge) + ')</h3>' +
+      '<p style="margin:0 0 0.3rem;"><strong>' + esc(prov.lordName) + '</strong> · <em>' + esc(prov.personality) + '</em></p>' +
+      '<p class="muted-text">Garrison: <strong>' + prov.garrison + '</strong> · Relations: <strong>' + prov.relation + '</strong> · Rome Favor: <strong>' + prov.papalFavor + '</strong>' +
+      (prov.truceUntil > state.turn ? ' · Truce (' + (prov.truceUntil - state.turn) + 't)' : '') + '</p>' +
+      '<p class="muted-text">' + esc(sp.desc) + '</p>' +
+
+      '<div class="action-btn-grid">' +
+        '<button type="button" class="btn btn-sm btn-secondary" data-dip="envoy"' + dis + '>Envoy (35g)</button>' +
+        '<button type="button" class="btn btn-sm btn-secondary" data-dip="truce"' + dis + '>Truce Pact (65g)</button>' +
+        '<button type="button" class="btn btn-sm btn-secondary" data-dip="denounce"' + dis + '>Denounce (40g)</button>' +
+        '<button type="button" class="btn btn-sm btn-gold" data-dip="vassal"' + (dis || (!bordering ? ' disabled' : '')) + '>Demand Vassalage</button>' +
+      '</div>' +
+      '<div class="action-btn-grid">' +
+        '<button type="button" class="btn btn-sm btn-ghost" data-int="bribe"' + dis + '>Bribe Guard (55g)</button>' +
+        '<button type="button" class="btn btn-sm btn-ghost" data-int="burn"' + dis + '>Burn Granary (40g)</button>' +
+        '<button type="button" class="btn btn-sm btn-ghost" data-int="unrest"' + dis + '>Sow Unrest (45g)</button>' +
+      '</div>' +
+      '<hr class="parchment-hr">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">' +
+        '<strong>March Army: ' + commit + ' / ' + gar + ' Garrison</strong>' +
+        '<span class="odds-badge odds-' + odds.cls + '">Odds: ' + odds.label + '</span>' +
+      '</div>' +
+      '<div class="input-row" style="margin:0.35rem 0;">' +
+        '<button type="button" class="btn btn-sm btn-secondary" data-pct="50">50%</button>' +
+        '<button type="button" class="btn btn-sm btn-secondary" data-pct="75">75%</button>' +
+        '<button type="button" class="btn btn-sm btn-secondary" data-pct="100">All</button>' +
+        '<button type="button" class="btn btn-sm btn-primary" id="btn-invade" style="flex:1"' + ((!bordering || state.turnActions.mapUsed || gar < 5) ? ' disabled' : '') + '>' +
+          (bordering ? 'March &amp; Besiege' : 'Must Border to March') +
+        '</button>' +
+      '</div>' +
+      '<p class="field-help">' + esc(marchWarn) + '</p>' +
+      '<p id="map-feedback" class="field-help" style="font-weight:700;color:#6b1518;"></p>';
+
+    box.querySelectorAll('[data-dip]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var r = KC.Game.mapDiplomacy(prov.id, b.getAttribute('data-dip'));
+        var fb = $('map-feedback');
+        if (fb) fb.textContent = r.msg;
+      });
+    });
+    box.querySelectorAll('[data-int]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var r = KC.Game.mapIntrigue(prov.id, b.getAttribute('data-int'));
+        var fb = $('map-feedback');
+        if (fb) fb.textContent = r.msg;
+      });
+    });
+    box.querySelectorAll('[data-pct]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        invasionCommitPct = Number(b.getAttribute('data-pct'));
+        renderProvinceInspector(state);
+      });
+    });
+    var invBtn = $('btn-invade');
+    if (invBtn) {
+      invBtn.addEventListener('click', function () {
+        var r = KC.Game.invadeProvince(prov.id, commit);
+        if (!r.ok && $('map-feedback')) $('map-feedback').textContent = r.msg;
+      });
+    }
+  }
+
+  function renderPapalPanel(state) {
+    var box = $('papal-panel');
+    var dis = state.turnActions.papalUsed ? ' disabled' : '';
+    var selProv = state.provinces[selectedProvinceId];
+    var claimValid = selProv && selProv.owner !== 'player' && !selProv.claim && state.meters.favor >= 45 && !state.papal.excommunicated;
+
+    box.innerHTML =
+      '<h3 class="panel-heading">Papal Envoy (' + (state.turnActions.papalUsed ? 'Sent' : '1 Action Ready') + ')</h3>' +
+      '<p class="muted-text">Papal Favor: <strong>' + state.meters.favor + '/100</strong>' +
+        (state.papal.excommunicated ? ' — <strong style="color:#8f2a2d">EXCOMMUNICATED!</strong>' : '') + '</p>' +
+      '<div class="action-btn-grid">' +
+        '<button type="button" class="btn btn-sm btn-secondary" data-papal="tithe"' + dis + '>Tithe (' + KC.Game.getChurchCost(state, 60) + 'g → +11)</button>' +
+        '<button type="button" class="btn btn-sm btn-secondary" data-papal="monastery"' + dis + '>Priory (' + KC.Game.getChurchCost(state, 95) + 'g/18s → +18)</button>' +
+        '<button type="button" class="btn btn-sm btn-gold" data-papal="claim"' + (dis || (!claimValid ? ' disabled' : '')) + '>Claim ' + (selProv && selProv.owner !== 'player' ? esc(selProv.name) : 'Rival') + ' (' + KC.Game.getChurchCost(state, 75) + 'g)</button>' +
+        (state.papal.excommunicated
+          ? '<button type="button" class="btn btn-sm btn-primary" data-papal="absolution"' + dis + '>Beg Absolution (' + KC.Game.getChurchCost(state, 180) + 'g/20s)</button>'
+          : '<button type="button" class="btn btn-sm btn-primary" data-papal="defy"' + dis + '>Defy Rome (+90g/-18F)</button>') +
+      '</div>' +
+      '<p id="papal-feedback" class="field-help"></p>';
+
+    box.querySelectorAll('[data-papal]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var r = KC.Game.papalAction(b.getAttribute('data-papal'), selectedProvinceId);
+        if ($('papal-feedback')) $('papal-feedback').textContent = r.msg;
+      });
+    });
+  }
+
+  function renderBankPanel(state) {
+    var box = $('bank-panel');
+    var house = KC.Game.getHouse(state);
+    var rateMult = house.mods.loanInterestMult || 1.0;
+    var gRate = Math.round(10 * rateMult);
+    var bRate = Math.round(14 * rateMult);
+
+    box.innerHTML =
+      '<h3 class="panel-heading">Merchant Bank &amp; Crown Debt</h3>' +
+      '<p class="muted-text">Current Debt: <strong>' + state.debt.principal + ' Gold</strong>' +
+      (state.debt.principal > 0 ? ' · Interest: ' + Math.round(state.debt.rate * 100) + '%/season · Missed: ' + state.debt.missedPayments + '/4' : ' (Debt-free)') + '</p>' +
+      '<div class="action-btn-grid">' +
+        '<button type="button" class="btn btn-sm btn-secondary" data-loan="guild">Guild Loan +150g (' + gRate + '%)</button>' +
+        '<button type="button" class="btn btn-sm btn-secondary" data-loan="bankers">Bankers +300g (' + bRate + '%)</button>' +
+        (state.debt.principal > 0
+          ? '<button type="button" class="btn btn-sm btn-gold" id="btn-repay-100">Repay 100g</button>' +
+            '<button type="button" class="btn btn-sm btn-primary" id="btn-repay-all">Repay All</button>'
+          : '') +
+      '</div>';
+
+    box.querySelectorAll('[data-loan]').forEach(function (b) {
+      b.addEventListener('click', function () { KC.Game.takeLoan(b.getAttribute('data-loan')); });
+    });
+    if ($('btn-repay-100')) $('btn-repay-100').addEventListener('click', function () { KC.Game.repayLoan(100); });
+    if ($('btn-repay-all')) $('btn-repay-all').addEventListener('click', function () { KC.Game.repayLoan(state.debt.principal); });
+  }
+
+  // ================= TAB 4: CHRONICLES =================
+  function renderChroniclesTab(state) {
+    var sumBox = $('latest-summary-card');
+    if (state.lastSummary) {
+      sumBox.innerHTML = '<h3 class="panel-heading">Last Turn: ' + esc(state.lastSummary.season) + ' ' + state.lastSummary.year + '</h3>' + buildSummaryHtml(state.lastSummary);
+    } else {
+      sumBox.innerHTML = '<h3 class="panel-heading">Reign Just Begun</h3><p class="muted-text">Complete your first season in Spring 1283 to see seasonal taxes, harvests, and masonry reports here.</p>';
+    }
+    $('chronicle-full-list').innerHTML = state.chronicle.map(renderChronicleItem).join('');
+  }
+
+  function buildSummaryHtml(s) {
+    var html = '<div class="summary-grid">' +
+      '<div class="summary-stat"><strong>Taxes &amp; Tolls:</strong> +' + s.goldIn + ' Gold</div>' +
+      '<div class="summary-stat"><strong>Food Collected:</strong> +' + s.foodIn + (s.harvestWeather ? ' (' + esc(s.harvestWeather) + ')' : '') + '</div>' +
+      '<div class="summary-stat"><strong>Stone &amp; Timber:</strong> +' + s.stoneIn + 'S / +' + s.timberIn + 'T</div>' +
+      '<div class="summary-stat"><strong>Food Burned/Spoiled:</strong> -' + s.foodEaten + ' / -' + s.foodSpoiled + '</div>' +
+      (s.levyGrowth ? '<div class="summary-stat"><strong>Levy Recruits:</strong> +' + s.levyGrowth + ' Manpower</div>' : '') +
+      (s.loanInterest ? '<div class="summary-stat"><strong>Loan Interest:</strong> -' + s.loanInterest + ' Gold</div>' : '') +
+    '</div>';
+    if (s.masonryNote) html += '<p style="margin:0.3rem 0;"><strong>Masonry:</strong> ' + esc(s.masonryNote) + '</p>';
+    if (s.aiNotes && s.aiNotes.length) {
+      html += '<p style="margin:0.3rem 0;"><strong>Border Tidings:</strong> ' + s.aiNotes.map(esc).join(' ') + '</p>';
+    }
+    if (s.warnings && s.warnings.length) {
+      s.warnings.forEach(function (w) {
+        html += '<div class="warning-box">' + esc(w) + '</div>';
+      });
+    }
+    return html;
+  }
+
+  // ================= MODALS: SUMMARY, BATTLE, SIEGE, GAMEOVER, HOF =================
+  function showSummaryModal(summary) {
+    $('summary-title').textContent = 'End of ' + summary.season + ' ' + summary.year;
+    $('summary-body').innerHTML = buildSummaryHtml(summary);
+    openModal('modal-summary');
+  }
+
+  function showBattleModal(report) {
+    battleReportState = { report: report, visibleBeats: 1 };
+    renderBattleModal();
+    openModal('modal-battle');
+  }
+
+  function renderBattleModal() {
+    if (!battleReportState) return;
+    var r = battleReportState.report;
+    $('battle-title').textContent = 'Assault on ' + r.targetName + ' (' + r.oddsLabel + ')';
+    var html = '';
+    for (var i = 0; i < battleReportState.visibleBeats && i < r.beats.length; i++) {
+      var b = r.beats[i];
+      html += '<div class="battle-beat"><strong>' + esc(b.phase) + '</strong><span>' + esc(b.text) + '</span></div>';
+    }
+    $('battle-body').innerHTML = html;
+    var btn = $('btn-battle-next');
+    if (battleReportState.visibleBeats < r.beats.length) {
+      btn.textContent = 'Next Beat (' + battleReportState.visibleBeats + '/' + r.beats.length + ')';
+    } else {
+      btn.textContent = r.won ? 'Claim Victory (Space)' : 'Withdraw (Space)';
+    }
+  }
+
+  function advanceBattleModal() {
+    if (!battleReportState) return;
+    if (battleReportState.visibleBeats < battleReportState.report.beats.length) {
+      battleReportState.visibleBeats++;
+      KC.Audio.play(battleReportState.visibleBeats === battleReportState.report.beats.length
+        ? (battleReportState.report.won ? 'fanfare' : 'defeat')
+        : 'clash');
+      renderBattleModal();
+    } else {
+      battleReportState = null;
+      closeModals();
+    }
+  }
+
+  function renderSiegeModal(state) {
+    var s = state.activeSiege;
+    if (!s) return;
+    var analysis = KC.Castle.analyze(state.castle.grid);
+    $('siege-title').textContent = (s.isCrusade ? '✝ PAPAL CRUSADE AT YOUR GATES!' : '⚔ SIEGE OF CROWN MARCH!') + ' — Beat ' + Math.min(s.beat, s.maxBeats) + '/' + s.maxBeats;
+
+    var strPct = Math.round((s.strength / Math.max(1, s.initialStrength)) * 100);
+    var body =
+      '<div class="siege-bars">' +
+        '<div class="siege-meter-box"><strong>' + esc(s.attackerName) + '</strong><div>Strength: ' + s.strength + ' / ' + s.initialStrength + '</div>' +
+          '<div class="meter-track" style="width:100%;margin-top:4px;"><div class="meter-fill" style="width:' + strPct + '%;background:#cf4646"></div></div></div>' +
+        '<div class="siege-meter-box"><strong>Wall Integrity (Breach Risk)</strong><div>Breach: ' + s.breachProgress + '%</div>' +
+          '<div class="meter-track" style="width:100%;margin-top:4px;"><div class="meter-fill" style="width:' + s.breachProgress + '%;background:#e69b38"></div></div></div>' +
+      '</div>' +
+      '<p style="margin:0 0 0.5rem;font-size:0.9rem;color:#e4d4b0;">Defense: <strong>' + analysis.totalDefense + '</strong> · Garrison: <strong>' + state.manpower.garrison + '</strong> · ' +
+        (analysis.keepEnclosed ? 'Enclosure Sealed ✓' : 'Walls Unenclosed ⚠') + ' · ' +
+        (analysis.gateSallyReady ? 'Gatehouse Sally Ready ✓' : 'No Gatehouse Sally') + '</p>' +
+      '<div class="siege-log">' + s.log.map(function (l) { return '<div>• ' + esc(l) + '</div>'; }).join('') + '</div>';
+
+    if (!s.resolved) {
+      body += '<div class="siege-orders">' +
+        '<button type="button" class="btn btn-primary" data-sorder="sally">Sally Out ' + (analysis.gateSallyReady ? '(Gate Bonus!)' : '(Risky)') + '</button>' +
+        '<button type="button" class="btn btn-gold" data-sorder="pitch"' + (state.resources.timber < 10 ? ' disabled' : '') + '>Pour Boiling Pitch (-10 Timber)</button>' +
+        '<button type="button" class="btn btn-secondary" data-sorder="hold">Hold the Ramparts</button>' +
+        (s.isCrusade
+          ? '<button type="button" class="btn btn-ghost" disabled>Crusade Refuses Tribute</button>'
+          : '<button type="button" class="btn btn-ghost" data-sorder="parley"' + (state.resources.gold < s.tributeCost ? ' disabled' : '') + '>Parley &amp; Pay Tribute (' + s.tributeCost + 'g)</button>') +
+      '</div>';
+    }
+    $('siege-body').innerHTML = body;
+    $('siege-foot').innerHTML = s.resolved
+      ? '<button type="button" class="btn btn-gold" id="btn-siege-done">Return to Keep</button>'
+      : '<span style="font-size:0.86rem;color:#c5bba5;">Choose your tactical order for Beat ' + s.beat + '.</span>';
+
+    $('siege-body').querySelectorAll('[data-sorder]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        KC.Game.resolveSiegeOrder(b.getAttribute('data-sorder'));
+      });
+    });
+    if ($('btn-siege-done')) {
+      $('btn-siege-done').addEventListener('click', function () {
+        KC.Game.dismissSiege();
+        closeModals();
+      });
+    }
+    openModal('modal-siege');
+  }
+
+  function showGameOverModal(res) {
+    var state = KC.Game.getState();
+    $('gameover-title').textContent = res.title;
+    $('gameover-body').innerHTML =
+      '<div style="text-align:center;margin-bottom:0.85rem;">' +
+        '<div style="font-family:var(--font-display);font-size:1.35rem;color:var(--oak-dk);font-weight:800;">' +
+          esc(state.config.rulerName) + ' ' + esc(res.epithet) +
+        '</div>' +
+        '<div style="font-family:var(--font-pixel);font-size:1.5rem;color:var(--oxblood);">Final Score: ' + res.score + '</div>' +
+      '</div>' +
+      '<p>' + esc(res.summary) + '</p>' +
+      '<div class="summary-grid">' +
+        '<div class="summary-stat"><strong>Reign Length:</strong> ' + state.turn + ' seasons (to ' + state.year + ')</div>' +
+        '<div class="summary-stat"><strong>Provinces Held:</strong> ' + res.provinces + ' / 7</div>' +
+        '<div class="summary-stat"><strong>Central Keep:</strong> Tier ' + res.keepTier + ' (Def ' + res.defense + ')</div>' +
+        '<div class="summary-stat"><strong>Run Seed:</strong> ' + esc(state.config.seed) + '</div>' +
+      '</div>';
+    openModal('modal-gameover');
+  }
+
+  function openHallOfFame() {
+    var list = KC.State.loadHallOfFame();
+    var body = $('hof-body');
+    if (!list.length) {
+      body.innerHTML = '<p class="muted-text">No reigns have yet been inscribed in the Hall of Fame. Complete or fall in a campaign to claim your epithet.</p>';
+    } else {
+      body.innerHTML = '<table class="hof-table"><thead><tr><th>Ruler &amp; Epithet</th><th>Outcome</th><th>Prov</th><th>Score</th></tr></thead><tbody>' +
+        list.map(function (e) {
+          return '<tr><td><strong>' + esc(e.rulerName) + '</strong> ' + esc(e.epithet) + '<br><small>' + esc(e.houseName) + ' · ' + esc(e.difficulty) + ' · ' + esc(e.seed) + '</small></td>' +
+            '<td>' + esc(e.outcome) + '</td><td>' + e.provinces + '/7</td><td><strong>' + e.score + '</strong></td></tr>';
+        }).join('') +
+      '</tbody></table>';
+    }
+    openModal('modal-hof');
+  }
+
+  function openForbiddenModal() {
+    var state = KC.Game.getState();
+    if (!state) return;
+    KC.Audio.play('arcane');
+    $('btn-cheat-godmode').textContent = 'God Mode: ' + (state.godMode ? 'ON' : 'OFF');
+    $('btn-cheat-reveal').textContent = 'Reveal Flags/Intents: ' + (state.revealIntents ? 'ON' : 'OFF');
+    $('forbidden-feedback').textContent = '';
+    openModal('modal-forbidden');
+  }
+
+  function handleEndSeason() {
+    KC.Audio.unlock();
+    var res = KC.Game.endSeason();
+    if (!res.ok) {
+      showToastDeltas({});
+      return;
+    }
+    var st = KC.Game.getState();
+    if (st.status === 'playing') {
+      if (st.activeSiege) {
+        renderSiegeModal(st);
+      } else if (res.summary) {
+        showSummaryModal(res.summary);
+      }
+    }
+  }
+
+  function renderAll() {
+    var state = KC.Game.getState();
+    if (!state) return;
+    renderHud(state);
+    if (activeTab === 'court') renderCourt(state);
+    else if (activeTab === 'castle') renderCastle(state);
+    else if (activeTab === 'map') renderMap(state);
+    else if (activeTab === 'log') renderChroniclesTab(state);
+
+    if (state.activeSiege && state.status === 'playing') {
+      renderSiegeModal(state);
+    }
+  }
+
+  // ================= SECRET TRIGGERS (DESKTOP + MOBILE) =================
+  function bindSecretTriggers() {
+    // Desktop: type 'quicksilver' outside text inputs
+    document.addEventListener('keydown', function (e) {
+      var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key && e.key.length === 1) {
+        keyBuffer = (keyBuffer + e.key.toLowerCase()).slice(-SECRET_WORD.length);
+        if (keyBuffer === SECRET_WORD && KC.Game.getState()) {
+          keyBuffer = '';
+          openForbiddenModal();
+        }
+      }
+    });
+
+    // Mobile/Touch: tap 4 corner rivets (tl -> br -> tr -> bl within 6s), then long-press crown crest 2s
+    document.querySelectorAll('.frame-rivet').forEach(function (rivet) {
+      rivet.addEventListener('pointerdown', function () {
+        var now = Date.now();
+        var id = rivet.getAttribute('data-rivet');
+        if (!rivetSeq.length || (now - rivetStartTs) > 6000) {
+          rivetSeq = [];
+          rivetStartTs = now;
+        }
+        rivetSeq.push(id);
+        if (rivetSeq.length === RIVET_TARGET.length) {
+          var ok = RIVET_TARGET.every(function (v, idx) { return rivetSeq[idx] === v; });
+          rivetSeq = [];
+          if (ok && (now - rivetStartTs) <= 6000) {
+            rivetArmedUntil = now + 8000;
+          }
+        }
+      });
+    });
+
+    var crest = $('crown-crest');
+    if (crest) {
+      var startHold = function () {
+        if (Date.now() > rivetArmedUntil) return;
+        clearTimeout(crownPressTimer);
+        crownPressTimer = global.setTimeout(function () {
+          if (Date.now() <= rivetArmedUntil + 2500 && KC.Game.getState()) {
+            rivetArmedUntil = 0;
+            openForbiddenModal();
+          }
+        }, 2000);
+      };
+      var cancelHold = function () {
+        clearTimeout(crownPressTimer);
+      };
+      crest.addEventListener('pointerdown', startHold);
+      crest.addEventListener('pointerup', cancelHold);
+      crest.addEventListener('pointerleave', cancelHold);
+      crest.addEventListener('pointercancel', cancelHold);
+    }
+
+    // Forbidden ledger buttons
+    document.querySelectorAll('[data-cheat]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var msg = KC.Game.applySecretCheat(btn.getAttribute('data-cheat'));
+        var state = KC.Game.getState();
+        $('forbidden-feedback').textContent = msg || '';
+        if (state) {
+          $('btn-cheat-godmode').textContent = 'God Mode: ' + (state.godMode ? 'ON' : 'OFF');
+          $('btn-cheat-reveal').textContent = 'Reveal Flags/Intents: ' + (state.revealIntents ? 'ON' : 'OFF');
+        }
+      });
+    });
+  }
+
+  // ================= GLOBAL KEYBOARD SHORTCUTS & EVENT WIRING =================
+  function bindEvents() {
+    // Unlock audio on first gesture
+    var unlockOnce = function () {
+      KC.Audio.unlock();
+      document.removeEventListener('pointerdown', unlockOnce);
+      document.removeEventListener('keydown', unlockOnce);
+    };
+    document.addEventListener('pointerdown', unlockOnce);
+    document.addEventListener('keydown', unlockOnce);
+
+    // Title screen buttons
+    $('btn-new-reign').addEventListener('click', openNewReignModal);
+    $('btn-continue').addEventListener('click', function () {
+      KC.Audio.unlock();
+      if (KC.Game.resumeReign()) {
+        KC.Audio.play('fanfare');
+        showGameShell();
+      }
+    });
+    $('btn-hof').addEventListener('click', function () { KC.Audio.play('parchment'); openHallOfFame(); });
+    $('btn-credits').addEventListener('click', function () { KC.Audio.play('parchment'); openModal('modal-credits'); });
+
+    // New Reign modal controls
+    $('btn-random-name').addEventListener('click', function () {
+      var names = KC.WorldData.RULER_NAMES;
+      $('input-ruler-name').value = names[Math.floor(Math.random() * names.length)];
+      KC.Audio.play('click');
+    });
+    $('btn-random-seed').addEventListener('click', function () {
+      $('input-seed').value = KC.RNG.randomSeedCode();
+      KC.Audio.play('click');
+    });
+    $('mode-toggle').querySelectorAll('[data-mode]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        newReignFolklore = b.getAttribute('data-mode') === 'folklore';
+        KC.Audio.play('click');
+        renderNewReignOptions();
+      });
+    });
+    $('btn-launch-reign').addEventListener('click', function () {
+      KC.Audio.unlock();
+      KC.Game.startNewReign({
+        rulerName: $('input-ruler-name').value,
+        houseId: newReignHouse,
+        difficultyId: newReignDiff,
+        folkloreMode: newReignFolklore,
+        seed: $('input-seed').value
+      });
+      activeTab = 'court';
+      closeModals();
+      KC.Audio.play('horn');
+      showGameShell();
+    });
+
+    // HUD buttons
+    $('btn-mute').addEventListener('click', function () {
+      KC.Audio.toggleMute();
+      renderAll();
+    });
+    $('btn-hearth').addEventListener('click', function () {
+      KC.Audio.toggleHearth();
+      renderAll();
+    });
+    $('btn-menu').addEventListener('click', function () {
+      KC.Audio.play('parchment');
+      $('save-feedback').textContent = '';
+      openModal('modal-menu');
+    });
+    $('btn-end-season').addEventListener('click', handleEndSeason);
+
+    // Tab switching
+    document.querySelectorAll('.tab-btn, .mnav-btn').forEach(function (b) {
+      b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
+    });
+    $('btn-toggle-sidebar').addEventListener('click', function () {
+      var sb = $('desktop-sidebar');
+      sb.classList.toggle('collapsed');
+      $('btn-toggle-sidebar').textContent = sb.classList.contains('collapsed') ? 'Show Ledger' : 'Hide Ledger';
+    });
+
+    // Court policy controls
+    $('tax-controls').querySelectorAll('[data-tax]').forEach(function (b) {
+      b.addEventListener('click', function () { KC.Game.setTaxRate(b.getAttribute('data-tax')); });
+    });
+    $('btn-brazier').addEventListener('click', function () { KC.Game.toggleWinterBraziers(); });
+    $('btn-recruit-court').addEventListener('click', function () {
+      var r = KC.Game.recruitLevy();
+      if (!r.ok) showToastDeltas({});
+    });
+
+    // Castle controls
+    $('btn-undo-castle').addEventListener('click', function () { KC.Game.undoLastCastleAction(); });
+    $('btn-upgrade-keep').addEventListener('click', function () { KC.Game.startKeepUpgrade(); });
+    $('mp-slider').addEventListener('input', function (e) {
+      KC.Game.setBuilderCount(Number(e.target.value));
+    });
+    $('btn-recruit-castle').addEventListener('click', function () { KC.Game.recruitLevy(); });
+
+    // Modal close triggers
+    document.querySelectorAll('[data-close-modal]').forEach(function (b) {
+      b.addEventListener('click', function () { KC.Audio.play('click'); closeModals(); });
+    });
+    $('btn-battle-next').addEventListener('click', advanceBattleModal);
+
+    // Menu modal actions
+    $('btn-manual-save').addEventListener('click', function () {
+      var ok = KC.State.saveGame(KC.Game.getState());
+      $('save-feedback').textContent = ok ? 'Reign saved to browser storage.' : 'Failed to write save.';
+      KC.Audio.play('seal');
+    });
+    $('btn-manual-load').addEventListener('click', function () {
+      if (KC.Game.resumeReign()) {
+        $('save-feedback').textContent = 'Loaded saved reign.';
+        closeModals();
+        renderAll();
+      } else {
+        $('save-feedback').textContent = 'No valid saved reign found.';
+      }
+    });
+    $('btn-return-title').addEventListener('click', showTitleScreen);
+    $('btn-export-save').addEventListener('click', function () {
+      var st = KC.Game.getState();
+      if (!st) return;
+      var str = KC.State.exportSaveString(st);
+      $('save-json-area').value = str;
+      $('save-json-area').select();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(str).catch(function () {});
+      }
+      $('save-feedback').textContent = 'Save JSON exported into box (and copied if permitted).';
+    });
+    $('btn-import-save').addEventListener('click', function () {
+      var parsed = KC.State.importSaveString($('save-json-area').value.trim());
+      if (!parsed) {
+        $('save-feedback').textContent = 'Invalid or incompatible save JSON.';
+        return;
+      }
+      KC.Game.loadImportedState(parsed);
+      $('save-feedback').textContent = 'Imported reign successfully!';
+      closeModals();
+      showGameShell();
+    });
+
+    // Gameover modal buttons
+    $('btn-go-hof').addEventListener('click', openHallOfFame);
+    $('btn-go-new').addEventListener('click', openNewReignModal);
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', function (e) {
+      var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+      if (e.key === 'Escape' && isModalOpen()) {
+        closeModals();
+        return;
+      }
+
+      if ((e.key === ' ' || e.key === 'Enter') && isModalOpen()) {
+        if (!$('modal-battle').classList.contains('hidden')) {
+          e.preventDefault();
+          advanceBattleModal();
+          return;
+        }
+        if (!$('modal-summary').classList.contains('hidden')) {
+          e.preventDefault();
+          closeModals();
+          return;
+        }
+      }
+
+      if (isModalOpen() || $('game-shell').classList.contains('hidden')) return;
+
+      var k = e.key.toLowerCase();
+      if (k === 'q') switchTab('court');
+      else if (k === 'w') switchTab('castle');
+      else if (k === 'e') switchTab('map');
+      else if (k === 'r') switchTab('log');
+      else if ((k === '1' || k === '2' || k === '3') && activeTab === 'court') {
+        var st = KC.Game.getState();
+        if (st && st.petitions[st.activePetitionIndex] && !st.petitions[st.activePetitionIndex].resolved) {
+          var idx = Number(k) - 1;
+          if (st.petitions[st.activePetitionIndex].choices[idx]) {
+            triggerPetitionChoice(st.activePetitionIndex, idx);
+          }
+        }
+      }
+    });
+
+    bindSecretTriggers();
+  }
+
+  // Subscribe to Game engine events
+  function init() {
+    KC.Game.subscribe(function (evt, payload) {
+      if (evt === 'deltas') showToastDeltas(payload);
+      else if (evt === 'battle_report') showBattleModal(payload);
+      else if (evt === 'gameover') showGameOverModal(payload);
+      else if (evt === 'state') renderAll();
+    });
+
+    bindEvents();
+    updateTitleScreen();
+  }
+
+  KC.UI = {
+    init: init,
+    switchTab: switchTab,
+    renderAll: renderAll
+  };
+
+  document.addEventListener('DOMContentLoaded', init);
+})(window);
