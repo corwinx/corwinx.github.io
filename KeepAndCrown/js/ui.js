@@ -332,6 +332,9 @@
       $('btn-jump-map').addEventListener('click', function () { switchTab('map'); });
       $('btn-court-end').addEventListener('click', handleEndSeason);
     } else if (pet) {
+      var pendingReveal = pet.dramaticReveal === 'hag_to_vixen' && !pet.revealDone && !pet.resolved;
+      var wasUnveiled = pet.dramaticReveal === 'hag_to_vixen' && pet.revealDone;
+
       var choicesHtml = pet.choices.map(function (ch, ci) {
         var hintsHtml = (ch.hints || []).map(function (h) {
           var cls = 'hint-chip';
@@ -350,28 +353,64 @@
       var tags = '';
       if (pet.folklore) tags += '<span class="tag-pill folklore">Folklore</span>';
       if (pet.chain) tags += '<span class="tag-pill">Chronicle Chain · Stage ' + pet.stage + '</span>';
+      if (pendingReveal) tags += '<span class="tag-pill reveal-tag">★ Unmasking</span>';
+      else if (wasUnveiled) tags += '<span class="tag-pill reveal-tag">★ Unmasked</span>';
+
+      var cardCls = 'petition-card';
+      if (pendingReveal) cardCls += ' reveal-stage reveal-suspense';
+      else if (wasUnveiled) cardCls += ' reveal-stage reveal-unveiled';
+
+      var shownPortrait = pendingReveal ? (pet.hagPortrait || './assets/portrait_hag.png') : portraitSrc(pet.portrait);
+      var shownName = pendingReveal ? (pet.hagName || 'The Crone') : pet.speakerName;
+      var shownRole = pendingReveal ? (pet.hagTitle || 'The Hag of the Causeway') : pet.speakerTitle;
+      var shownTitle = pendingReveal ? (pet.preludeTitle || 'Beneath the Hood') : pet.title;
+      var shownText = pendingReveal ? (pet.preludeText || pet.text) : pet.text;
+      var portraitBoxCls = 'portrait-img-box' + (wasUnveiled ? ' vixen-aura' : '');
+      var ribbonHtml = wasUnveiled ? '<span class="unmasked-ribbon">★ UNMASKED ★</span>' : '';
+
+      var actionHtml = pendingReveal
+        ? '<div class="reveal-action-wrap">' +
+            '<button type="button" class="btn btn-reveal-drama" id="btn-trigger-reveal">' + esc(pet.revealBtnLabel || '✦ Watch the Hood Fall...') + '</button>' +
+            '<span class="reveal-hint">Click or press Space to unveil</span>' +
+          '</div>'
+        : '<div class="choices-list">' + choicesHtml + '</div>';
 
       content.innerHTML = excommNotice +
-        '<article class="petition-card">' +
+        '<article class="' + cardCls + '" id="active-petition-card">' +
           '<div class="portrait-frame">' +
-            '<div class="portrait-img-box" id="active-portrait-box"><img src="' + esc(pet.portrait) + '" alt="' + esc(pet.speakerTitle) + '" class="pixel-art"></div>' +
-            '<div><div class="speaker-name">' + esc(pet.speakerName) + '</div><div class="speaker-role">' + esc(pet.speakerTitle) + '</div></div>' +
+            '<div class="' + portraitBoxCls + '" id="active-portrait-box">' +
+              '<img id="active-portrait-img" src="' + esc(shownPortrait) + '" alt="' + esc(shownRole) + '" class="pixel-art">' +
+              '<div class="reveal-veil" aria-hidden="true"></div>' +
+              '<div class="reveal-sparks" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>' +
+              ribbonHtml +
+            '</div>' +
+            '<div><div class="speaker-name" id="active-speaker-name">' + esc(shownName) + '</div><div class="speaker-role" id="active-speaker-role">' + esc(shownRole) + '</div></div>' +
           '</div>' +
           '<div class="petition-body-col">' +
-            '<div class="petition-header-row"><h3 class="petition-title">' + esc(pet.title) + '</h3>' + tags + '</div>' +
-            '<p class="petition-text">' + esc(pet.text) + '</p>' +
-            '<div class="choices-list">' + choicesHtml + '</div>' +
+            '<div class="petition-header-row"><h3 class="petition-title" id="active-petition-title">' + esc(shownTitle) + '</h3>' + tags + '</div>' +
+            '<p class="petition-text">' + esc(shownText) + '</p>' +
+            '<div id="petition-action-slot">' + actionHtml + '</div>' +
           '</div>' +
         '</article>';
 
-      startTypewriter(content.querySelector('.petition-text'), pet.text, String(state.year) + ':' + state.seasonIndex + ':' + state.activePetitionIndex + ':' + pet.title, pet.resolved);
+      var tKey = String(state.year) + ':' + state.seasonIndex + ':' + state.activePetitionIndex + ':' + pet.id + (pendingReveal ? ':prelude' : ':main');
+      startTypewriter(content.querySelector('.petition-text'), shownText, tKey, pet.resolved);
 
-      content.querySelectorAll('[data-choice]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var ci = Number(btn.getAttribute('data-choice'));
-          triggerPetitionChoice(state.activePetitionIndex, ci);
+      if (pendingReveal) {
+        var rBtn = $('btn-trigger-reveal');
+        if (rBtn) {
+          rBtn.addEventListener('click', function () {
+            triggerHagVixenReveal(state, pet, choicesHtml);
+          });
+        }
+      } else {
+        content.querySelectorAll('[data-choice]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var ci = Number(btn.getAttribute('data-choice'));
+            triggerPetitionChoice(state.activePetitionIndex, ci);
+          });
         });
-      });
+      }
     }
 
     // Policy controls
@@ -399,6 +438,106 @@
     }
   }
 
+  function portraitSrc(path) {
+    if (!path) return './assets/portrait_peasant.png';
+    if (path.indexOf('portrait_vixen.png') !== -1 && path.indexOf('?') === -1) return path + '?v=3';
+    return path;
+  }
+
+  var revealTimer = null;
+  var revealCleanupTimer = null;
+  var revealInProgress = false;
+
+  function stopRevealFx() {
+    if (revealTimer) { clearTimeout(revealTimer); revealTimer = null; }
+    if (revealCleanupTimer) { clearTimeout(revealCleanupTimer); revealCleanupTimer = null; }
+    revealInProgress = false;
+    var bg = $('court-backdrop');
+    if (bg) bg.classList.remove('reveal-flash-bg');
+  }
+
+  function triggerHagVixenReveal(state, pet, choicesHtml) {
+    if (revealInProgress || pet.revealDone) return;
+    revealInProgress = true;
+    stopTypewriter();
+    KC.Audio.unlock();
+    KC.Audio.play('reveal');
+
+    var rBtn = $('btn-trigger-reveal');
+    if (rBtn) {
+      rBtn.disabled = true;
+      rBtn.textContent = '✦ The wool slips away...';
+    }
+
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var box = $('active-portrait-box');
+    var card = $('active-petition-card');
+    var bg = $('court-backdrop');
+    if (!reduce) {
+      if (box) box.classList.add('reveal-morphing');
+      if (bg) bg.classList.add('reveal-flash-bg');
+    }
+
+    var swapDelay = reduce ? 0 : 520;
+    revealTimer = setTimeout(function () {
+      revealTimer = null;
+      pet.revealDone = true;
+      state.flags.vixen_unmasked = true;
+      KC.State.addChronicle(state, 'court', 'In candlelit silence, the stooped crone cast off her wool cowl—unmasking herself as ' + pet.speakerName + ', Lady of Whispers!');
+      KC.State.saveGame(state);
+
+      var img = $('active-portrait-img');
+      if (img) {
+        img.src = portraitSrc(pet.portrait);
+        img.alt = pet.speakerTitle;
+      }
+      if (box) {
+        box.classList.add('vixen-aura');
+        if (!box.querySelector('.unmasked-ribbon')) {
+          var rib = document.createElement('span');
+          rib.className = 'unmasked-ribbon';
+          rib.textContent = '★ UNMASKED ★';
+          box.appendChild(rib);
+        }
+      }
+      if (card) {
+        card.classList.remove('reveal-suspense');
+        card.classList.add('reveal-unveiled');
+      }
+      var nameEl = $('active-speaker-name');
+      var roleEl = $('active-speaker-role');
+      var titleEl = $('active-petition-title');
+      if (nameEl) { nameEl.textContent = pet.speakerName; nameEl.classList.add('name-unveiled'); }
+      if (roleEl) { roleEl.textContent = pet.speakerTitle; roleEl.classList.add('name-unveiled'); }
+      if (titleEl) { titleEl.textContent = pet.title; }
+
+      var slot = $('petition-action-slot');
+      if (slot) {
+        slot.innerHTML = '<div class="choices-list reveal-choices-in">' + choicesHtml + '</div>';
+        slot.querySelectorAll('[data-choice]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var ci = Number(btn.getAttribute('data-choice'));
+            triggerPetitionChoice(state.activePetitionIndex, ci);
+          });
+        });
+      }
+
+      var textEl = card ? card.querySelector('.petition-text') : null;
+      var mainKey = String(state.year) + ':' + state.seasonIndex + ':' + state.activePetitionIndex + ':' + pet.id + ':main';
+      startTypewriter(textEl, pet.text, mainKey, false);
+
+      // Refresh sidebar chronicle so the unmasking entry shows immediately
+      renderChroniclesTab(state);
+
+      revealCleanupTimer = setTimeout(function () {
+        revealCleanupTimer = null;
+        revealInProgress = false;
+        if (box) box.classList.remove('reveal-morphing');
+        if (bg) bg.classList.remove('reveal-flash-bg');
+      }, reduce ? 0 : 750);
+    }, swapDelay);
+  }
+
   var typeTimer = null;
   var typedKey = null;
   function stopTypewriter() { if (typeTimer) { clearInterval(typeTimer); typeTimer = null; } }
@@ -413,7 +552,7 @@
     function finish() { stopTypewriter(); el.textContent = text; el.classList.remove('typing'); }
     el.addEventListener('click', finish);
     var card = el.closest('.petition-card');
-    if (card) card.addEventListener('click', function (e) { if (!e.target.closest('.choice-btn')) finish(); });
+    if (card) card.addEventListener('click', function (e) { if (!e.target.closest('.choice-btn') && !e.target.closest('#btn-trigger-reveal')) finish(); });
     el.textContent = '';
     typeTimer = setInterval(function () {
       i += step;
@@ -424,6 +563,7 @@
 
   function triggerPetitionChoice(pIdx, cIdx) {
     stopTypewriter();
+    stopRevealFx();
     KC.Audio.unlock();
     var state = KC.Game.getState();
     if (!state) return;
@@ -1325,6 +1465,11 @@
     document.querySelectorAll('[data-close-modal]').forEach(function (b) {
       b.addEventListener('click', function () { KC.Audio.play('click'); closeModals(); });
     });
+    if ($('modal-backdrop')) {
+      $('modal-backdrop').addEventListener('click', function (e) {
+        if (e.target === $('modal-backdrop')) closeModals();
+      });
+    }
     $('btn-battle-next').addEventListener('click', advanceBattleModal);
 
     // Menu modal actions
@@ -1395,6 +1540,15 @@
 
       if (isModalOpen() || $('game-shell').classList.contains('hidden')) return;
 
+      if ((e.key === ' ' || e.key === 'Enter') && activeTab === 'court') {
+        var revBtn = $('btn-trigger-reveal');
+        if (revBtn && !revBtn.disabled) {
+          e.preventDefault();
+          revBtn.click();
+          return;
+        }
+      }
+
       var k = e.key.toLowerCase();
       if (k === 'q') switchTab('court');
       else if (k === 'w') switchTab('castle');
@@ -1402,9 +1556,10 @@
       else if (k === 'r') switchTab('log');
       else if ((k === '1' || k === '2' || k === '3') && activeTab === 'court') {
         var st = KC.Game.getState();
-        if (st && st.petitions[st.activePetitionIndex] && !st.petitions[st.activePetitionIndex].resolved) {
+        var activePet = st && st.petitions[st.activePetitionIndex];
+        if (activePet && !activePet.resolved && !(activePet.dramaticReveal && !activePet.revealDone) && !revealInProgress) {
           var idx = Number(k) - 1;
-          if (st.petitions[st.activePetitionIndex].choices[idx]) {
+          if (activePet.choices[idx]) {
             triggerPetitionChoice(st.activePetitionIndex, idx);
           }
         }

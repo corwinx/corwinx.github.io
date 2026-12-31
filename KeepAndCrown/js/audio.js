@@ -234,6 +234,19 @@
       playTone(311.1, 622.2, 0.35, 'sine', 0.16, 0);
       playTone(466.2, 233.1, 0.4, 'triangle', 0.12, 0.08);
     },
+    reveal: function () {
+      // Dramatic suspense swell + shimmering harp glissando + lush velvet chord
+      playTone(110.0, 146.8, 0.48, 'triangle', 0.22, 0);
+      playNoise(0.32, 'bandpass', 1800, 1.6, 0.14, 0.18);
+      var arp = [293.66, 369.99, 440.0, 554.37, 659.25, 880.0];
+      for (var i = 0; i < arp.length; i++) {
+        playTone(arp[i], arp[i] * 1.006, 0.55, 'sine', 0.13, 0.24 + i * 0.065);
+        playTone(arp[i] * 2, arp[i] * 2, 0.22, 'triangle', 0.05, 0.26 + i * 0.065);
+      }
+      playTone(220.0, 220.0, 0.95, 'triangle', 0.18, 0.52);
+      playTone(277.18, 277.18, 0.9, 'sine', 0.14, 0.54);
+      playTone(329.63, 329.63, 0.9, 'sine', 0.13, 0.56);
+    },
     click: function () {
       playTone(520, 380, 0.04, 'square', 0.08, 0);
     }

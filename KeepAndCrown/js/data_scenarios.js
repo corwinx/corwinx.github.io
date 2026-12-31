@@ -2089,7 +2089,7 @@
       ]
     },
 
-    // CHAIN 9: THE HAG / THE VIXEN (late-game petitioner, minTurn >= 6)
+    // CHAIN 9: THE HAG / THE VIXEN (5-stage arc: 3 Hag visits building suspicion -> dramatic Stage 4 unmasking -> Stage 5 payoff)
     {
       id: 'chain_hag_1',
       role: 'hag',
@@ -2097,17 +2097,17 @@
       stage: 1,
       minTurn: 6,
       title: 'The Bent Crone of the Postern Gate (I)',
-      text: 'A hunched old wise-woman in patched wool rags slips past your bailiffs clutching dried nightshade and a bundle of wax-sealed letters. Beneath her grey hood, her eyes are startlingly bright, cold, and sharp. "Your barons whisper sweeter secrets to their mistresses than to their confessor," she rasps. "I want no copper coin—only a private audience in the solar and a blank royal writ of safe-conduct. Favors and secrets outlast silver, Your Grace."',
+      text: 'A hunched old wise-woman in damp grey wool slips past your bailiffs clutching dried nightshade and a bundle of wax-sealed letters. Yet beneath her tattered hood, her eyes are startlingly emerald-bright and unclouded by age—and as she leans closer, a faint scent of costly rosewater cuts clean through the ditch-mud. "Your barons whisper sweeter secrets to their mistresses than to their confessor," she rasps. "I ask no copper coin—only a private passage and a blank writ of safe-conduct. Favors and secrets outlast silver, Your Grace."',
       choices: [
         {
-          label: 'Grant the Private Audience & Blank Safe-Conduct',
+          label: 'Grant Quiet Passage & a Blank Safe-Conduct',
           hints: ['+75 Gold', '+6 Loyalty', '-4 Favor', '?Branching Chain'],
           reaction: 'warn',
           effects: { gold: 75, loyalty: 6, favor: -4 },
           memory: { role: 'hag', key: 'invited', val: true },
           setFlag: { key: 'hag_stance', val: 'invited' },
-          queue: { id: 'chain_hag_2_vixen_ally', delayMin: 2, delayMax: 3 },
-          log: 'Granted the cunning old crone a blank writ of safe-conduct in exchange for baronial secrets.'
+          queue: { id: 'chain_hag_1b', delayMin: 1, delayMax: 2 },
+          log: 'Granted the strange emerald-eyed crone a writ of safe-conduct in exchange for baronial whispers.'
         },
         {
           label: 'Seize Her Letters & Cast the Old Witch Into the Ditch',
@@ -2116,7 +2116,7 @@
           effects: { gold: 45, favor: 7, loyalty: -5 },
           memory: { role: 'hag', key: 'scorned', val: true },
           setFlag: { key: 'hag_stance', val: 'scorned' },
-          queue: { id: 'chain_hag_2_vixen_rival', delayMin: 2, delayMax: 3 },
+          queue: { id: 'chain_hag_1b', delayMin: 1, delayMax: 2 },
           log: 'Confiscated the hag’s blackmail letters and had the watch throw her from the gate.'
         },
         {
@@ -2125,8 +2125,94 @@
           reaction: 'neutral',
           effects: { gold: -45, favor: 5, morale: 4 },
           setFlag: { key: 'hag_stance', val: 'paid' },
-          queue: { id: 'chain_hag_2_vixen_ally', delayMin: 3, delayMax: 4 },
-          log: 'Paid the ragged crone silver to leave; she pocketed the coin with a chill, musical laugh.'
+          queue: { id: 'chain_hag_1b', delayMin: 1, delayMax: 2 },
+          log: 'Paid the ragged crone silver to leave; she pocketed the coin with a chill, strangely musical laugh.'
+        }
+      ]
+    },
+    {
+      id: 'chain_hag_1b',
+      role: 'hag',
+      chain: 'hag_vixen',
+      stage: 2,
+      title: 'A Silver Laugh in the Shadows (II)',
+      text: function (state) {
+        var opening = state.flags.hag_stance === 'scorned'
+          ? 'Though your watch swore she was driven past the river, the stooped grey crone is waiting quietly beside your hearth as if walls meant nothing.'
+          : state.flags.hag_stance === 'paid'
+            ? 'The ragged crone returns to your hall, rolling your own silver penny smoothly over her knuckles.'
+            : 'The hooded crone glides back into your chamber past doubled sentries, bearing fresh border dispatches no beggar could ever obtain.';
+        return opening + ' She murmurs exact details of a rival’s supply wagons and your Bishop’s private debts—then lets out a dry cackle that slips, for half a heartbeat, into a low, silvery young woman’s laugh before she coughs to hide it. As she reaches for the embers, her patched wool sleeve slides back an inch, flashing laced crimson silk and a smooth, pale wrist bearing not a single wrinkle.';
+      },
+      choices: [
+        {
+          label: 'Say Nothing—Buy Her Intelligence & Watch Her Closely',
+          hints: ['+65 Gold', '+5 Loyalty', '-4 Favor', '?Mystery Deepens'],
+          reaction: 'warn',
+          effects: { gold: 65, loyalty: 5, favor: -4 },
+          setFlag: { key: 'hag_suspected', val: 'quiet' },
+          queue: { id: 'chain_hag_1c', delayMin: 1, delayMax: 2 },
+          log: 'Accepted the crone’s uncanny intelligence while noting the glimpse of crimson silk beneath her rags.'
+        },
+        {
+          label: 'Challenge Her Youthful Voice & Reach for Her Hood',
+          hints: ['+5 Loyalty', '+4 Favor', '?Mystery Deepens'],
+          reaction: 'neutral',
+          effects: { loyalty: 5, favor: 4 },
+          setFlag: { key: 'hag_suspected', val: 'challenged' },
+          queue: { id: 'chain_hag_1c', delayMin: 1, delayMax: 2 },
+          log: 'Reached for the crone’s hood; she slipped out of grasp with a teasing riddle, leaving a crimson silk thread in your palm.'
+        },
+        {
+          label: 'Have the Bailiffs Whip the Impostor From the Ward',
+          hints: ['+8 Favor', '-6 Loyalty', '?Mystery Deepens'],
+          reaction: 'bad',
+          effects: { favor: 8, loyalty: -6 },
+          setFlag: { key: 'hag_stance', val: 'scorned' },
+          queue: { id: 'chain_hag_1c', delayMin: 1, delayMax: 2 },
+          log: 'Ordered the strange crone whipped from the courtyard; your bailiff swore she vaulted the postern wall like a dancer.'
+        }
+      ]
+    },
+    {
+      id: 'chain_hag_1c',
+      role: 'hag',
+      chain: 'hag_vixen',
+      stage: 3,
+      title: 'Three Knocks at Dusk (III)',
+      text: function (state) {
+        var note = state.flags.hag_suspected === 'challenged'
+          ? 'She holds up a matching spool of scarlet silk between slender fingers, no longer troubling to hide her poised grace.'
+          : 'Her crooked stoop seems almost mocking now, as if she wears the beggar’s shawl like a court masque.';
+        return 'Stormlight flickers across the stone arches as the crone appears a third time at dusk. ' + note + ' She sets a single crimson wax-sealed envelope upon your oak armrest—still warm, perfumed unmistakably with cloves, rosewater, and fine Florentine ink. "Three times I have knocked in rags, Your Grace," she murmurs, the raspy croak melting unmistakably into velvet. "Men confess everything to a crone they overlook. One last wager before the wool falls—meet me in the candlelight at Compline, and see whose hand has really been moving your court."';
+      },
+      choices: [
+        {
+          label: 'Grant the Midnight Audience — "End This Charade Tonight"',
+          hints: ['+40 Gold', '+6 Loyalty', '-4 Favor', '?The Mask Falls Next'],
+          reaction: 'warn',
+          effects: { gold: 40, loyalty: 6, favor: -4 },
+          setFlag: { key: 'hag_stance', val: 'invited' },
+          queue: { id: 'chain_hag_2_vixen_ally', delayMin: 1, delayMax: 1 },
+          log: 'Agreed to meet the mysterious crone in the candlelit hall at Compline to see who hides beneath the cowl.'
+        },
+        {
+          label: 'Shout for Guards to Tear Off Her Hood on the Spot!',
+          hints: ['+7 Favor', '-5 Loyalty', '?The Mask Falls Next'],
+          reaction: 'bad',
+          effects: { favor: 7, loyalty: -5 },
+          setFlag: { key: 'hag_stance', val: 'scorned' },
+          queue: { id: 'chain_hag_2_vixen_rival', delayMin: 1, delayMax: 1 },
+          log: 'Called the watch to unmask the crone; she tossed scented powder into the torches and vanished, leaving a note promising to meet you at your next banquet.'
+        },
+        {
+          label: 'Take Her Perfumed Letter & Command Her to Return Unmasked',
+          hints: ['+45 Gold', '+4 Morale', '-2 Favor', '?The Mask Falls Next'],
+          reaction: 'neutral',
+          effects: { gold: 45, morale: 4, favor: -2 },
+          setFlag: { key: 'hag_stance', val: 'paid' },
+          queue: { id: 'chain_hag_2_vixen_ally', delayMin: 1, delayMax: 1 },
+          log: 'Accepted the crone’s perfumed letter and commanded her to return without disguise.'
         }
       ]
     },
@@ -2134,13 +2220,17 @@
       id: 'chain_hag_2_vixen_ally',
       role: 'vixen',
       chain: 'hag_vixen',
-      stage: 2,
-      title: 'The Mask Falls in Candlelight (II)',
+      stage: 4,
+      dramaticReveal: 'hag_to_vixen',
+      preludeTitle: 'Compline in the Candlelit Hall',
+      preludeText: 'The great hall empties as the Compline bells fade into the rain. Beside the crackling hearth stands the stooped grey crone one final time—until her crooked spine straightens with sudden grace, slender pale hands rise to the wooden clasp of her ragged cowl, and her raspy whisper melts into silk: "You have weighed the crone thrice, Your Grace. Now look upon whom you truly invited into your hall..."',
+      revealBtnLabel: '✦ Watch the Hood Fall...',
+      title: 'The Mask Falls in Candlelight (IV)',
       text: function (state, courtier) {
         var intro = state.flags.hag_stance === 'paid'
-          ? 'The bent shawl and withered croak are gone. Into your hall glides a breathtaking young woman in oxblood velvet, tossing your own silver penny between slender fingers.'
-          : 'The ragged shawl and crooked back are gone. Into your hall glides a breathtaking young woman in oxblood velvet, tapping your royal safe-conduct seal against her lips.';
-        return intro + ' "Did you truly think me a toothless ditch-witch, Your Grace?" purrs ' + courtier.name + ', smiling like a blade. "Men confess everything to a crone they ignore—and twice as much to a woman they covet. I hold love-letters from your richest baron and a Papal clerk’s gambling debts. Coin rusts; blackmail endures. Shall we deal?"';
+          ? 'The patched wool drops to the flagstones in a whisper of rosewater. Before you stands a breathtaking young woman—lush raven hair tumbling over bare shoulders, smoky emerald eyes gleaming above laced oxblood velvet as she tosses your silver penny between slender fingers.'
+          : 'The patched wool drops to the flagstones in a whisper of rosewater. Before you stands a breathtaking young woman—lush raven hair tumbling over bare shoulders, smoky emerald eyes gleaming above laced oxblood velvet as she taps your royal wax seal against her lips.';
+        return intro + ' "Did you truly think me a toothless ditch-witch, Your Grace?" purrs ' + courtier.name + ', smiling like a drawn blade. "Men confess everything to a crone they ignore—and twice as much to a woman they covet. I hold love-letters from your richest baron and a Papal clerk’s gambling debts. Coin rusts; secrets and desire rule kingdoms. Shall we deal?"';
       },
       choices: [
         {
@@ -2150,7 +2240,7 @@
           effects: { gold: -50, loyalty: 10, favor: -8 },
           memory: { role: 'vixen', key: 'spymaster', val: true },
           setFlag: { key: 'vixen_pact', val: 'spymaster' },
-          queue: { id: 'chain_hag_3_spymaster', delayMin: 2, delayMax: 4 },
+          queue: { id: 'chain_hag_3_spymaster', delayMin: 2, delayMax: 3 },
           log: 'Took the unmasked vixen into your privy confidence as Mistress of Whispers.'
         },
         {
@@ -2159,7 +2249,7 @@
           reaction: 'warn',
           effects: { gold: 140, loyalty: -10, favor: -6 },
           setFlag: { key: 'vixen_pact', val: 'extort' },
-          queue: { id: 'chain_hag_3_trap', delayMin: 2, delayMax: 4 },
+          queue: { id: 'chain_hag_3_trap', delayMin: 2, delayMax: 3 },
           log: 'Used the vixen’s blackmail packets to bleed silver from terrified barons.'
         },
         {
@@ -2168,7 +2258,7 @@
           reaction: 'good',
           effects: { favor: 12, morale: 6, loyalty: -5 },
           setFlag: { key: 'vixen_pact', val: 'expelled' },
-          queue: { id: 'chain_hag_3_vengeance', delayMin: 2, delayMax: 4 },
+          queue: { id: 'chain_hag_3_vengeance', delayMin: 2, delayMax: 3 },
           log: 'Burned the seductive temptress’s blackmail letters and barred her from court.'
         }
       ]
@@ -2177,10 +2267,14 @@
       id: 'chain_hag_2_vixen_rival',
       role: 'vixen',
       chain: 'hag_vixen',
-      stage: 2,
-      title: 'A Familiar Smile at the Banquet (II)',
+      stage: 4,
+      dramaticReveal: 'hag_to_vixen',
+      preludeTitle: 'A Shadow Behind the Banquet Pillars',
+      preludeText: 'Lutes and laughter fill your candlelit banquet when a hunched grey figure slips quietly between the stone pillars—the very crone you drove into the ditch. Before your startled captains can draw steel, she lets her ashwood staff clatter to the tiles, straightens into unmistakable poise, and lifts smooth white fingers to the clasp of her hood: "You should look closer at whom you cast into the mud, Your Grace..."',
+      revealBtnLabel: '✦ Watch the Hood Fall...',
+      title: 'A Familiar Smile at the Banquet (IV)',
       text: function (state, courtier) {
-        return 'At a candlelit banquet, a ravishing raven-haired woman in oxblood velvet leans close and whispers the exact words you snapped at the old hag at the postern gate. "You should look closer at whom you throw into the mud, Your Grace," murmurs ' + courtier.name + '. "Two of your captains already whisper in my bedchamber, and your Bishop would pay dearly for the letters tucked in my bodice. Name my price, or watch them fly."';
+        return 'The grey rags fall away to reveal a ravishing raven-haired beauty in low-cut oxblood velvet and gleaming gold embroidery, a ruby resting at her throat. Half the hall forgets its wine. She leans close enough for cloves and rosewater to stir the candlelight and whispers the exact words you snapped at the postern gate. "Two of your captains already confide in my bedchamber," murmurs ' + courtier.name + ', holding a crimson-sealed packet near her lips, "and your Bishop would pay dearly for the letters tucked in my bodice. Name my price, or watch them fly."';
       },
       choices: [
         {
@@ -2190,7 +2284,7 @@
           effects: { gold: -65, loyalty: 7, favor: -6 },
           memory: { role: 'vixen', key: 'spymaster', val: true },
           setFlag: { key: 'vixen_pact', val: 'spymaster' },
-          queue: { id: 'chain_hag_3_spymaster', delayMin: 2, delayMax: 4 },
+          queue: { id: 'chain_hag_3_spymaster', delayMin: 2, delayMax: 3 },
           log: 'Turned the scorned vixen from blackmailer to court whisper-broker.'
         },
         {
@@ -2199,7 +2293,7 @@
           reaction: 'bad',
           effects: { favor: 9, loyalty: -10, manpower: -4 },
           setFlag: { key: 'vixen_pact', val: 'arrested' },
-          queue: { id: 'chain_hag_3_vengeance', delayMin: 2, delayMax: 4 },
+          queue: { id: 'chain_hag_3_vengeance', delayMin: 2, delayMax: 3 },
           log: 'Ordered the vixen seized at banquet; she vanished through a servant stair while bewitched guards hesitated.'
         },
         {
@@ -2208,7 +2302,7 @@
           reaction: 'warn',
           effects: { gold: 55, loyalty: 8, favor: -8 },
           setFlag: { key: 'vixen_pact', val: 'redirected' },
-          queue: { id: 'chain_hag_3_trap', delayMin: 2, delayMax: 4 },
+          queue: { id: 'chain_hag_3_trap', delayMin: 2, delayMax: 3 },
           log: 'Traded rival border secrets with the vixen to keep her knives aimed outward.'
         }
       ]
@@ -2217,8 +2311,8 @@
       id: 'chain_hag_3_spymaster',
       role: 'vixen',
       chain: 'hag_vixen',
-      stage: 3,
-      title: 'The Velvet Noose (III)',
+      stage: 5,
+      title: 'The Velvet Noose (V)',
       text: function (state, courtier) {
         return courtier.name + ' lays three crimson-sealed packets across your oak desk: rival garrison maps, diverted merchant tolls, and a prelate’s indiscreet vow. Her eyes gleam in the hearthlight. "Half the borderland nobility dances on my thread now, Your Grace. Grant me a tax-free charter over the riverside manor, and every secret in seven provinces stays yours."';
       },
@@ -2244,8 +2338,8 @@
       id: 'chain_hag_3_trap',
       role: 'vixen',
       chain: 'hag_vixen',
-      stage: 3,
-      title: 'The Ledger Turns on Its Master (III)',
+      stage: 5,
+      title: 'The Ledger Turns on Its Master (V)',
       text: function (state, courtier) {
         return courtier.name + ' swirls spiced claret in your own silver cup, dangling a ribbon-tied sheaf of your private orders. "Did you think a hunter never notes the hand holding her leash? Your steward talks freely in the dark, darling. Pay my quiet retainer—or Rome reads every line before Vespers."';
       },
@@ -2270,8 +2364,8 @@
       id: 'chain_hag_3_vengeance',
       role: 'vixen',
       chain: 'hag_vixen',
-      stage: 3,
-      title: 'Perfumed Ashes on the Throne (III)',
+      stage: 5,
+      title: 'Perfumed Ashes on the Throne (V)',
       text: function (state, courtier) {
         return 'A crimson silk ribbon lies pinned to your oak throne by a silver hairpin, scented with nightshade and rosewater. ' + courtier.name + ' is gone like hearth-smoke—yet half your barons received scandalous rumors overnight and the Bishop demands an inquiry into "unholy revels" at your court.';
       },
@@ -3217,9 +3311,9 @@
 
     var shuffled = rng.shuffle(candidates);
 
-    // Give the late-game Hag chain a natural mid-reign arrival cadence once Turn 6+ is reached
+    // Give the late-game Hag chain a reliable mid-reign arrival once Turn 6+ is reached (guaranteed by Turn 9)
     if (state.turn >= 6 && !state.flags['chain_started_hag_vixen'] && BY_ID.chain_hag_1 && !usedIds.chain_hag_1 && selected.length < count) {
-      if (rng.chance(0.32)) {
+      if (state.turn >= 9 || rng.chance(0.45)) {
         selected.push(BY_ID.chain_hag_1);
         usedIds.chain_hag_1 = true;
       }
@@ -3267,7 +3361,9 @@
 
     return selected.map(function (ev) {
       var courtier = state.courtiers[ev.role] || state.courtiers.peasant;
+      var hagCourtier = state.courtiers.hag || courtier;
       var body = typeof ev.text === 'function' ? ev.text(state, courtier) : ev.text;
+      var prelude = typeof ev.preludeText === 'function' ? ev.preludeText(state, hagCourtier) : (ev.preludeText || null);
       return {
         id: ev.id,
         role: ev.role,
@@ -3278,6 +3374,14 @@
         speakerName: courtier.name,
         speakerTitle: courtier.title,
         portrait: courtier.portrait,
+        dramaticReveal: ev.dramaticReveal || null,
+        preludeTitle: ev.preludeTitle || null,
+        preludeText: prelude,
+        revealBtnLabel: ev.revealBtnLabel || null,
+        hagName: hagCourtier.name,
+        hagTitle: hagCourtier.title,
+        hagPortrait: hagCourtier.portrait,
+        revealDone: false,
         text: body,
         choices: ev.choices,
         resolved: false,
