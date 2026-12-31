@@ -47,9 +47,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/corwin.css">
 
-  <!-- Compact URL compression (backward-compatible with existing ?d= share links) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js" defer></script>
-
   <style>
     /* FIRE Calc Workspace Layout */
     .app-shell {
@@ -903,6 +900,51 @@
       color: var(--ink-secondary);
     }
 
+    .shared-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0.7rem 1rem;
+      border-radius: 12px;
+      border: 1px solid var(--border-accent);
+      background: var(--cyan-soft);
+      font-size: 0.78rem;
+      color: var(--ink-primary);
+    }
+
+    .shared-banner.is-visible {
+      display: flex;
+    }
+
+    .shared-banner-msg {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .shared-banner-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .shared-banner-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .shared-banner .btn-secondary {
+      height: 30px;
+      padding: 0 0.65rem;
+      font-size: 0.7rem;
+    }
+
     .disclaimer {
       text-align: center;
       font-size: 0.73rem;
@@ -1269,7 +1311,7 @@
         </button>
 
         <div class="field-grid">
-          <button id="btn-share" type="button" class="btn-secondary">
+          <button id="btn-share" type="button" class="btn-secondary" title="Copies a private #s= hash link (never sent to servers or analytics; safe to bookmark)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
             <span id="txt-share">Share Link</span>
           </button>
@@ -1295,6 +1337,17 @@
         <div class="segmented" role="group" aria-label="Dollar basis">
           <button type="button" id="btn-real" class="seg-btn is-active">Today's $ (Real)</button>
           <button type="button" id="btn-nominal" class="seg-btn">Future $ (Nominal)</button>
+        </div>
+      </div>
+
+      <div id="shared-banner" class="shared-banner" role="status" aria-live="polite">
+        <span class="shared-banner-msg">
+          <span class="shared-banner-dot" aria-hidden="true"></span>
+          <span>Viewing shared / bookmarked scenario — your saved local plan is untouched.</span>
+        </span>
+        <div class="shared-banner-actions">
+          <button id="btn-save-shared" type="button" class="btn-secondary">Save as My Plan</button>
+          <button id="btn-restore-saved" type="button" class="btn-secondary">Load My Saved Plan</button>
         </div>
       </div>
 
@@ -1477,16 +1530,18 @@
         }
       };
 
-      // Backward-compatible short keys matching legacy ?d= LZString format + new keys
+      // Compact delta-encoded hash keys (omits derived withdrawalRate; includes seed when custom)
+      const DEFAULT_SEED = 42069;
       const KEY_MAP = {
         country: 'c', age: 'a', years: 'y', simulations: 's', tfsa: 't', rrsp: 'r', nonreg: 'n',
         cash: 'ch', stockAlloc: 'sa', withdrawalAmount: 'wa', withdrawalRate: 'wr', inflation: 'i',
         flexibleSpending: 'fs', marketReturn: 'mr', marketVariance: 'mv', bondReturn: 'br',
         merFee: 'mf', currentIncome: 'ci', currentIncomeEnd: 'cie', otherIncome: 'oi',
         otherIncomeStart: 'ois', effIncomeTax: 'et', capGainsTax: 'ct',
-        withdrawalOrder: 'wo', spendRule: 'sr', realMode: 'rm'
+        withdrawalOrder: 'wo', spendRule: 'sr', realMode: 'rm', seed: 'sd'
       };
       const REVERSE_KEY_MAP = Object.fromEntries(Object.entries(KEY_MAP).map(([k, v]) => [v, k]));
+      const HASH_SKIP_KEYS = new Set(['withdrawalRate', 'flexibleSpending']);
 
       function makeDefaults(country = 'CA') {
         const reg = REGIONS[country] || REGIONS.CA;
@@ -1555,7 +1610,8 @@
       let showEarliestFail = true;
       let showAccounts = false;
       let activePreset = 'standard';
-      let simSeed = 42069;
+      let simSeed = DEFAULT_SEED;
+      let viewingShared = false;
       let simResults = null;
       let hoverIndex = -1;
 
@@ -2506,16 +2562,145 @@
         renderTable();
       }
 
+      function updateSharedBanner() {
+        const el = document.getElementById('shared-banner');
+        if (el) el.classList.toggle('is-visible', viewingShared);
+      }
+
       function persistState() {
+        if (viewingShared) return;
         try {
-          localStorage.setItem('fireCalcData', JSON.stringify({ params: state, theme }));
+          localStorage.setItem('fireCalcData', JSON.stringify({ params: state, theme, seed: simSeed }));
         } catch (_) {}
+      }
+
+      // Native UTF-8 base64url (zero external libraries, URL-safe, shoulder-surf-safe)
+      function toBase64Url(str) {
+        const bytes = new TextEncoder().encode(str);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function fromBase64Url(b64u) {
+        let b64 = b64u.replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+      }
+
+      // Delta-encode only non-default parameters + custom seed
+      function encodeShareState(obj, seedVal = simSeed) {
+        const defaults = makeDefaults(obj.country || 'CA');
+        const delta = {};
+        if (obj.country && obj.country !== 'CA') delta.c = obj.country;
+        for (const [k, v] of Object.entries(obj)) {
+          if (k === 'country' || HASH_SKIP_KEYS.has(k) || !KEY_MAP[k]) continue;
+          if (v !== defaults[k]) delta[KEY_MAP[k]] = v;
+        }
+        if (seedVal !== DEFAULT_SEED) delta.sd = seedVal;
+        if (Object.keys(delta).length === 0) return '';
+        return toBase64Url(JSON.stringify(delta));
+      }
+
+      function decodeShareState(encoded) {
+        try {
+          if (!encoded) return null;
+          const json = fromBase64Url(encoded);
+          const shortObj = JSON.parse(json);
+          if (!shortObj || typeof shortObj !== 'object') return null;
+          const params = {};
+          let seed = DEFAULT_SEED;
+          for (const [sk, v] of Object.entries(shortObj)) {
+            if (sk === 'sd' && Number.isFinite(Number(v))) {
+              seed = Math.max(1, Math.round(Number(v)));
+              continue;
+            }
+            const fk = REVERSE_KEY_MAP[sk];
+            if (fk && fk !== 'seed') params[fk] = v;
+          }
+          if (params.flexibleSpending === true && !params.spendRule) {
+            params.spendRule = 'skip_down';
+          }
+          delete params.flexibleSpending;
+          return { params, seed };
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function readHashPayload() {
+        const rawHash = (window.location.hash || '').replace(/^#/, '');
+        if (!rawHash) return null;
+        const hp = new URLSearchParams(rawHash);
+        const s = hp.get('s');
+        if (s) return s;
+        return null;
+      }
+
+      function buildShareUrl() {
+        const encoded = encodeShareState(state, simSeed);
+        try {
+          if (window.location.origin !== 'null' && !window.location.protocol.startsWith('blob')) {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('d');
+            url.hash = encoded ? `s=${encoded}` : '';
+            return url.toString();
+          }
+        } catch (_) {}
+        return encoded
+          ? `https://cor.win/firecalc.html#s=${encoded}`
+          : 'https://cor.win/firecalc.html';
+      }
+
+      let hashDebounce = null;
+      function syncUrlHash(immediate = false) {
+        const apply = () => {
+          try {
+            if (window.location.origin === 'null' || window.location.protocol.startsWith('blob')) return;
+            const encoded = encodeShareState(state, simSeed);
+            const url = new URL(window.location.href);
+            url.searchParams.delete('d');
+            url.hash = encoded ? `s=${encoded}` : '';
+            if (url.toString() !== window.location.href) {
+              window.history.replaceState(null, '', url.toString());
+            }
+          } catch (_) {}
+        };
+        if (hashDebounce) clearTimeout(hashDebounce);
+        if (immediate) apply();
+        else hashDebounce = setTimeout(apply, 180);
+      }
+
+      function hydrateStateFromParams(country, partialParams) {
+        const base = makeDefaults(country || 'CA');
+        const merged = { ...base, ...partialParams };
+        const total = merged.tfsa + merged.rrsp + merged.nonreg + merged.cash;
+        if (total > 0 && partialParams.withdrawalRate === undefined) {
+          merged.withdrawalRate = parseFloat(((merged.withdrawalAmount / total) * 100).toFixed(4));
+        }
+        return merged;
+      }
+
+      function readSavedLocal() {
+        try {
+          const raw = localStorage.getItem('fireCalcData');
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return null;
+          return parsed;
+        } catch (_) {
+          return null;
+        }
       }
 
       let simDebounce = null;
       function scheduleUpdate(immediate = false) {
         syncInputsFromState();
         persistState();
+        syncUrlHash(immediate);
         if (simDebounce) clearTimeout(simDebounce);
         if (immediate) {
           runSimulation();
@@ -2531,75 +2716,65 @@
         if (metaTheme) metaTheme.setAttribute('content', theme === 'light' ? '#F4F7FB' : '#0B0F17');
         document.getElementById('icon-sun').style.display = theme === 'dark' ? 'block' : 'none';
         document.getElementById('icon-moon').style.display = theme === 'light' ? 'block' : 'none';
-        persistState();
+        try {
+          const existing = readSavedLocal() || {};
+          localStorage.setItem('fireCalcData', JSON.stringify({ ...existing, theme, params: viewingShared ? existing.params : state, seed: viewingShared ? existing.seed : simSeed }));
+        } catch (_) {}
         if (simResults) renderChart();
       }
 
-      // Share link encoding / decoding (backward-compatible with LZString ?d=)
-      function encodeShareState(obj) {
-        const shortObj = {};
-        for (const [k, v] of Object.entries(obj)) {
-          if (KEY_MAP[k]) shortObj[KEY_MAP[k]] = v;
-        }
-        const json = JSON.stringify(shortObj);
-        if (window.LZString) return LZString.compressToEncodedURIComponent(json);
-        return btoa(unescape(encodeURIComponent(json)));
-      }
-
-      function decodeShareState(encoded) {
-        try {
-          let json = null;
-          if (window.LZString) json = LZString.decompressFromEncodedURIComponent(encoded);
-          if (!json) json = decodeURIComponent(escape(atob(encoded)));
-          const shortObj = JSON.parse(json);
-          const out = {};
-          for (const [sk, v] of Object.entries(shortObj)) {
-            const fk = REVERSE_KEY_MAP[sk];
-            if (fk) out[fk] = v;
-          }
-          // Migrate legacy flexibleSpending boolean -> spendRule
-          if (out.flexibleSpending === true && !out.spendRule) {
-            out.spendRule = 'skip_down';
-          }
-          delete out.flexibleSpending;
-          return out;
-        } catch (_) {
-          return null;
-        }
-      }
-
       function loadInitialState() {
-        let loaded = false;
-        const urlParams = new URLSearchParams(window.location.search);
-        const compressed = urlParams.get('d');
-        if (compressed) {
-          const decoded = decodeShareState(compressed);
+        const saved = readSavedLocal();
+        if (saved && (saved.theme === 'light' || saved.theme === 'dark')) {
+          theme = saved.theme;
+        }
+
+        let loadedFromUrl = false;
+        const hashEncoded = readHashPayload();
+        if (hashEncoded) {
+          const decoded = decodeShareState(hashEncoded);
           if (decoded) {
-            const base = makeDefaults(decoded.country || 'CA');
-            state = { ...base, ...decoded };
+            state = hydrateStateFromParams(decoded.params.country, decoded.params);
+            simSeed = decoded.seed;
             activePreset = null;
-            loaded = true;
+            loadedFromUrl = true;
           }
         }
-        if (!loaded) {
-          try {
-            const raw = localStorage.getItem('fireCalcData');
-            if (raw) {
-              const parsed = JSON.parse(raw);
-              if (parsed.theme === 'light' || parsed.theme === 'dark') {
-                theme = parsed.theme;
-              }
-              if (parsed.params && typeof parsed.params === 'object') {
-                const p = { ...parsed.params };
-                if (p.flexibleSpending === true && !p.spendRule) p.spendRule = 'skip_down';
-                delete p.flexibleSpending;
-                const base = makeDefaults(p.country || 'CA');
-                state = { ...base, ...p };
-                activePreset = null;
-              }
-            }
-          } catch (_) {}
+
+        // Scrub legacy ?d= query param from URL bar if present
+        const urlParams = new URLSearchParams(window.location.search);
+        const legacyD = urlParams.get('d');
+        if (!loadedFromUrl && legacyD) {
+          const decoded = decodeShareState(legacyD);
+          if (decoded) {
+            state = hydrateStateFromParams(decoded.params.country, decoded.params);
+            simSeed = decoded.seed;
+            activePreset = null;
+            loadedFromUrl = true;
+          }
         }
+
+        if (loadedFromUrl) {
+          // Protect user's existing localStorage plan when opening a different shared/bookmarked URL
+          if (saved && saved.params) {
+            const savedState = hydrateStateFromParams(saved.params.country, saved.params);
+            const savedSeed = Number.isFinite(saved.seed) ? saved.seed : DEFAULT_SEED;
+            viewingShared = encodeShareState(savedState, savedSeed) !== encodeShareState(state, simSeed);
+          } else {
+            viewingShared = false;
+          }
+          syncUrlHash(true);
+        } else if (saved && saved.params && typeof saved.params === 'object') {
+          const p = { ...saved.params };
+          if (p.flexibleSpending === true && !p.spendRule) p.spendRule = 'skip_down';
+          delete p.flexibleSpending;
+          state = hydrateStateFromParams(p.country, p);
+          if (Number.isFinite(saved.seed)) simSeed = saved.seed;
+          activePreset = null;
+          viewingShared = false;
+          syncUrlHash(true);
+        }
+        updateSharedBanner();
       }
 
       // Bindings
@@ -2794,6 +2969,7 @@
           state.realMode = true;
           syncInputsFromState();
           persistState();
+          syncUrlHash(true);
           renderOutputs();
         });
         document.getElementById('btn-nominal').addEventListener('click', () => {
@@ -2801,7 +2977,52 @@
           state.realMode = false;
           syncInputsFromState();
           persistState();
+          syncUrlHash(true);
           renderOutputs();
+        });
+
+        // Shared-scenario banner actions
+        document.getElementById('btn-save-shared').addEventListener('click', () => {
+          viewingShared = false;
+          persistState();
+          updateSharedBanner();
+        });
+        document.getElementById('btn-restore-saved').addEventListener('click', () => {
+          const saved = readSavedLocal();
+          viewingShared = false;
+          if (saved && saved.params) {
+            state = hydrateStateFromParams(saved.params.country, saved.params);
+            simSeed = Number.isFinite(saved.seed) ? saved.seed : DEFAULT_SEED;
+            activePreset = null;
+          } else {
+            state = makeDefaults('CA');
+            simSeed = DEFAULT_SEED;
+            activePreset = 'standard';
+          }
+          updateSharedBanner();
+          scheduleUpdate(true);
+        });
+
+        // Live reload when user switches bookmarks or edits #s= in the same tab
+        window.addEventListener('hashchange', () => {
+          const hashEncoded = readHashPayload();
+          if (!hashEncoded) return;
+          const decoded = decodeShareState(hashEncoded);
+          if (!decoded) return;
+          const nextState = hydrateStateFromParams(decoded.params.country, decoded.params);
+          if (encodeShareState(nextState, decoded.seed) === encodeShareState(state, simSeed)) return;
+          state = nextState;
+          simSeed = decoded.seed;
+          activePreset = null;
+          const saved = readSavedLocal();
+          if (saved && saved.params) {
+            const savedState = hydrateStateFromParams(saved.params.country, saved.params);
+            const savedSeed = Number.isFinite(saved.seed) ? saved.seed : DEFAULT_SEED;
+            viewingShared = encodeShareState(savedState, savedSeed) !== encodeShareState(state, simSeed);
+          }
+          updateSharedBanner();
+          syncInputsFromState();
+          runSimulation();
         });
 
         // Chart tabs & overlays
@@ -2835,24 +3056,18 @@
         // CSV Export
         document.getElementById('btn-csv').addEventListener('click', exportCSV);
 
-        // Re-roll seed
+        // Re-roll seed (persists seed & syncs #s= so shared links reproduce the exact draw)
         document.getElementById('btn-reroll').addEventListener('click', () => {
           simSeed = Math.floor(Math.random() * 900000) + 1000;
+          persistState();
+          syncUrlHash(true);
           runSimulation();
         });
 
-        // Share Link (modern Clipboard API with fallback)
+        // Share Link (private #s= hash link via modern Clipboard API with fallback)
         document.getElementById('btn-share').addEventListener('click', async () => {
-          const encoded = encodeShareState(state);
-          let shareUrl = `https://cor.win/firecalc.html?d=${encoded}`;
-          try {
-            if (window.location.origin !== 'null' && !window.location.protocol.startsWith('blob')) {
-              const url = new URL(window.location.href);
-              url.searchParams.set('d', encoded);
-              shareUrl = url.toString();
-              window.history.replaceState({}, '', url);
-            }
-          } catch (_) {}
+          syncUrlHash(true);
+          const shareUrl = buildShareUrl();
 
           let copied = false;
           if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -2876,18 +3091,15 @@
 
         // Reset
         document.getElementById('btn-reset').addEventListener('click', () => {
+          viewingShared = false;
+          updateSharedBanner();
           try { localStorage.removeItem('fireCalcData'); } catch (_) {}
           state = makeDefaults('CA');
           activePreset = 'standard';
-          simSeed = 42069;
-          try {
-            if (window.location.origin !== 'null' && !window.location.protocol.startsWith('blob')) {
-              const url = new URL(window.location.href);
-              url.search = '';
-              window.history.replaceState({}, '', url);
-            }
-          } catch (_) {}
-          scheduleUpdate(true);
+          simSeed = DEFAULT_SEED;
+          syncUrlHash(true);
+          syncInputsFromState();
+          runSimulation();
         });
 
         // Canvas hover interaction
