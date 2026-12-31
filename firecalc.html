@@ -70,18 +70,19 @@
       top: 80px;
       max-height: calc(100vh - 96px);
       overflow-y: auto;
-      padding-right: 4px;
+      padding-right: 6px;
+      padding-bottom: 1.5rem;
     }
 
     /* Cards & Panels */
     .panel {
+      flex-shrink: 0;
       background: var(--bg-surface);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border: 1px solid var(--border-hairline);
       border-radius: 14px;
       box-shadow: var(--shadow-sm);
-      overflow: hidden;
       transition: border-color 0.2s ease, background-color 0.25s ease;
     }
 
@@ -94,6 +95,7 @@
       appearance: none;
       background: transparent;
       border: 0;
+      border-radius: 13px;
       padding: 1rem 1.15rem;
       display: flex;
       align-items: center;
@@ -439,9 +441,50 @@
 
     /* Buttons */
     .sidebar-actions {
+      flex-shrink: 0;
       display: flex;
       flex-direction: column;
       gap: 0.55rem;
+    }
+
+    .share-url-box {
+      display: none;
+      flex-direction: column;
+      gap: 0.35rem;
+      padding: 0.6rem 0.7rem;
+      border-radius: 10px;
+      border: 1px solid var(--border-accent);
+      background: var(--bg-surface);
+    }
+
+    .share-url-box.is-visible {
+      display: flex;
+    }
+
+    .share-url-label {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--cyan-ink);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .share-url-input {
+      width: 100%;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-input);
+      color: var(--ink-primary);
+      padding: 0 0.55rem;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      outline: none;
+    }
+
+    .share-url-input:focus {
+      border-color: var(--cyan);
     }
 
     .btn-primary {
@@ -1320,6 +1363,14 @@
             <span>Reset</span>
           </button>
         </div>
+
+        <div id="share-url-box" class="share-url-box" aria-live="polite">
+          <div class="share-url-label">
+            <span id="share-url-status">Private hash link</span>
+            <span>Never sent to servers</span>
+          </div>
+          <input id="share-url-input" class="share-url-input" type="text" readonly aria-label="Shareable scenario URL">
+        </div>
       </div>
     </aside>
 
@@ -1335,8 +1386,8 @@
         </div>
 
         <div class="segmented" role="group" aria-label="Dollar basis">
-          <button type="button" id="btn-real" class="seg-btn is-active">Today's $ (Real)</button>
-          <button type="button" id="btn-nominal" class="seg-btn">Future $ (Nominal)</button>
+          <button type="button" id="btn-real" data-basis="real" class="seg-btn is-active">Today's $ (Real)</button>
+          <button type="button" id="btn-nominal" data-basis="nominal" class="seg-btn">Future $ (Nominal)</button>
         </div>
       </div>
 
@@ -1364,9 +1415,9 @@
           <span class="kpi-sub" id="kpi-success-sub">-- / -- runs</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">Required for 100%</span>
+          <span class="kpi-label">Target for 100%</span>
           <span class="kpi-val" id="kpi-target">--</span>
-          <span class="kpi-sub">Portfolio needed today</span>
+          <span class="kpi-sub">Needed today</span>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">Median End (P50)</span>
@@ -1374,12 +1425,12 @@
           <span class="kpi-sub kpi-basis-label">Today's dollars</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">Worst Decile (P10)</span>
+          <span class="kpi-label">Worst 10% (P10)</span>
           <span class="kpi-val" id="kpi-p10">--</span>
           <span class="kpi-sub kpi-basis-label">Today's dollars</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">Best Decile (P90)</span>
+          <span class="kpi-label">Best 10% (P90)</span>
           <span class="kpi-val" id="kpi-p90">--</span>
           <span class="kpi-sub kpi-basis-label">Today's dollars</span>
         </div>
@@ -1397,6 +1448,10 @@
               <input id="chk-earliest-fail" type="checkbox" checked>
               <span>Earliest Failure</span>
             </label>
+            <div class="segmented" role="group" aria-label="Chart dollar basis">
+              <button type="button" data-basis="real" class="seg-btn is-active">Today's $</button>
+              <button type="button" data-basis="nominal" class="seg-btn">Future $</button>
+            </div>
             <div class="segmented" role="tablist" aria-label="Chart view">
               <button type="button" role="tab" id="tab-fan" class="seg-btn is-active" aria-selected="true">Monte Carlo Fan</button>
               <button type="button" role="tab" id="tab-accounts" class="seg-btn" aria-selected="false">Account Drawdown</button>
@@ -1432,6 +1487,10 @@
             <p id="table-sub">Every row reconciles: Start + Income − Spend − Est. Tax + Growth = End</p>
           </div>
           <div class="card-controls">
+            <div class="segmented" role="group" aria-label="Table dollar basis">
+              <button type="button" data-basis="real" class="seg-btn is-active">Today's $</button>
+              <button type="button" data-basis="nominal" class="seg-btn">Future $</button>
+            </div>
             <label class="check-pill">
               <input id="chk-show-accounts" type="checkbox">
               <span>Show Accounts</span>
@@ -2549,8 +2608,8 @@
         document.getElementById('inp-spend-rule').value = state.spendRule;
         document.getElementById('inp-withdraw-order').value = state.withdrawalOrder;
 
-        document.getElementById('btn-real').classList.toggle('is-active', state.realMode);
-        document.getElementById('btn-nominal').classList.toggle('is-active', !state.realMode);
+        document.querySelectorAll('[data-basis="real"]').forEach(b => b.classList.toggle('is-active', state.realMode));
+        document.querySelectorAll('[data-basis="nominal"]').forEach(b => b.classList.toggle('is-active', !state.realMode));
 
         renderAllocationBar();
       }
@@ -2592,7 +2651,7 @@
       }
 
       // Delta-encode only non-default parameters + custom seed
-      function encodeShareState(obj, seedVal = simSeed) {
+      function encodeShareState(obj, seedVal = simSeed, forceNonEmpty = false) {
         const defaults = makeDefaults(obj.country || 'CA');
         const delta = {};
         if (obj.country && obj.country !== 'CA') delta.c = obj.country;
@@ -2601,7 +2660,10 @@
           if (v !== defaults[k]) delta[KEY_MAP[k]] = v;
         }
         if (seedVal !== DEFAULT_SEED) delta.sd = seedVal;
-        if (Object.keys(delta).length === 0) return '';
+        if (Object.keys(delta).length === 0) {
+          if (!forceNonEmpty) return '';
+          delta.c = obj.country || 'CA';
+        }
         return toBase64Url(JSON.stringify(delta));
       }
 
@@ -2640,8 +2702,8 @@
         return null;
       }
 
-      function buildShareUrl() {
-        const encoded = encodeShareState(state, simSeed);
+      function buildShareUrl(forceNonEmpty = false) {
+        const encoded = encodeShareState(state, simSeed, forceNonEmpty);
         try {
           if (window.location.origin !== 'null' && !window.location.protocol.startsWith('blob')) {
             const url = new URL(window.location.href);
@@ -2656,16 +2718,21 @@
       }
 
       let hashDebounce = null;
-      function syncUrlHash(immediate = false) {
+      function syncUrlHash(immediate = false, forceNonEmpty = false) {
         const apply = () => {
           try {
             if (window.location.origin === 'null' || window.location.protocol.startsWith('blob')) return;
-            const encoded = encodeShareState(state, simSeed);
+            const encoded = encodeShareState(state, simSeed, forceNonEmpty);
             const url = new URL(window.location.href);
             url.searchParams.delete('d');
             url.hash = encoded ? `s=${encoded}` : '';
             if (url.toString() !== window.location.href) {
               window.history.replaceState(null, '', url.toString());
+            }
+            const sb = document.getElementById('share-url-box');
+            const si = document.getElementById('share-url-input');
+            if (sb && si && sb.classList.contains('is-visible')) {
+              si.value = url.toString();
             }
           } catch (_) {}
         };
@@ -2963,22 +3030,17 @@
           scheduleUpdate(false);
         });
 
-        // Real / Nominal toggle
-        document.getElementById('btn-real').addEventListener('click', () => {
-          if (state.realMode) return;
-          state.realMode = true;
-          syncInputsFromState();
-          persistState();
-          syncUrlHash(true);
-          renderOutputs();
-        });
-        document.getElementById('btn-nominal').addEventListener('click', () => {
-          if (!state.realMode) return;
-          state.realMode = false;
-          syncInputsFromState();
-          persistState();
-          syncUrlHash(true);
-          renderOutputs();
+        // Real / Nominal toggles (synced across header, chart, and table)
+        document.querySelectorAll('[data-basis]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const nextReal = btn.dataset.basis === 'real';
+            if (state.realMode === nextReal) return;
+            state.realMode = nextReal;
+            syncInputsFromState();
+            persistState();
+            syncUrlHash(true);
+            renderOutputs();
+          });
         });
 
         // Shared-scenario banner actions
@@ -3064,35 +3126,70 @@
           runSimulation();
         });
 
-        // Share Link (private #s= hash link via modern Clipboard API with fallback)
-        document.getElementById('btn-share').addEventListener('click', async () => {
-          syncUrlHash(true);
-          const shareUrl = buildShareUrl();
+        // Share Link (always writes explicit #s= hash, verifies real clipboard copy, and reveals selectable URL)
+        const shareBox = document.getElementById('share-url-box');
+        const shareInput = document.getElementById('share-url-input');
+        const shareStatus = document.getElementById('share-url-status');
 
+        shareInput.addEventListener('click', () => {
+          shareInput.select();
+          shareInput.setSelectionRange(0, shareInput.value.length);
+        });
+
+        function copyTextFallback(text) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          ta.style.top = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          let ok = false;
+          try { ok = document.execCommand('copy') === true; } catch (_) {}
+          document.body.removeChild(ta);
+          return ok;
+        }
+
+        document.getElementById('btn-share').addEventListener('click', async () => {
+          syncUrlHash(true, true);
+          const shareUrl = buildShareUrl(true);
+
+          shareInput.value = shareUrl;
+          shareBox.classList.add('is-visible');
+
+          // Try synchronous copy first so user gesture never expires, then verify with Clipboard API if secure
           let copied = false;
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            try { await navigator.clipboard.writeText(shareUrl); copied = true; } catch (_) {}
+          if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+              await navigator.clipboard.writeText(shareUrl);
+              copied = true;
+            } catch (_) {
+              copied = copyTextFallback(shareUrl);
+            }
+          } else {
+            copied = copyTextFallback(shareUrl);
           }
+
           if (!copied) {
-            const ta = document.createElement('textarea');
-            ta.value = shareUrl;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            try { document.execCommand('copy'); copied = true; } catch (_) {}
-            document.body.removeChild(ta);
+            shareInput.focus();
+            shareInput.select();
+            shareInput.setSelectionRange(0, shareUrl.length);
           }
 
           const lbl = document.getElementById('txt-share');
-          lbl.textContent = copied ? 'Copied!' : 'URL Ready';
-          setTimeout(() => { lbl.textContent = 'Share Link'; }, 2000);
+          shareStatus.textContent = copied ? 'Copied to clipboard' : 'Press Ctrl/Cmd+C to copy';
+          lbl.textContent = copied ? 'Copied!' : 'Copy Link';
+          setTimeout(() => { lbl.textContent = 'Share Link'; }, 2200);
         });
 
         // Reset
         document.getElementById('btn-reset').addEventListener('click', () => {
           viewingShared = false;
           updateSharedBanner();
+          shareBox.classList.remove('is-visible');
           try { localStorage.removeItem('fireCalcData'); } catch (_) {}
           state = makeDefaults('CA');
           activePreset = 'standard';
