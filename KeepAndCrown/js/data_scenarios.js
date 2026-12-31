@@ -2107,6 +2107,7 @@
           memory: { role: 'hag', key: 'invited', val: true },
           setFlag: { key: 'hag_stance', val: 'invited' },
           queue: { id: 'chain_hag_1b', delayMin: 1, delayMax: 2 },
+          outcome: 'You press your signet into soft red wax. Before dusk, her whispered tips expose two tax-skimming bailiffs and force a restless baron back into line—yet your clerk swears he saw the bent crone stride down the lane with the swiftness of a hound.',
           log: 'Granted the strange emerald-eyed crone a writ of safe-conduct in exchange for baronial whispers.'
         },
         {
@@ -2117,6 +2118,7 @@
           memory: { role: 'hag', key: 'scorned', val: true },
           setFlag: { key: 'hag_stance', val: 'scorned' },
           queue: { id: 'chain_hag_1b', delayMin: 1, delayMax: 2 },
+          outcome: 'Your guards wrench the wax-sealed bundle from her grip and haul her through the postern mud. Cracking the seals yields 45 Gold in quiet baronial fines—and every parchment reeks of expensive Florentine rosewater rather than ditch-herbs.',
           log: 'Confiscated the hag’s blackmail letters and had the watch throw her from the gate.'
         },
         {
@@ -2126,6 +2128,7 @@
           effects: { gold: -45, favor: 5, morale: 4 },
           setFlag: { key: 'hag_stance', val: 'paid' },
           queue: { id: 'chain_hag_1b', delayMin: 1, delayMax: 2 },
+          outcome: 'She catches your silver pouch without fumbling and lets out a chill, strangely musical laugh beneath her hood. "Keep your silver warm, Your Grace," she murmurs, vanishing into the mist before the gate drops.',
           log: 'Paid the ragged crone silver to leave; she pocketed the coin with a chill, strangely musical laugh.'
         }
       ]
@@ -2152,6 +2155,7 @@
           effects: { gold: 65, loyalty: 5, favor: -4 },
           setFlag: { key: 'hag_suspected', val: 'quiet' },
           queue: { id: 'chain_hag_1c', delayMin: 1, delayMax: 2 },
+          outcome: 'You feign ignorance and collect her dispatches; by noon your reeves intercept a smuggler’s cart worth 65 Gold. As she bows out, her emerald eyes glint—she knows you spotted the crimson silk.',
           log: 'Accepted the crone’s uncanny intelligence while noting the glimpse of crimson silk beneath her rags.'
         },
         {
@@ -2161,6 +2165,7 @@
           effects: { loyalty: 5, favor: 4 },
           setFlag: { key: 'hag_suspected', val: 'challenged' },
           queue: { id: 'chain_hag_1c', delayMin: 1, delayMax: 2 },
+          outcome: 'You lunge across the oak table and catch the hem of her cowl! Your fingertips brush soft, scented raven hair before she spins free with effortless grace—leaving a single thread of oxblood velvet in your palm and a mocking silver laugh echoing down the stair.',
           log: 'Reached for the crone’s hood; she slipped out of grasp with a teasing riddle, leaving a crimson silk thread in your palm.'
         },
         {
@@ -2170,6 +2175,7 @@
           effects: { favor: 8, loyalty: -6 },
           setFlag: { key: 'hag_stance', val: 'scorned' },
           queue: { id: 'chain_hag_1c', delayMin: 1, delayMax: 2 },
+          outcome: 'Your bailiffs rush forward with oak staves, yet the hunched figure vaults the low courtyard balustrade like a tumbler and vanishes into the orchard—leaving the Bishop praising your vigilance while your guards stare in awe.',
           log: 'Ordered the strange crone whipped from the courtyard; your bailiff swore she vaulted the postern wall like a dancer.'
         }
       ]
@@ -2189,29 +2195,32 @@
       choices: [
         {
           label: 'Grant the Midnight Audience — "End This Charade Tonight"',
-          hints: ['+40 Gold', '+6 Loyalty', '-4 Favor', '?The Mask Falls Next'],
+          hints: ['+40 Gold', '+6 Loyalty', '-4 Favor', '✦ Happens Immediately'],
           reaction: 'warn',
           effects: { gold: 40, loyalty: 6, favor: -4 },
           setFlag: { key: 'hag_stance', val: 'invited' },
-          queue: { id: 'chain_hag_2_vixen_ally', delayMin: 1, delayMax: 1 },
+          immediateQueue: 'chain_hag_2_vixen_ally',
+          outcome: 'You dismiss the clerks and order the great hall cleared at Compline. Hours later, the rain drums against the arched glass and the embers burn low—and the hooded figure steps forward into the candlelight.',
           log: 'Agreed to meet the mysterious crone in the candlelit hall at Compline to see who hides beneath the cowl.'
         },
         {
           label: 'Shout for Guards to Tear Off Her Hood on the Spot!',
-          hints: ['+7 Favor', '-5 Loyalty', '?The Mask Falls Next'],
+          hints: ['+7 Favor', '-5 Loyalty', '✦ Happens Immediately'],
           reaction: 'bad',
           effects: { favor: 7, loyalty: -5 },
           setFlag: { key: 'hag_stance', val: 'scorned' },
-          queue: { id: 'chain_hag_2_vixen_rival', delayMin: 1, delayMax: 1 },
-          log: 'Called the watch to unmask the crone; she tossed scented powder into the torches and vanished, leaving a note promising to meet you at your next banquet.'
+          immediateQueue: 'chain_hag_2_vixen_rival',
+          outcome: 'Steel whispers from scabbards as your captains rush the dais—yet instead of fleeing, the hunched crone drops her ashwood staff with a ringing clatter and halts dead in the torchlight.',
+          log: 'Called the watch to unmask the crone on the spot in the torchlit hall.'
         },
         {
           label: 'Take Her Perfumed Letter & Command Her to Return Unmasked',
-          hints: ['+45 Gold', '+4 Morale', '-2 Favor', '?The Mask Falls Next'],
+          hints: ['+45 Gold', '+4 Morale', '-2 Favor', '?Unmasks Next Season'],
           reaction: 'neutral',
           effects: { gold: 45, morale: 4, favor: -2 },
           setFlag: { key: 'hag_stance', val: 'paid' },
           queue: { id: 'chain_hag_2_vixen_ally', delayMin: 1, delayMax: 1 },
+          outcome: 'You break her crimson wax seal right there—inside lies a promissory note worth 45 Gold and a single line in graceful italic script: "Next season, by candlelight, without the wool."',
           log: 'Accepted the crone’s perfumed letter and commanded her to return without disguise.'
         }
       ]
@@ -2241,6 +2250,7 @@
           memory: { role: 'vixen', key: 'spymaster', val: true },
           setFlag: { key: 'vixen_pact', val: 'spymaster' },
           queue: { id: 'chain_hag_3_spymaster', delayMin: 2, delayMax: 3 },
+          outcome: 'She tucks your silver retainer neatly into her bodice and seals the pact with a velvet curtsey. Before dawn, two wavering barons hastily send fresh pledges of fealty—while the Bishop’s spies mutter darkly of your midnight guest.',
           log: 'Took the unmasked vixen into your privy confidence as Mistress of Whispers.'
         },
         {
@@ -2250,6 +2260,7 @@
           effects: { gold: 140, loyalty: -10, favor: -6 },
           setFlag: { key: 'vixen_pact', val: 'extort' },
           queue: { id: 'chain_hag_3_trap', delayMin: 2, delayMax: 3 },
+          outcome: 'Before the wax cools on her blackmail packets, three pale-faced nobles rush heavy chests of silver to your treasury—glaring murderously at your throne as they depart.',
           log: 'Used the vixen’s blackmail packets to bleed silver from terrified barons.'
         },
         {
@@ -2259,6 +2270,7 @@
           effects: { favor: 12, morale: 6, loyalty: -5 },
           setFlag: { key: 'vixen_pact', val: 'expelled' },
           queue: { id: 'chain_hag_3_vengeance', delayMin: 2, delayMax: 3 },
+          outcome: 'You hurl her perfumed sheaf into the hearth fire. She watches the flames with cool amusement, blows a mocking kiss from the doorway, and slips into the rain—leaving the clergy singing your praises.',
           log: 'Burned the seductive temptress’s blackmail letters and barred her from court.'
         }
       ]
@@ -2269,12 +2281,12 @@
       chain: 'hag_vixen',
       stage: 4,
       dramaticReveal: 'hag_to_vixen',
-      preludeTitle: 'A Shadow Behind the Banquet Pillars',
-      preludeText: 'Lutes and laughter fill your candlelit banquet when a hunched grey figure slips quietly between the stone pillars—the very crone you drove into the ditch. Before your startled captains can draw steel, she lets her ashwood staff clatter to the tiles, straightens into unmistakable poise, and lifts smooth white fingers to the clasp of her hood: "You should look closer at whom you cast into the mud, Your Grace..."',
+      preludeTitle: 'Steel Drawn in the Torchlight',
+      preludeText: 'Your captains fan out with naked swords around the stooped grey figure, yet she does not flinch. Instead she lets her ashwood staff clatter across the flagstones, straightens into sudden unmistakable poise, and lifts smooth white fingers to the clasp of her hood: "Put up your iron, boys—and you, Your Grace, look closer at whom you tried to cast into the mud..."',
       revealBtnLabel: '✦ Watch the Hood Fall...',
-      title: 'A Familiar Smile at the Banquet (IV)',
+      title: 'The Mask Falls Before Your Guard (IV)',
       text: function (state, courtier) {
-        return 'The grey rags fall away to reveal a ravishing raven-haired beauty in low-cut oxblood velvet and gleaming gold embroidery, a ruby resting at her throat. Half the hall forgets its wine. She leans close enough for cloves and rosewater to stir the candlelight and whispers the exact words you snapped at the postern gate. "Two of your captains already confide in my bedchamber," murmurs ' + courtier.name + ', holding a crimson-sealed packet near her lips, "and your Bishop would pay dearly for the letters tucked in my bodice. Name my price, or watch them fly."';
+        return 'The grey rags fall away to reveal a ravishing raven-haired beauty in low-cut oxblood velvet and gleaming gold embroidery, a ruby resting at her throat. Two of your startled captains lower their blades without even realizing it. She steps fearlessly into the torchlight, smelling of cloves and rosewater, and holds a crimson-sealed packet near her lips. "Two of your own officers already confide in my bedchamber," murmurs ' + courtier.name + ', "and your Bishop would pay dearly for the letters tucked in my bodice. Name my price right now, Your Grace—or watch them fly."';
       },
       choices: [
         {
@@ -2285,16 +2297,18 @@
           memory: { role: 'vixen', key: 'spymaster', val: true },
           setFlag: { key: 'vixen_pact', val: 'spymaster' },
           queue: { id: 'chain_hag_3_spymaster', delayMin: 2, delayMax: 3 },
+          outcome: 'You wave your stunned guards back and toss her a velvet purse. She smiles like a cat in cream, slips the sealed letters back into her bodice, and takes a seat among your councillors as if she had ruled the hall for years.',
           log: 'Turned the scorned vixen from blackmailer to court whisper-broker.'
         },
         {
-          label: 'Signal the Guard to Arrest Her on the Spot',
+          label: 'Order Your Captains to Seize Her Anyway!',
           hints: ['+9 Favor', '-10 Loyalty', '-4 Manpower', '?Chain Continues'],
           reaction: 'bad',
           effects: { favor: 9, loyalty: -10, manpower: -4 },
           setFlag: { key: 'vixen_pact', val: 'arrested' },
           queue: { id: 'chain_hag_3_vengeance', delayMin: 2, delayMax: 3 },
-          log: 'Ordered the vixen seized at banquet; she vanished through a servant stair while bewitched guards hesitated.'
+          outcome: 'Your guards hesitate a heartbeat too long—bewitched by her emerald gaze—and she flings spiced ash into the torches, vanishing up the servant stair while four humiliated watchmen desert before morning.',
+          log: 'Ordered the vixen seized in the hall; she vanished through a servant stair while bewitched guards hesitated.'
         },
         {
           label: 'Feed Her Rival Lords’ Secrets to Redirect Her Bite',
@@ -2303,6 +2317,7 @@
           effects: { gold: 55, loyalty: 8, favor: -8 },
           setFlag: { key: 'vixen_pact', val: 'redirected' },
           queue: { id: 'chain_hag_3_trap', delayMin: 2, delayMax: 3 },
+          outcome: 'You trade her two rival barons’ customs ciphers on the spot. Her eyes sparkle with ruthless delight—she pockets the ciphers, drops 55 Gold in seized hush-coin on your table, and glides into the night.',
           log: 'Traded rival border secrets with the vixen to keep her knives aimed outward.'
         }
       ]
@@ -2323,6 +2338,7 @@
           reaction: 'good',
           effects: { gold: 145, manpower: 14, loyalty: 10, favor: -8 },
           memory: { role: 'vixen', key: 'patron', val: true },
+          outcome: 'You stamp her riverside charter in royal wax. Within days, diverted merchant tolls pour 145 Gold into your chest and fourteen eager border-scouts swear into your garrison.',
           log: 'Endowed the Lady of Whispers with a riverside manor; intelligence and diverted coin flooded the crown.'
         },
         {
@@ -2330,6 +2346,7 @@
           hints: ['+85 Gold', '+15 Favor', '-12 Loyalty', '-5 Morale'],
           reaction: 'bad',
           effects: { gold: 85, favor: 15, loyalty: -12, morale: -5 },
+          outcome: 'You pocket her intelligence and summon the Bishop’s bailiffs—yet by dawn her iron fetters lie unlocked on the cellar floor with a single rose petal resting inside.',
           log: 'Seized the vixen’s intelligence and denounced her to the Church—though she slipped her irons before dawn.'
         }
       ]
@@ -2349,6 +2366,7 @@
           hints: ['-110 Gold', '+8 Loyalty', '+4 Favor'],
           reaction: 'warn',
           effects: { gold: -110, loyalty: 8, favor: 4 },
+          outcome: 'You count out 110 Gold in cold silence. She feeds the incriminating sheets into the candle flame one by one, kisses the rim of your silver cup, and departs satisfied.',
           log: 'Paid 110 Gold to silence the vixen’s blackmail before it reached Rome.'
         },
         {
@@ -2356,6 +2374,7 @@
           hints: ['-14 Favor', '-10 Loyalty', '+45 Gold'],
           reaction: 'bad',
           effects: { favor: -14, loyalty: -10, gold: 45 },
+          outcome: 'You refuse a single penny. By Vespers, venomous copies are nailed to the cathedral door—rattling both your barons and the Papal legate, though you seize 45 Gold she left stashed in her lodgings.',
           log: 'Refused the vixen’s blackmail; venomous letters rattled both barons and Rome.'
         }
       ]
@@ -2375,6 +2394,7 @@
           hints: ['-55 Gold', '-5 Favor', '-4 Loyalty'],
           reaction: 'warn',
           effects: { gold: -55, favor: -5, loyalty: -4 },
+          outcome: 'Candles, alms, and discreet purses hush the loudest gossips before sunset, containing the damage to a bruised treasury and stiffened clergy.',
           log: 'Spent coin and penance to smother the scorned vixen’s parting scandal.'
         },
         {
@@ -2382,6 +2402,7 @@
           hints: ['-10 Favor', '+8 Manpower', '+4 Loyalty'],
           reaction: 'neutral',
           effects: { favor: -10, manpower: 8, loyalty: 4 },
+          outcome: 'You toss her ribbon into the hearth with a dry laugh and muster eight fresh men-at-arms; your barons respect your nerve even as the Bishop frowns.',
           log: 'Weathered the vixen’s parting sting with steel nerves and tighter sentries.'
         }
       ]
@@ -2404,6 +2425,7 @@
           hints: ['+90 Gold', '+10 Manpower', '+8 Loyalty', '-10 Favor', 'Weakens Rival'],
           reaction: 'warn',
           effects: { gold: 90, manpower: 10, loyalty: 8, favor: -10, weakenRival: 10 },
+          outcome: 'The candles burn down to wax pools in a breathless, clove-scented night. At dawn she is already gone—leaving the brass cipher-key on your pillow and a rival’s border patrol completely exposed, while scandalized monks whisper in the cloister.',
           log: 'Spent a scandalous candlelit night with the Lady of Whispers; woke with rival ciphers while tongues wagged in the cloister.'
         },
         {
@@ -2411,6 +2433,7 @@
           hints: ['-45 Gold', '+8 Manpower', 'Weakens Rival'],
           reaction: 'good',
           effects: { gold: -45, manpower: 8, weakenRival: 8 },
+          outcome: 'You slide 45 Gold across the oak table without leaving your chair. She laughs softly, drops the brass key into your palm, and praises your iron self-control as your scouts immediately exploit the rival’s codes.',
           log: 'Resisted the vixen’s midnight charms and purchased the rival marshal’s cipher cleanly.'
         },
         {
@@ -2418,6 +2441,7 @@
           hints: ['+11 Favor', '+4 Morale', '-4 Loyalty'],
           reaction: 'good',
           effects: { favor: 11, morale: 4, loyalty: -4 },
+          outcome: 'You throw the oak door wide and bid her leave. Word of your iron virtue reaches the Bishop by morning mass, earning warm praise from the pulpit.',
           log: 'Turned the temptress from your solar; the Bishop praised your monastic restraint.'
         }
       ]
@@ -2436,6 +2460,7 @@
           hints: ['+130 Gold', '-7 Favor'],
           reaction: 'warn',
           effects: { gold: 130, favor: -7 },
+          outcome: 'A sweating abbey steward delivers 130 Gold in unmarked silver before Vespers to retrieve the parchment, though rumors of royal extortion soon reach the diocese.',
           log: 'Quietly ransomed the Abbot’s scandalous love-verses for 130 Gold.'
         },
         {
@@ -2443,6 +2468,7 @@
           hints: ['+14 Favor', '+4 Loyalty'],
           reaction: 'good',
           effects: { favor: 14, loyalty: 4 },
+          outcome: 'The Papal legate turns crimson reading the verses and immediately commends your zeal for monastic discipline in a sealed dispatch to Rome.',
           log: 'Delivered proof of monastic scandal to Rome; the Curia commended your zeal.'
         },
         {
@@ -2450,6 +2476,7 @@
           hints: ['+6 Favor', '+6 Morale'],
           reaction: 'good',
           effects: { favor: 6, morale: 6 },
+          outcome: 'The bad Latin curls to ash in the hearth. The relieved Abbot blesses your granaries and preaches loyalty across three parishes.',
           log: 'Tossed the Abbot’s foolish verses into the hearth fire.'
         }
       ]
@@ -2468,6 +2495,7 @@
           hints: ['-40 Gold', 'Weakens Rival (-16 Gar)', '+6 Loyalty'],
           reaction: 'good',
           effects: { gold: -40, weakenRival: 16, loyalty: 6 },
+          outcome: 'Your raiders slip through the unguarded postern that very night, spiking equipment and scattering sixteen enemy men-at-arms before the alarm bell can even ring!',
           log: 'Used the vixen’s bedchamber intelligence to cripple a bordering rival’s garrison.'
         },
         {
@@ -2475,6 +2503,7 @@
           hints: ['+105 Gold', '-4 Favor'],
           reaction: 'neutral',
           effects: { gold: 105, favor: -4 },
+          outcome: 'Border wool-runners eagerly pay 105 Gold in silver groats for the patrol schedule and run three tax-free caravans past your rival’s nose.',
           log: 'Sold the rival patrol routes to border wool-runners for silver.'
         }
       ]
@@ -2493,6 +2522,7 @@
           hints: ['-45 Gold', '-15 Food', '+14 Loyalty', '-8 Favor'],
           reaction: 'warn',
           effects: { gold: -45, food: -15, loyalty: 14, favor: -8 },
+          outcome: 'Masked nobles drink deep and speak far too freely in the alcoves. By cockcrow she hands you a leather notebook that keeps half the baronage bowing low.',
           log: 'The vixen’s velvet masquerade left half the baronage bound by quiet secrets.'
         },
         {
@@ -2500,6 +2530,7 @@
           hints: ['-30 Gold', '+6 Loyalty', '+6 Morale', '+4 Favor'],
           reaction: 'good',
           effects: { gold: -30, loyalty: 6, morale: 6, favor: 4 },
+          outcome: 'Torches blaze brightly all night with roasted venison and honest minstrels; lords, townsfolk, and clergy alike toast your open-handed court.',
           log: 'Turned the vixen’s scheme into an open royal banquet.'
         }
       ]
@@ -2518,6 +2549,7 @@
           hints: ['+125 Gold', '-6 Favor', '-4 Morale'],
           reaction: 'warn',
           effects: { gold: 125, favor: -6, morale: -4 },
+          outcome: 'Pale and trembling, the Florentine factor delivers 125 Gold in gleaming florins before nightfall to buy her silence.',
           log: 'The vixen squeezed 125 Gold in quiet florins from a cornered Florentine factor.'
         },
         {
@@ -2525,6 +2557,7 @@
           hints: ['+70 Gold', '+24 Timber', '+4 Loyalty'],
           reaction: 'good',
           effects: { gold: 70, timber: 24, loyalty: 4 },
+          outcome: 'Lombard wagons roll into your bailey before dusk laden with 24 carts of seasoned oak timber and 70 Gold in rebated guild dues.',
           log: 'Used the vixen’s leverage to extract silver and seasoned oak from Lombard factors.'
         }
       ]
@@ -3360,40 +3393,58 @@
     }
 
     return selected.map(function (ev) {
-      var courtier = state.courtiers[ev.role] || state.courtiers.peasant;
-      var hagCourtier = state.courtiers.hag || courtier;
-      var body = typeof ev.text === 'function' ? ev.text(state, courtier) : ev.text;
-      var prelude = typeof ev.preludeText === 'function' ? ev.preludeText(state, hagCourtier) : (ev.preludeText || null);
-      return {
-        id: ev.id,
-        role: ev.role,
-        title: ev.title,
-        folklore: !!ev.folklore,
-        chain: ev.chain || null,
-        stage: ev.stage || 1,
-        speakerName: courtier.name,
-        speakerTitle: courtier.title,
-        portrait: courtier.portrait,
-        dramaticReveal: ev.dramaticReveal || null,
-        preludeTitle: ev.preludeTitle || null,
-        preludeText: prelude,
-        revealBtnLabel: ev.revealBtnLabel || null,
-        hagName: hagCourtier.name,
-        hagTitle: hagCourtier.title,
-        hagPortrait: hagCourtier.portrait,
-        revealDone: false,
-        text: body,
-        choices: ev.choices,
-        resolved: false,
-        chosenIndex: -1
-      };
+      return buildPetition(state, ev);
     });
+  }
+
+  function buildPetition(state, ev) {
+    var courtier = state.courtiers[ev.role] || state.courtiers.peasant;
+    var hagCourtier = state.courtiers.hag || courtier;
+    var body = typeof ev.text === 'function' ? ev.text(state, courtier) : ev.text;
+    var prelude = typeof ev.preludeText === 'function' ? ev.preludeText(state, hagCourtier) : (ev.preludeText || null);
+    return {
+      id: ev.id,
+      role: ev.role,
+      title: ev.title,
+      folklore: !!ev.folklore,
+      chain: ev.chain || null,
+      stage: ev.stage || 1,
+      speakerName: courtier.name,
+      speakerTitle: courtier.title,
+      portrait: courtier.portrait,
+      dramaticReveal: ev.dramaticReveal || null,
+      preludeTitle: ev.preludeTitle || null,
+      preludeText: prelude,
+      revealBtnLabel: ev.revealBtnLabel || null,
+      hagName: hagCourtier.name,
+      hagTitle: hagCourtier.title,
+      hagPortrait: hagCourtier.portrait,
+      revealDone: false,
+      text: body,
+      choices: ev.choices,
+      resolved: false,
+      chosenIndex: -1
+    };
+  }
+
+  function buildPetitionById(state, id) {
+    var ev = BY_ID[id];
+    if (!ev) return null;
+    state.recentEventIds.push(ev.id);
+    if (ev.chain) {
+      state.flags['chain_started_' + ev.chain] = true;
+    }
+    if (ev.role === 'vixen') {
+      state.flags.vixen_unmasked = true;
+    }
+    return buildPetition(state, ev);
   }
 
   KC.Scenarios = {
     HISTORICAL_POOL: HISTORICAL_POOL,
     FOLKLORE_POOL: FOLKLORE_POOL,
     BY_ID: BY_ID,
-    drawSeasonPetitions: drawSeasonPetitions
+    drawSeasonPetitions: drawSeasonPetitions,
+    buildPetitionById: buildPetitionById
   };
 })(window);

@@ -16,7 +16,7 @@
   <link rel="preload" as="image" href="./assets/portrait_captain.png">
   <link rel="preload" as="image" href="./assets/portrait_stranger.png">
   <link rel="preload" as="image" href="./assets/portrait_hag.png">
-  <link rel="preload" as="image" href="./assets/portrait_vixen.png?v=3">
+  <link rel="preload" as="image" href="./assets/portrait_vixen.png?v=4">
   <link rel="preload" as="image" href="./assets/tiles/grass.png">
   <link rel="preload" as="image" href="./assets/tiles/grass_alt.png">
   <link rel="preload" as="image" href="./assets/tiles/scaffolding.png">
@@ -30,15 +30,15 @@
   <link rel="preload" as="image" href="./assets/tiles/barracks.png">
   <link rel="preload" as="image" href="./assets/tiles/rubble.png">
   <link rel="preload" as="image" href="./assets/tiles/keep_1.png">
-  <link rel="stylesheet" href="./style.css?v=3">
-  <script src="./js/rng.js?v=3" defer></script>
-  <script src="./js/audio.js?v=3" defer></script>
-  <script src="./js/data_world.js?v=3" defer></script>
-  <script src="./js/data_scenarios.js?v=3" defer></script>
-  <script src="./js/castle.js?v=3" defer></script>
-  <script src="./js/state.js?v=3" defer></script>
-  <script src="./js/game.js?v=3" defer></script>
-  <script src="./js/ui.js?v=3" defer></script>
+  <link rel="stylesheet" href="./style.css?v=4">
+  <script src="./js/rng.js?v=4" defer></script>
+  <script src="./js/audio.js?v=4" defer></script>
+  <script src="./js/data_world.js?v=4" defer></script>
+  <script src="./js/data_scenarios.js?v=4" defer></script>
+  <script src="./js/castle.js?v=4" defer></script>
+  <script src="./js/state.js?v=4" defer></script>
+  <script src="./js/game.js?v=4" defer></script>
+  <script src="./js/ui.js?v=4" defer></script>
 </head>
 <body>
   <!-- TITLE SCREEN -->
@@ -461,6 +461,20 @@
       </div>
       <div class="modal-foot">
         <button type="button" class="btn btn-primary" data-close-modal>Back to the Realm</button>
+      </div>
+    </div>
+
+    <!-- PORTRAIT LIGHTBOX MODAL -->
+    <div id="modal-portrait" class="modal-card portrait-modal hidden">
+      <div class="modal-head">
+        <h2 id="portrait-modal-name">Petitioner</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body portrait-modal-body">
+        <div class="portrait-modal-frame">
+          <img id="portrait-modal-img" src="" alt="" class="pixel-art">
+        </div>
+        <p id="portrait-modal-role" class="portrait-modal-role"></p>
       </div>
     </div>
 

@@ -14,14 +14,14 @@
   // Battle report multi-beat state
   var battleReportState = null;
 
+  // Currently displayed immediate petition outcome index (-1 when viewing active petition)
+  var outcomePetitionIndex = -1;
+
   // Secret access trackers
   var keyBuffer = '';
-  var SECRET_WORD = 'quicksilver';
-  var rivetSeq = [];
-  var rivetStartTs = 0;
-  var rivetArmedUntil = 0;
-  var RIVET_TARGET = ['tl', 'br', 'tr', 'bl'];
-  var crownPressTimer = null;
+  var SECRET_WORDS = ['gold', 'quicksilver'];
+  var crownTapCount = 0;
+  var crownTapStartTs = 0;
 
   function $(id) { return document.getElementById(id); }
 
@@ -65,6 +65,20 @@
     if (target) target.classList.remove('hidden');
   }
 
+  function openPortraitModal(src, name, role) {
+    var img = $('portrait-modal-img');
+    var nameEl = $('portrait-modal-name');
+    var roleEl = $('portrait-modal-role');
+    if (img) {
+      img.src = src;
+      img.alt = name || 'Portrait';
+    }
+    if (nameEl) nameEl.textContent = name || 'Petitioner';
+    if (roleEl) roleEl.textContent = role || '';
+    KC.Audio.play('parchment');
+    openModal('modal-portrait');
+  }
+
   function closeModals() {
     var state = KC.Game.getState();
     // Do not allow Esc to dismiss an unresolved real siege (drills can always be closed)
@@ -96,13 +110,15 @@
 
   function switchTab(tabName) {
     if (['court', 'castle', 'map', 'log'].indexOf(tabName) === -1) return;
+    stopRevealFx();
     KC.Audio.play('parchment');
     syncTabDom(tabName);
     renderAll();
   }
 
   function resetUiForReign() {
-    typedKey = null; stopTypewriter();
+    typedKey = null; stopTypewriter(); stopRevealFx();
+    outcomePetitionIndex = -1;
     selectedTool = 'wall';
     selectedProvinceId = 1;
     invasionCommitPct = 75;
@@ -290,7 +306,8 @@
 
     // Petition pips
     var pipsHtml = state.petitions.map(function (p, idx) {
-      var cls = 'pip-btn' + (idx === state.activePetitionIndex ? ' active' : '') + (p.resolved ? ' done' : '');
+      var isActive = outcomePetitionIndex >= 0 ? (idx === outcomePetitionIndex) : (idx === state.activePetitionIndex);
+      var cls = 'pip-btn' + (isActive ? ' active' : '') + (p.resolved ? ' done' : '');
       return '<button type="button" class="' + cls + '" data-pip="' + idx + '">' +
         'Petition ' + (idx + 1) + (p.resolved ? ' ✓' : '') +
       '</button>';
@@ -298,13 +315,20 @@
     $('petition-pips').innerHTML = pipsHtml;
     $('petition-pips').querySelectorAll('[data-pip]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        state.activePetitionIndex = Number(btn.getAttribute('data-pip'));
+        var idx = Number(btn.getAttribute('data-pip'));
+        outcomePetitionIndex = -1;
+        state.activePetitionIndex = idx;
         KC.Audio.play('parchment');
         renderCourt(state);
       });
     });
 
     var allDone = KC.Game.allPetitionsResolved(state);
+    var outcomePet = (outcomePetitionIndex >= 0 && state.petitions[outcomePetitionIndex] && state.petitions[outcomePetitionIndex].resolved)
+      ? state.petitions[outcomePetitionIndex]
+      : null;
+    if (!outcomePet) outcomePetitionIndex = -1;
+
     var pet = state.petitions[state.activePetitionIndex] || state.petitions[0];
     var content = $('court-content');
     var excommNotice = state.papal.excommunicated
@@ -317,7 +341,48 @@
         '</div>'
       : '';
 
-    if (allDone && pet && pet.resolved) {
+    if (outcomePet) {
+      var reactCls = outcomePet.reaction === 'good' ? ' react-good' : (outcomePet.reaction === 'warn' ? ' react-warn' : (outcomePet.reaction === 'bad' ? ' react-bad' : ''));
+      var oAura = (outcomePet.dramaticReveal === 'hag_to_vixen' && outcomePet.revealDone) ? ' vixen-aura' : '';
+      var deltaChipsHtml = formatOutcomeDeltasHtml(outcomePet.appliedDeltas);
+      var contLabel = outcomePet.hasImmediateNext
+        ? '✦ Continue to Immediate Scene → (Space)'
+        : (allDone ? 'Finish Petitions → (Space)' : 'Next Petition → (Space)');
+      var oText = outcomePet.outcomeText || 'Your decree is sealed.';
+
+      content.innerHTML = excommNotice +
+        '<article class="petition-card outcome-card" id="active-petition-card">' +
+          '<div class="portrait-frame">' +
+            '<div class="portrait-img-box portrait-clickable' + reactCls + oAura + '" id="active-portrait-box" role="button" tabindex="0" title="Click to view larger portrait">' +
+              '<img id="active-portrait-img" src="' + esc(portraitSrc(outcomePet.portrait)) + '" alt="' + esc(outcomePet.speakerTitle) + '" class="pixel-art">' +
+            '</div>' +
+            '<div><div class="speaker-name" id="active-speaker-name">' + esc(outcomePet.speakerName) + '</div><div class="speaker-role" id="active-speaker-role">' + esc(outcomePet.speakerTitle) + '</div></div>' +
+          '</div>' +
+          '<div class="petition-body-col">' +
+            '<div class="petition-header-row"><h3 class="petition-title">' + esc(outcomePet.title) + '</h3><span class="tag-pill outcome-pill">✓ Decreed</span></div>' +
+            (outcomePet.chosenLabel ? '<div class="outcome-decree"><strong>Your Decree:</strong> ' + esc(outcomePet.chosenLabel) + '</div>' : '') +
+            '<p class="petition-text">' + esc(oText) + '</p>' +
+            (deltaChipsHtml ? '<div class="outcome-deltas">' + deltaChipsHtml + '</div>' : '') +
+            '<div class="outcome-foot">' +
+              '<button type="button" class="btn ' + (outcomePet.hasImmediateNext ? 'btn-reveal-drama' : 'btn-gold') + '" id="btn-outcome-continue">' + esc(contLabel) + '</button>' +
+            '</div>' +
+          '</div>' +
+        '</article>';
+
+      bindPortraitZoom();
+      var oKey = String(state.year) + ':' + state.seasonIndex + ':' + outcomePetitionIndex + ':' + outcomePet.id + ':outcome';
+      startTypewriter(content.querySelector('.petition-text'), oText, oKey, false);
+
+      var contBtn = $('btn-outcome-continue');
+      if (contBtn) {
+        contBtn.addEventListener('click', function () {
+          stopTypewriter();
+          outcomePetitionIndex = -1;
+          KC.Audio.play('parchment');
+          renderCourt(state);
+        });
+      }
+    } else if (allDone && pet && pet.resolved) {
       content.innerHTML = excommNotice +
         '<div class="court-done-card">' +
           '<h3 class="petition-title">The Hall Falls Quiet</h3>' +
@@ -340,7 +405,7 @@
           var cls = 'hint-chip';
           if (h.indexOf('+') === 0) cls += ' pos';
           else if (h.indexOf('-') === 0) cls += ' neg';
-          else if (h.indexOf('?') === 0) cls += ' myst';
+          else if (h.indexOf('?') === 0 || h.indexOf('✦') === 0) cls += ' myst';
           return '<span class="' + cls + '">' + esc(h) + '</span>';
         }).join('');
         var chosenCls = pet.resolved && pet.chosenIndex === ci ? ' chosen' : '';
@@ -365,8 +430,7 @@
       var shownRole = pendingReveal ? (pet.hagTitle || 'The Hag of the Causeway') : pet.speakerTitle;
       var shownTitle = pendingReveal ? (pet.preludeTitle || 'Beneath the Hood') : pet.title;
       var shownText = pendingReveal ? (pet.preludeText || pet.text) : pet.text;
-      var portraitBoxCls = 'portrait-img-box' + (wasUnveiled ? ' vixen-aura' : '');
-      var ribbonHtml = wasUnveiled ? '<span class="unmasked-ribbon">★ UNMASKED ★</span>' : '';
+      var portraitBoxCls = 'portrait-img-box portrait-clickable' + (wasUnveiled ? ' vixen-aura' : '');
 
       var actionHtml = pendingReveal
         ? '<div class="reveal-action-wrap">' +
@@ -378,11 +442,10 @@
       content.innerHTML = excommNotice +
         '<article class="' + cardCls + '" id="active-petition-card">' +
           '<div class="portrait-frame">' +
-            '<div class="' + portraitBoxCls + '" id="active-portrait-box">' +
+            '<div class="' + portraitBoxCls + '" id="active-portrait-box" role="button" tabindex="0" title="Click to view larger portrait">' +
               '<img id="active-portrait-img" src="' + esc(shownPortrait) + '" alt="' + esc(shownRole) + '" class="pixel-art">' +
               '<div class="reveal-veil" aria-hidden="true"></div>' +
               '<div class="reveal-sparks" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>' +
-              ribbonHtml +
             '</div>' +
             '<div><div class="speaker-name" id="active-speaker-name">' + esc(shownName) + '</div><div class="speaker-role" id="active-speaker-role">' + esc(shownRole) + '</div></div>' +
           '</div>' +
@@ -393,6 +456,7 @@
           '</div>' +
         '</article>';
 
+      bindPortraitZoom();
       var tKey = String(state.year) + ':' + state.seasonIndex + ':' + state.activePetitionIndex + ':' + pet.id + (pendingReveal ? ':prelude' : ':main');
       startTypewriter(content.querySelector('.petition-text'), shownText, tKey, pet.resolved);
 
@@ -438,9 +502,49 @@
     }
   }
 
+  function formatOutcomeDeltasHtml(applied) {
+    if (!applied) return '';
+    var labels = {
+      gold: 'Gold', food: 'Food', stone: 'Stone', timber: 'Timber',
+      manpower: 'Manpower', morale: 'Morale', loyalty: 'Loyalty',
+      favor: 'Papal Favor', masonryBoost: 'Masonry'
+    };
+    var chips = [];
+    Object.keys(labels).forEach(function (k) {
+      var val = applied[k];
+      if (!val) return;
+      var cls = val > 0 ? 'pos' : 'neg';
+      chips.push('<span class="outcome-chip ' + cls + '">' + (val > 0 ? '+' : '') + val + ' ' + labels[k] + '</span>');
+    });
+    if (applied.rivalWeakened) {
+      chips.push('<span class="outcome-chip pos">⚔ ' + esc(applied.rivalWeakened) + '</span>');
+    }
+    return chips.join('');
+  }
+
+  function bindPortraitZoom() {
+    var box = $('active-portrait-box');
+    if (!box) return;
+    var openZoom = function (e) {
+      if (e) e.stopPropagation();
+      var img = $('active-portrait-img');
+      var nameEl = $('active-speaker-name');
+      var roleEl = $('active-speaker-role');
+      if (!img) return;
+      openPortraitModal(img.getAttribute('src'), nameEl ? nameEl.textContent : '', roleEl ? roleEl.textContent : '');
+    };
+    box.addEventListener('click', openZoom);
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openZoom(e);
+      }
+    });
+  }
+
   function portraitSrc(path) {
     if (!path) return './assets/portrait_peasant.png';
-    if (path.indexOf('portrait_vixen.png') !== -1 && path.indexOf('?') === -1) return path + '?v=3';
+    if (path.indexOf('portrait_vixen.png') !== -1 && path.indexOf('?') === -1) return path + '?v=4';
     return path;
   }
 
@@ -493,12 +597,6 @@
       }
       if (box) {
         box.classList.add('vixen-aura');
-        if (!box.querySelector('.unmasked-ribbon')) {
-          var rib = document.createElement('span');
-          rib.className = 'unmasked-ribbon';
-          rib.textContent = '★ UNMASKED ★';
-          box.appendChild(rib);
-        }
       }
       if (card) {
         card.classList.remove('reveal-suspense');
@@ -510,6 +608,8 @@
       if (nameEl) { nameEl.textContent = pet.speakerName; nameEl.classList.add('name-unveiled'); }
       if (roleEl) { roleEl.textContent = pet.speakerTitle; roleEl.classList.add('name-unveiled'); }
       if (titleEl) { titleEl.textContent = pet.title; }
+      var revealTag = card ? card.querySelector('.reveal-tag') : null;
+      if (revealTag) revealTag.textContent = '★ Unmasked';
 
       var slot = $('petition-action-slot');
       if (slot) {
@@ -552,7 +652,7 @@
     function finish() { stopTypewriter(); el.textContent = text; el.classList.remove('typing'); }
     el.addEventListener('click', finish);
     var card = el.closest('.petition-card');
-    if (card) card.addEventListener('click', function (e) { if (!e.target.closest('.choice-btn') && !e.target.closest('#btn-trigger-reveal')) finish(); });
+    if (card) card.addEventListener('click', function (e) { if (!e.target.closest('.choice-btn') && !e.target.closest('#btn-trigger-reveal') && !e.target.closest('#btn-outcome-continue') && !e.target.closest('#active-portrait-box')) finish(); });
     el.textContent = '';
     typeTimer = setInterval(function () {
       i += step;
@@ -589,6 +689,7 @@
     }
 
     global.setTimeout(function () {
+      outcomePetitionIndex = pIdx;
       KC.Game.choosePetition(pIdx, cIdx);
     }, 180);
   }
@@ -1253,6 +1354,9 @@
   }
 
   function handleEndSeason() {
+    outcomePetitionIndex = -1;
+    stopTypewriter();
+    stopRevealFx();
     KC.Audio.unlock();
     var res = KC.Game.endSeason();
     if (!res.ok) {
@@ -1289,52 +1393,33 @@
       var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
       if (e.key && e.key.length === 1) {
-        keyBuffer = (keyBuffer + e.key.toLowerCase()).slice(-SECRET_WORD.length);
-        if (keyBuffer === SECRET_WORD && KC.Game.getState()) {
+        keyBuffer = (keyBuffer + e.key.toLowerCase()).slice(-16);
+        var matched = SECRET_WORDS.some(function (w) {
+          return keyBuffer.slice(-w.length) === w;
+        });
+        if (matched && KC.Game.getState()) {
           keyBuffer = '';
           openForbiddenModal();
         }
       }
     });
 
-    document.querySelectorAll('.frame-rivet').forEach(function (rivet) {
-      rivet.addEventListener('pointerdown', function () {
-        var now = Date.now();
-        var id = rivet.getAttribute('data-rivet');
-        if (!rivetSeq.length || (now - rivetStartTs) > 6000) {
-          rivetSeq = [];
-          rivetStartTs = now;
-        }
-        rivetSeq.push(id);
-        if (rivetSeq.length === RIVET_TARGET.length) {
-          var ok = RIVET_TARGET.every(function (v, idx) { return rivetSeq[idx] === v; });
-          rivetSeq = [];
-          if (ok && (now - rivetStartTs) <= 6000) {
-            rivetArmedUntil = now + 8000;
-          }
-        }
-      });
-    });
-
     var crest = $('crown-crest');
     if (crest) {
-      var startHold = function () {
-        if (Date.now() > rivetArmedUntil) return;
-        clearTimeout(crownPressTimer);
-        crownPressTimer = global.setTimeout(function () {
-          if (Date.now() <= rivetArmedUntil + 2500 && KC.Game.getState()) {
-            rivetArmedUntil = 0;
-            openForbiddenModal();
-          }
-        }, 2000);
-      };
-      var cancelHold = function () {
-        clearTimeout(crownPressTimer);
-      };
-      crest.addEventListener('pointerdown', startHold);
-      crest.addEventListener('pointerup', cancelHold);
-      crest.addEventListener('pointerleave', cancelHold);
-      crest.addEventListener('pointercancel', cancelHold);
+      crest.addEventListener('click', function () {
+        var now = Date.now();
+        if (!crownTapCount || (now - crownTapStartTs) > 3500) {
+          crownTapCount = 1;
+          crownTapStartTs = now;
+        } else {
+          crownTapCount += 1;
+        }
+        if (crownTapCount >= 5 && KC.Game.getState()) {
+          crownTapCount = 0;
+          crownTapStartTs = 0;
+          openForbiddenModal();
+        }
+      });
     }
 
     document.querySelectorAll('[data-cheat]').forEach(function (btn) {
@@ -1531,7 +1616,7 @@
           advanceBattleModal();
           return;
         }
-        if (!$('modal-summary').classList.contains('hidden')) {
+        if (!$('modal-summary').classList.contains('hidden') || ($('modal-portrait') && !$('modal-portrait').classList.contains('hidden'))) {
           e.preventDefault();
           closeModals();
           return;
@@ -1541,6 +1626,12 @@
       if (isModalOpen() || $('game-shell').classList.contains('hidden')) return;
 
       if ((e.key === ' ' || e.key === 'Enter') && activeTab === 'court') {
+        var outBtn = $('btn-outcome-continue');
+        if (outBtn) {
+          e.preventDefault();
+          outBtn.click();
+          return;
+        }
         var revBtn = $('btn-trigger-reveal');
         if (revBtn && !revBtn.disabled) {
           e.preventDefault();
@@ -1555,6 +1646,7 @@
       else if (k === 'e') switchTab('map');
       else if (k === 'r') switchTab('log');
       else if ((k === '1' || k === '2' || k === '3') && activeTab === 'court') {
+        if (outcomePetitionIndex >= 0) return;
         var st = KC.Game.getState();
         var activePet = st && st.petitions[st.activePetitionIndex];
         if (activePet && !activePet.resolved && !(activePet.dramaticReveal && !activePet.revealDone) && !revealInProgress) {

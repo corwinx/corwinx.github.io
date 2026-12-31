@@ -139,6 +139,7 @@
         var drop = Math.min(Math.max(0, t.garrison - 8), Math.round(deltas.weakenRival));
         if (drop > 0) {
           t.garrison -= drop;
+          applied.rivalWeakened = t.name + ' (-' + drop + ' Gar)';
           KC.State.addChronicle(state, 'intrigue', t.lordName + '’s garrison in ' + t.name + ' fell by ' + drop + ' men.');
         }
       }
@@ -285,8 +286,13 @@
     var rng = getRng(state);
     pet.resolved = true;
     pet.chosenIndex = choiceIndex;
+    pet.chosenLabel = choice.label;
+    pet.reaction = choice.reaction || 'neutral';
 
     var applied = applyDeltas(state, choice.effects);
+    pet.appliedDeltas = applied;
+    pet.outcomeText = (typeof choice.outcome === 'function' ? choice.outcome(state) : choice.outcome) || choice.log || 'Your royal decree is sealed and carried out immediately.';
+    pet.hasImmediateNext = false;
 
     if (choice.memory && state.courtiers[choice.memory.role]) {
       state.courtiers[choice.memory.role].memory[choice.memory.key] = choice.memory.val;
@@ -294,7 +300,13 @@
     if (choice.setFlag) {
       state.flags[choice.setFlag.key] = choice.setFlag.val;
     }
-    if (choice.queue && choice.queue.id) {
+    if (choice.immediateQueue && KC.Scenarios.buildPetitionById) {
+      var nextPet = KC.Scenarios.buildPetitionById(state, choice.immediateQueue);
+      if (nextPet) {
+        state.petitions.splice(petitionIndex + 1, 0, nextPet);
+        pet.hasImmediateNext = true;
+      }
+    } else if (choice.queue && choice.queue.id) {
       var delay = rng.int(choice.queue.delayMin || 2, choice.queue.delayMax || 4);
       state.delayedQueue.push({
         id: choice.queue.id,
@@ -307,12 +319,16 @@
       KC.State.addChronicle(state, pet.folklore ? 'folklore' : 'court', choice.log);
     }
 
-    // Advance activePetitionIndex to next unresolved
+    // Advance activePetitionIndex to next unresolved (immediate follow-up takes priority right after current)
     var nextIdx = -1;
-    for (var i = 0; i < state.petitions.length; i++) {
-      if (!state.petitions[i].resolved) {
-        nextIdx = i;
-        break;
+    if (pet.hasImmediateNext && state.petitions[petitionIndex + 1] && !state.petitions[petitionIndex + 1].resolved) {
+      nextIdx = petitionIndex + 1;
+    } else {
+      for (var i = 0; i < state.petitions.length; i++) {
+        if (!state.petitions[i].resolved) {
+          nextIdx = i;
+          break;
+        }
       }
     }
     state.activePetitionIndex = nextIdx === -1 ? state.petitions.length - 1 : nextIdx;

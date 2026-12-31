@@ -2257,26 +2257,16 @@ html, body {
   box-shadow: 0 0 0 3px var(--gold-lt), 0 0 22px rgba(212, 62, 86, 0.82), 0 6px 18px rgba(0, 0, 0, 0.7);
 }
 
-.unmasked-ribbon {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 6;
-  text-align: center;
-  font-family: var(--font-pixel);
-  font-size: 0.88rem;
-  letter-spacing: 0.1em;
-  padding: 0.1rem 0.2rem;
-  color: #fff1be;
-  background: linear-gradient(90deg, rgba(84, 12, 22, 0.94), rgba(145, 24, 42, 0.96), rgba(84, 12, 22, 0.94));
-  border-top: 1px solid var(--gold-lt);
-  animation: kcRibbonPop 0.45s ease-out;
+.portrait-img-box.portrait-clickable {
+  cursor: zoom-in;
+  transition: transform 0.14s ease, box-shadow 0.16s ease;
 }
 
-@keyframes kcRibbonPop {
-  from { transform: translateY(100%); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
+.portrait-img-box.portrait-clickable:hover,
+.portrait-img-box.portrait-clickable:focus-visible {
+  transform: scale(1.03);
+  box-shadow: 0 0 0 3px var(--gold-lt), 0 0 18px rgba(236, 198, 96, 0.75);
+  outline: none;
 }
 
 .name-unveiled {
@@ -2312,14 +2302,118 @@ html, body {
   100% { opacity: 0; }
 }
 
+/* ================= PORTRAIT LIGHTBOX MODAL ================= */
+.portrait-modal {
+  width: min(440px, 94vw);
+  background: radial-gradient(circle at 50% 15%, #2b1e1c, #140f12 85%);
+  color: var(--parchment-lt);
+  border: 3px solid var(--gold-dk);
+  box-shadow: 0 0 0 2px #140f12, 0 20px 48px rgba(0, 0, 0, 0.92);
+}
+
+.portrait-modal .modal-head {
+  background: rgba(0, 0, 0, 0.35);
+  border-bottom-color: rgba(212, 168, 67, 0.35);
+}
+
+.portrait-modal .modal-head h2 {
+  color: var(--gold-lt);
+}
+
+.portrait-modal .modal-close {
+  color: var(--parchment-lt);
+}
+
+.portrait-modal-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 1rem;
+  text-align: center;
+}
+
+.portrait-modal-frame {
+  width: min(360px, 78vw);
+  height: min(360px, 78vw);
+  border: 4px solid var(--gold-dk);
+  box-shadow: 0 0 0 3px #1c1415, 0 10px 28px rgba(0, 0, 0, 0.85);
+  background: #141016;
+  overflow: hidden;
+}
+
+.portrait-modal-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.portrait-modal-role {
+  margin: 0;
+  font-style: italic;
+  color: #dbc6a4;
+  font-size: 1rem;
+}
+
+/* ================= IMMEDIATE OUTCOME CARD ================= */
+.outcome-pill {
+  background: #2f5a2e;
+  color: #e9f8dd;
+  border-color: #6ca85a;
+}
+
+.outcome-decree {
+  font-size: 0.92rem;
+  color: var(--oak-dk);
+  background: rgba(92, 58, 33, 0.11);
+  border-left: 3px solid var(--oxblood);
+  padding: 0.3rem 0.55rem;
+  border-radius: 2px;
+}
+
+.outcome-deltas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+  margin-top: 0.15rem;
+}
+
+.outcome-chip {
+  font-family: var(--font-pixel);
+  font-size: 1rem;
+  padding: 0.08rem 0.48rem;
+  border-radius: 3px;
+  border: 1px solid rgba(45, 29, 17, 0.4);
+  background: rgba(255, 250, 236, 0.72);
+}
+
+.outcome-chip.pos {
+  color: #1f5e24;
+  border-color: #5b9a52;
+  background: rgba(214, 242, 206, 0.85);
+}
+
+.outcome-chip.neg {
+  color: #8a1d24;
+  border-color: #b84a50;
+  background: rgba(249, 218, 218, 0.85);
+}
+
+.outcome-foot {
+  margin-top: 0.35rem;
+  display: flex;
+  justify-content: flex-start;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .btn-reveal-drama,
   .portrait-img-box.reveal-morphing,
   .portrait-img-box.reveal-morphing .reveal-veil,
   .portrait-img-box.reveal-morphing .reveal-sparks span,
-  .unmasked-ribbon,
   .choices-list.reveal-choices-in {
     animation: none !important;
   }
 }
+
 
