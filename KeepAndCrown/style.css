@@ -2094,3 +2094,6 @@ html, body {
   gap: 0.45rem;
 }
 
+
+.petition-text.typing::after { content: '✒'; margin-left: 2px; opacity: .7; animation: kcQuill .5s steps(2) infinite; }
+@keyframes kcQuill { 50% { opacity: 0; } }

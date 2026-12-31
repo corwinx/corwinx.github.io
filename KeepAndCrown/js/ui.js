@@ -102,6 +102,7 @@
   }
 
   function resetUiForReign() {
+    typedKey = null; stopTypewriter();
     selectedTool = 'wall';
     selectedProvinceId = 1;
     invasionCommitPct = 75;
@@ -363,6 +364,8 @@
           '</div>' +
         '</article>';
 
+      startTypewriter(content.querySelector('.petition-text'), pet.text, String(state.year) + ':' + state.seasonIndex + ':' + state.activePetitionIndex + ':' + pet.title, pet.resolved);
+
       content.querySelectorAll('[data-choice]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var ci = Number(btn.getAttribute('data-choice'));
@@ -396,7 +399,31 @@
     }
   }
 
+  var typeTimer = null;
+  var typedKey = null;
+  function stopTypewriter() { if (typeTimer) { clearInterval(typeTimer); typeTimer = null; } }
+  function startTypewriter(el, text, key, resolved) {
+    stopTypewriter();
+    if (!el) return;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (resolved || reduce || typedKey === key) { el.textContent = text; return; }
+    typedKey = key;
+    var i = 0, step = 2;
+    el.classList.add('typing');
+    function finish() { stopTypewriter(); el.textContent = text; el.classList.remove('typing'); }
+    el.addEventListener('click', finish);
+    var card = el.closest('.petition-card');
+    if (card) card.addEventListener('click', function (e) { if (!e.target.closest('.choice-btn')) finish(); });
+    el.textContent = '';
+    typeTimer = setInterval(function () {
+      i += step;
+      if (i >= text.length) { finish(); return; }
+      el.textContent = text.slice(0, i);
+    }, 12);
+  }
+
   function triggerPetitionChoice(pIdx, cIdx) {
+    stopTypewriter();
     KC.Audio.unlock();
     var state = KC.Game.getState();
     if (!state) return;
