@@ -1,684 +1,2951 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Corwin's FIRE Calc</title>
-  
-  <meta name="description" content="A Financial Independence, Retire Early (FIRE) calculator. Plan your retirement with Monte Carlo simulations, government pension integration, and custom portfolio allocations.">
+  <title>FIRE Calc — cor.win</title>
+
+  <meta name="description" content="A Financial Independence, Retire Early (FIRE) calculator with tax-aware account drawdown, Monte Carlo percentile projections, inflation-adjusted real/nominal toggles, and government pension integration.">
   <meta name="keywords" content="FIRE calculator, retirement, Monte Carlo simulation, early retirement, financial independence, CPP, OAS, Social Security, TFSA, Roth IRA, RRSP, 401k">
   <meta name="author" content="Corwin">
   <link rel="canonical" href="https://cor.win/firecalc.html">
   <meta name="theme-color" content="#0B0F17">
+
+  <!-- Favicons & Manifest -->
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
 
-  <meta property="og:title" content="Corwin's FIRE Calc">
-  <meta property="og:description" content="Plan your early retirement with this advanced Monte Carlo simulation tool. Account for tax-advantaged accounts and inflation.">
+  <!-- Open Graph / Social -->
+  <meta property="og:title" content="FIRE Calc — cor.win">
+  <meta property="og:description" content="Tax-aware Monte Carlo FIRE simulator with real/nominal projections, account drawdown modeling, and flexible spending rules.">
   <meta property="og:url" content="https://cor.win/firecalc.html">
   <meta property="og:type" content="website">
-  
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Corwin's FIRE Calc">
-  <meta name="twitter:description" content="Plan your early retirement with this advanced Monte Carlo simulation tool.">
+  <meta property="og:image" content="https://cor.win/favicon-512x512.png">
 
-  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="FIRE Calc — cor.win">
+  <meta name="twitter:description" content="Tax-aware Monte Carlo FIRE simulator with real/nominal projections and account drawdown modeling.">
+  <meta name="twitter:image" content="https://cor.win/favicon-512x512.png">
+
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-PSFX8040QX"></script>
   <script>
-      tailwind.config = {
-          darkMode: 'class',
-          theme: {
-              extend: {
-                  fontFamily: {
-                      sans: ['Inter', 'sans-serif'],
-                      mono: ['JetBrains Mono', 'monospace'],
-                  },
-                  colors: {
-                      border: "hsl(var(--border))",
-                      input: "hsl(var(--input))",
-                      ring: "hsl(var(--ring))",
-                      background: "hsl(var(--background))",
-                      foreground: "hsl(var(--foreground))",
-                      primary: {
-                          DEFAULT: "hsl(var(--primary))",
-                          foreground: "hsl(var(--primary-foreground))",
-                      },
-                      secondary: {
-                          DEFAULT: "hsl(var(--secondary))",
-                          foreground: "hsl(var(--secondary-foreground))",
-                      },
-                      muted: {
-                          DEFAULT: "hsl(var(--muted))",
-                          foreground: "hsl(var(--muted-foreground))",
-                      },
-                      card: {
-                          DEFAULT: "hsl(var(--card))",
-                          foreground: "hsl(var(--card-foreground))",
-                      },
-                  }
-              }
-          }
-      }
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-PSFX8040QX');
   </script>
 
-  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-  
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Typography & Shared Styles -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/corwin.css">
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+  <!-- Compact URL compression (backward-compatible with existing ?d= share links) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js" defer></script>
 
   <style>
-    body {
-      margin: 0;
-      padding: 0;
-    }
-    .emoji-text {
-      font-family: 'Inter', 'Noto Color Emoji', sans-serif;
-    }
-    .custom-scrollbar::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
-    }
-    .custom-scrollbar::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    .custom-scrollbar::-webkit-scrollbar-thumb {
-      background: hsl(var(--border));
-      border-radius: 4px;
-    }
-    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-      background: hsl(var(--muted-foreground));
+    /* FIRE Calc Workspace Layout */
+    .app-shell {
+      flex: 1 0 auto;
+      width: 100%;
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 1.5rem 1.5rem 2.5rem;
+      display: grid;
+      grid-template-columns: 380px minmax(0, 1fr);
+      gap: 1.5rem;
+      align-items: start;
     }
 
-    /* Cyber Theme Specifics */
-    [data-theme='cyber'] {
-      --font-heading: 'Orbitron', sans-serif;
+    /* Sidebar */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      position: sticky;
+      top: 80px;
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+      padding-right: 4px;
     }
-    [data-theme='cyber'] h1, [data-theme='cyber'] button, [data-theme='cyber'] .font-bold {
-      font-family: 'Orbitron', sans-serif;
-      letter-spacing: 0.05em;
+
+    /* Cards & Panels */
+    .panel {
+      background: var(--bg-surface);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      transition: border-color 0.2s ease, background-color 0.25s ease;
     }
-    [data-theme='cyber'] .rounded-2xl {
-      backdrop-filter: blur(12px);
+
+    .panel:hover {
+      border-color: rgba(148, 163, 184, 0.2);
     }
-    [data-theme='cyber'] .rounded-2xl:hover {
-      box-shadow: 0 0 15px rgba(168, 85, 247, 0.25);
+
+    .panel-toggle {
+      width: 100%;
+      appearance: none;
+      background: transparent;
+      border: 0;
+      padding: 1rem 1.15rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      cursor: pointer;
+      color: var(--ink-primary);
+      text-align: left;
+    }
+
+    .panel-toggle:hover {
+      background: var(--bg-muted);
+    }
+
+    .panel-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-family: var(--font-display);
+      font-size: 0.92rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .panel-title-wrap svg {
+      width: 15px;
+      height: 15px;
+      color: var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .panel-chevron {
+      width: 15px;
+      height: 15px;
+      color: var(--ink-muted);
+      transition: transform 0.22s ease;
+      flex-shrink: 0;
+    }
+
+    .panel.is-collapsed .panel-chevron {
+      transform: rotate(-90deg);
+    }
+
+    .panel-body {
+      padding: 0 1.15rem 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .panel.is-collapsed .panel-body {
+      display: none;
+    }
+
+    /* Form Controls */
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+
+    .field-grid.cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      min-width: 0;
+    }
+
+    .field-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem;
+    }
+
+    .field-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .field-value-badge {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--cyan-ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .input,
+    .select {
+      width: 100%;
+      height: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-input);
+      color: var(--ink-primary);
+      padding: 0 0.7rem;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .select {
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .input:hover,
+    .select:hover {
+      border-color: rgba(148, 163, 184, 0.32);
+    }
+
+    .input:focus,
+    .select:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px var(--cyan-soft);
+    }
+
+    /* Segmented Controls */
+    .segmented {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--bg-muted);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      padding: 0.42rem 0.6rem;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--ink-primary);
+    }
+
+    .seg-btn.is-active {
+      background: var(--bg-surface-solid);
+      color: var(--cyan-ink);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22), inset 0 0 0 1px var(--border-accent);
+    }
+
+    /* Scenario Preset Chips */
+    .preset-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.45rem;
+    }
+
+    .preset-btn {
+      appearance: none;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-muted);
+      color: var(--ink-secondary);
+      border-radius: 8px;
+      padding: 0.45rem 0.6rem;
+      font-size: 0.73rem;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .preset-btn strong {
+      color: var(--ink-primary);
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .preset-btn span {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--ink-muted);
+    }
+
+    .preset-btn:hover {
+      border-color: var(--border-accent);
+      background: var(--cyan-soft);
+    }
+
+    .preset-btn.is-active {
+      border-color: var(--cyan);
+      background: var(--cyan-soft);
+    }
+
+    /* Range Slider */
+    .range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--border-hairline);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid var(--bg-obsidian);
+      box-shadow: 0 0 0 1px var(--cyan);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .range::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    .range::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid var(--bg-obsidian);
+      cursor: pointer;
+    }
+
+    /* Allocation Bar */
+    .alloc-bar {
+      height: 6px;
+      width: 100%;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      background: var(--bg-muted);
+      gap: 2px;
+    }
+
+    .alloc-seg {
+      height: 100%;
+      transition: width 0.25s ease;
+    }
+
+    .alloc-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem 0.9rem;
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      color: var(--ink-muted);
+    }
+
+    .alloc-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .swatch {
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .divider {
+      height: 1px;
+      width: 100%;
+      background: var(--border-subtle);
+    }
+
+    /* Tooltips */
+    .tip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      color: var(--ink-muted);
+      cursor: help;
+      flex-shrink: 0;
+    }
+
+    .tip svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .tip:hover {
+      color: var(--cyan);
+    }
+
+    .tip-box {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+      width: 215px;
+      padding: 0.55rem 0.7rem;
+      border-radius: 8px;
+      background: var(--bg-surface-solid);
+      border: 1px solid var(--border-accent);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      line-height: 1.42;
+      font-weight: 400;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      z-index: 60;
+    }
+
+    .tip:hover .tip-box,
+    .tip:focus-within .tip-box {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Buttons */
+    .sidebar-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: 0;
+      border-radius: 10px;
+      height: 42px;
+      width: 100%;
+      background: var(--cyan);
+      color: #06101B;
+      font-family: var(--font-display);
+      font-size: 0.86rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      transition: opacity 0.18s ease, transform 0.15s ease;
+    }
+
+    [data-theme="light"] .btn-primary {
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.92;
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary svg,
+    .btn-secondary svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      height: 36px;
+      padding: 0 0.75rem;
+      background: var(--bg-surface);
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      white-space: nowrap;
+      transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .btn-secondary:hover {
+      color: var(--ink-primary);
+      border-color: var(--border-accent);
+      background: var(--cyan-soft);
+    }
+
+    /* Main Analytics Area */
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      min-width: 0;
+    }
+
+    .workspace-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .workspace-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .workspace-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.35rem, 2.4vw, 1.75rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    .region-pill {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cyan-ink);
+      background: var(--cyan-soft);
+      border: 1px solid var(--border-accent);
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+    }
+
+    .workspace-sub {
+      font-size: 0.8rem;
+      color: var(--ink-secondary);
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.85rem;
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-hairline);
+      border-radius: 13px;
+      padding: 0.95rem 1rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.3rem;
+      position: relative;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .kpi-card.is-accent::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 14px;
+      right: 14px;
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      opacity: 0.75;
+    }
+
+    .kpi-label {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kpi-val {
+      font-family: var(--font-display);
+      font-size: clamp(1.05rem, 1.55vw, 1.32rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kpi-val.is-cyan { color: var(--cyan-ink); }
+    .kpi-val.is-emerald { color: var(--emerald); }
+    .kpi-val.is-amber { color: var(--amber); }
+    .kpi-val.is-rose { color: var(--rose); }
+
+    .kpi-sub {
+      font-size: 0.7rem;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Chart Panel */
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .card-heading {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .card-heading h2 {
+      font-family: var(--font-display);
+      font-size: 0.96rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .card-heading p {
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+    }
+
+    .card-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .check-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.42rem;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      color: var(--ink-secondary);
+      padding: 0.34rem 0.65rem;
+      border-radius: 7px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-pill input {
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .chart-stage {
+      padding: 1rem 1.25rem 1.15rem;
+    }
+
+    .chart-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 390px;
+    }
+
+    .chart-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      pointer-events: none;
+      background: var(--bg-surface-solid);
+      border: 1px solid var(--border-accent);
+      border-radius: 10px;
+      padding: 0.65rem 0.8rem;
+      min-width: 196px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.38);
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      z-index: 20;
+    }
+
+    .chart-tooltip.is-visible {
+      opacity: 1;
+    }
+
+    .tt-title {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ink-primary);
+      padding-bottom: 0.35rem;
+      margin-bottom: 0.35rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .tt-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.8rem;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      line-height: 1.55;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tt-key {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      color: var(--ink-secondary);
+    }
+
+    .tt-val {
+      color: var(--ink-primary);
+      font-weight: 600;
+    }
+
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem 1.25rem;
+      margin-top: 0.85rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--ink-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.42rem;
+    }
+
+    .legend-line {
+      width: 14px;
+      height: 2.5px;
+      border-radius: 2px;
+    }
+
+    .legend-band {
+      width: 12px;
+      height: 9px;
+      border-radius: 2px;
+    }
+
+    /* Insights Grid */
+    .insights-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+      padding: 1rem 1.25rem 1.25rem;
+    }
+
+    .insight {
+      display: flex;
+      gap: 0.65rem;
+      padding: 0.8rem 0.9rem;
+      border-radius: 10px;
+      border: 1px solid var(--border-hairline);
+      font-size: 0.78rem;
+      line-height: 1.48;
+      color: var(--ink-primary);
+    }
+
+    .insight-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-top: 0.4rem;
+      flex-shrink: 0;
+    }
+
+    .insight.is-success { background: var(--emerald-soft); border-color: rgba(16, 185, 129, 0.28); }
+    .insight.is-success .insight-dot { background: var(--emerald); }
+
+    .insight.is-warning { background: var(--amber-soft); border-color: rgba(245, 158, 11, 0.28); }
+    .insight.is-warning .insight-dot { background: var(--amber); }
+
+    .insight.is-danger { background: var(--rose-soft); border-color: rgba(244, 63, 94, 0.28); }
+    .insight.is-danger .insight-dot { background: var(--rose); }
+
+    .insight.is-info { background: var(--cyan-soft); border-color: var(--border-accent); }
+    .insight.is-info .insight-dot { background: var(--cyan); }
+
+    /* Table */
+    .table-wrap {
+      max-height: 460px;
+      overflow: auto;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.79rem;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .data-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 0.72rem 0.9rem;
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      text-align: right;
+    }
+
+    .data-table thead th:first-child,
+    .data-table thead th:nth-child(2) {
+      text-align: left;
+    }
+
+    .data-table tbody td {
+      padding: 0.62rem 0.9rem;
+      border-bottom: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      color: var(--ink-primary);
+      text-align: right;
+    }
+
+    .data-table tbody td:first-child,
+    .data-table tbody td:nth-child(2) {
+      text-align: left;
+      color: var(--ink-secondary);
+    }
+
+    .data-table tbody tr:hover {
+      background: var(--bg-muted);
+    }
+
+    .data-table tbody tr.is-shortfall {
+      background: var(--rose-soft);
+    }
+
+    .col-spend { color: var(--rose); }
+    .col-income { color: var(--cyan-ink); }
+    .col-tax { color: var(--amber); }
+    .col-growth { color: var(--emerald); }
+    .col-neg { color: var(--rose); }
+    .col-end { font-weight: 600; }
+
+    .acct-col {
+      display: none;
+    }
+
+    .show-accounts .acct-col {
+      display: table-cell;
+      color: var(--ink-secondary);
+    }
+
+    .disclaimer {
+      text-align: center;
+      font-size: 0.73rem;
+      color: var(--ink-muted);
+      line-height: 1.6;
+      padding: 0.4rem 0 0.25rem;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1320px) {
+      .kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 1024px) {
+      .app-shell {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 1.15rem 1rem 2rem;
+      }
+
+      .sidebar {
+        position: static;
+        max-height: none;
+        overflow: visible;
+        padding-right: 0;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .insights-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .chart-canvas-wrap {
+        height: 310px;
+      }
     }
   </style>
 </head>
-<body class="bg-[hsl(var(--background))]">
-  <div id="root"></div>
+<body>
+  <!-- Shared Hexagonal Backdrop -->
+  <div class="backdrop" aria-hidden="true">
+    <div class="backdrop-ambient"></div>
+    <div class="hex-layer hex-base"></div>
+    <div class="hex-layer hex-reactive"></div>
+    <div class="pointer-spotlight"></div>
+  </div>
 
-  <script type="text/babel">
-    const { useState, useEffect, useRef, useMemo } = React;
+  <!-- Shared Navigation -->
+  <header class="site-nav">
+    <nav class="nav-inner is-wide" aria-label="Primary">
+      <a href="/" class="nav-brand" aria-label="cor.win home">
+        <svg class="nav-brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="150 188 724 646" aria-hidden="true">
+          <path class="logo-letter" d="M 342 205 L 166 513 L 342 818 L 642 818 L 601 747 L 382 747 L 246 512 L 382 276 L 601 276 L 642 205 Z"/>
+          <circle class="logo-dot" cx="511.5" cy="511.5" r="51"/>
+          <path class="logo-letter" d="M 687 215 L 647 287 L 776 510 L 733 582 L 692 508 L 636 604 C 655 545 654 475 636 420 L 603 361 L 562 431 C 590 470 598 515 586 555 C 580 572 572 583 562 592 L 633 715 L 691 616 L 705 636 L 647 736 L 687 808 L 857 513 Z"/>
+        </svg>
+        <span class="nav-brand-text">cor<span class="brand-dot">.</span>win</span>
+      </a>
 
-    let baseSeed = 1;
-
-    const THEMES = {
-      zinc: `--background: 240 10% 4%; --foreground: 0 0% 98%; --card: 240 10% 9%; --card-foreground: 0 0% 98%; --primary: 75 100% 50%; --primary-foreground: 240 10% 4%; --muted: 240 4% 16%; --muted-foreground: 240 5% 65%; --border: 240 4% 16%; --ring: 75 100% 50%; --chart-grid: rgba(255,255,255,0.05); --chart-text: #94a3b8; --card-gradient: linear-gradient(135deg, hsl(240 10% 4%) 0%, hsl(75 100% 10%) 100%); --primary-gradient: linear-gradient(135deg, hsl(75 100% 50%) 0%, hsl(75 100% 35%) 100%);`,
-      sage: `--background: 155 10% 6%; --foreground: 155 10% 98%; --card: 155 10% 10%; --card-foreground: 155 10% 98%; --primary: 150 100% 45%; --primary-foreground: 155 20% 10%; --muted: 155 10% 18%; --muted-foreground: 155 10% 65%; --border: 155 10% 18%; --ring: 150 100% 45%; --chart-grid: rgba(255,255,255,0.05); --chart-text: #94a3b8; --card-gradient: linear-gradient(135deg, hsl(155 10% 6%) 0%, hsl(150 100% 10%) 100%); --primary-gradient: linear-gradient(135deg, hsl(150 100% 45%) 0%, hsl(150 100% 30%) 100%);`,
-      light: `--background: 210 40% 98%; --foreground: 240 10% 4%; --card: 0 0% 100%; --card-foreground: 240 10% 4%; --primary: 84 81% 44%; --primary-foreground: 0 0% 100%; --muted: 240 5% 90%; --muted-foreground: 240 4% 46%; --border: 240 6% 85%; --ring: 84 81% 44%; --chart-grid: rgba(0,0,0,0.05); --chart-text: #64748b; --card-gradient: linear-gradient(135deg, hsl(0 0% 100%) 0%, hsl(84 81% 90%) 100%); --primary-gradient: linear-gradient(135deg, hsl(84 81% 44%) 0%, hsl(84 81% 30%) 100%);`,
-      cyber: `--background: 222 47% 11%; --foreground: 210 40% 98%; --card: 217 33% 17% / 0.7; --card-foreground: 210 40% 98%; --primary: 290 100% 60%; --primary-foreground: 0 0% 100%; --muted: 217 33% 25% / 0.5; --muted-foreground: 215 20% 65%; --border: 290 100% 60% / 0.3; --ring: 290 100% 60%; --chart-grid: rgba(168, 85, 247, 0.1); --chart-text: #e2e8f0; --card-gradient: linear-gradient(135deg, rgba(30, 41, 59, 0.6) 0%, rgba(15, 23, 42, 0.8) 100%); --primary-gradient: linear-gradient(90deg, #a855f7, #ec4899);`
-    };
-
-    const LABELS = {
-      CA: { title: "Corwin's FIRE Calc (Canada)", currency: "CAD", locale: "en-CA", symbol: "$", tfsa: "TFSA ($)", tfsaTooltip: "Tax-Free Savings Account", rrsp: "RRSP / LIRA ($)", rrspTooltip: "Tax-deferred retirement plan", nonreg: "Non-Registered ($)", nonregTooltip: "Taxable investments", govPension: "CPP/OAS ($)", govPensionTooltip: "Government benefits in today's dollars", tableNominal: "ALL VALUES NOMINAL CAD" },
-      US: { title: "Corwin's FIRE Calc (USA)", currency: "USD", locale: "en-US", symbol: "$", tfsa: "Roth IRA ($)", tfsaTooltip: "Tax-Free individual retirement account", rrsp: "401(k) / Trad IRA ($)", rrspTooltip: "Tax-deferred retirement plan", nonreg: "Taxable Brokerage ($)", nonregTooltip: "Standard taxable investment account", govPension: "Social Security ($)", govPensionTooltip: "Social Security benefits (in today's dollars)", tableNominal: "ALL VALUES NOMINAL USD" },
-      EU: { title: "Corwin's FIRE Calc (EU)", currency: "EUR", locale: "en-IE", symbol: "€", tfsa: "Tax-Free Savings (€)", tfsaTooltip: "Tax-advantaged savings like ISA or equivalent", rrsp: "Pension Account (€)", rrspTooltip: "Tax-deferred retirement or pension plan", nonreg: "Investment Account (€)", nonregTooltip: "Standard taxable brokerage account", govPension: "State Pension (€)", govPensionTooltip: "National state pension benefits (in today's euros)", tableNominal: "ALL VALUES NOMINAL EUR" }
-    };
-
-    const KEY_MAP = {
-      country: 'c', age: 'a', years: 'y', simulations: 's', tfsa: 't', rrsp: 'r', nonreg: 'n',
-      cash: 'ch', stockAlloc: 'sa', withdrawalAmount: 'wa', withdrawalRate: 'wr', inflation: 'i',
-      flexibleSpending: 'fs', marketReturn: 'mr', marketVariance: 'mv', bondReturn: 'br',
-      merFee: 'mf', currentIncome: 'ci', currentIncomeEnd: 'cie', otherIncome: 'oi',
-      otherIncomeStart: 'ois'
-    };
-
-    const REVERSE_KEY_MAP = Object.fromEntries(Object.entries(KEY_MAP).map(([k, v]) => [v, k]));
-
-    const formatCurrency = (num, currencyCode = 'CAD', localeCode = 'en-CA') => {
-      if (isNaN(num)) return '$0';
-      return new Intl.NumberFormat(localeCode, { style: 'currency', currency: currencyCode, maximumFractionDigits: 0 }).format(num);
-    };
-
-    const parseCurrency = (val) => {
-      const clean = String(val).replace(/[^0-9.]/g, '');
-      return parseFloat(clean) || 0;
-    };
-
-    const getMedian = (values) => {
-      if (!values || values.length === 0) return 0;
-      const sorted = [...values].sort((a, b) => a - b);
-      const half = Math.floor(sorted.length / 2);
-      if (sorted.length % 2) return sorted[half];
-      return (sorted[half - 1] + sorted[half]) / 2.0;
-    };
-
-    const Leaf = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M11 20A7 7 0 0 1 14 6a7 7 0 0 1 7 7v7h-7a7 7 0 0 1-3-10z"></path></svg>;
-    const User = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>;
-    const Coins = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="8" cy="8" r="6"></circle><path d="M18.09 10.37A6 6 0 1 1 10.34 18"></path><path d="M7 6h1v4"></path><path d="m16.71 13.88.7.71-2.82 2.82"></path></svg>;
-    const Sliders = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="4" x2="20" y1="21" y2="14"></line><line x1="4" x2="20" y1="10" y2="3"></line><line x1="12" x2="12" y1="21" y2="14"></line><line x1="12" x2="12" y1="10" y2="3"></line><path d="M8 14h8v-4H8v4z"></path></svg>;
-    const Banknote = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="20" height="12" x="2" y="6" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path></svg>;
-    const Dices = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="12" height="12" x="2" y="10" rx="2" ry="2"></rect><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"></path><path d="M6 18h.01"></path><path d="M10 14h.01"></path><path d="M15 6h.01"></path><path d="M18 9h.01"></path></svg>;
-    const Info = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>;
-    const ChevronDown = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m6 9 6 6 6-6"></path></svg>;
-    const Share2 = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>;
-    const ShieldCheck = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg>;
-    const Link2 = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M9 17H7A5 5 0 0 1 7 7h2"></path><path d="M15 7h2a5 5 0 0 1 0 10h-2"></path><line x1="8" x2="16" y1="12" y2="12"></line></svg>;
-
-    const Tooltip = ({ text }) => (
-      <div className="group relative ml-1 inline-flex items-center">
-        <Info className="h-3 w-3 text-[hsl(var(--primary))/70] cursor-help transition-colors hover:text-[hsl(var(--primary))]" />
-        <div className="pointer-events-none absolute bottom-full right-0 z-50 mb-2 w-56 opacity-0 shadow-xl transition-all group-hover:opacity-100 bg-[hsl(var(--card))] border border-[hsl(var(--primary))/30] text-[hsl(var(--foreground))] text-xs rounded-lg p-3 normal-case font-medium text-left backdrop-blur-sm">
-          {text}
+      <div class="nav-right">
+        <div class="nav-links">
+          <a href="/" class="nav-link">Home</a>
+          <a href="/firecalc.html" class="nav-link is-active" aria-current="page">FIRE Calc</a>
+          <span class="nav-slot" aria-disabled="true" title="Reserved for upcoming projects">Future Projects</span>
         </div>
+
+        <button id="theme-toggle" type="button" class="theme-btn" aria-label="Toggle light or dark theme" title="Toggle Dark / Light mode">
+          <svg id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
       </div>
-    );
+    </nav>
+  </header>
 
-    const CurrencyInput = ({ label, value, onChange, max, tooltip, icon: Icon, currency, locale }) => {
-      const [localVal, setLocalVal] = useState(formatCurrency(value, currency, locale));
-      const [isFocused, setIsFocused] = useState(false);
-      useEffect(() => { if (!isFocused) setLocalVal(formatCurrency(value, currency, locale)); }, [value, isFocused, currency, locale]);
-      const handleFocus = () => { setIsFocused(true); setLocalVal(value === 0 ? '' : Math.round(value).toString()); };
-      const handleChange = (e) => {
-        setLocalVal(e.target.value);
-        let num = parseCurrency(e.target.value);
-        if (!isNaN(num)) { if (max !== undefined && num > max) num = max; onChange(Math.round(num)); }
-      };
-      const handleBlur = () => {
-        setIsFocused(false);
-        let num = Math.round(parseCurrency(localVal));
-        if (max !== undefined && num > max) num = max;
-        onChange(num);
-        setLocalVal(formatCurrency(num, currency, locale));
-      };
-      return (
-        <div className="space-y-1.5 w-full">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-semibold text-[hsl(var(--muted-foreground))] flex items-center gap-1">{Icon && <Icon className="h-3 w-3" />}{label}</label>
-            {tooltip && <Tooltip text={tooltip} />}
+  <!-- Main Workspace -->
+  <div class="app-shell">
+    <!-- Left Parameter Sidebar -->
+    <aside class="sidebar" aria-label="Simulation parameters">
+      <!-- Setup & Presets -->
+      <section class="panel" data-panel="setup">
+        <button type="button" class="panel-toggle" aria-expanded="true">
+          <span class="panel-title-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            Setup &amp; Presets
+          </span>
+          <svg class="panel-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="panel-body">
+          <div class="field">
+            <div class="field-head"><span class="field-label">Region &amp; Currency</span></div>
+            <div class="segmented" role="group" aria-label="Region">
+              <button type="button" class="seg-btn is-active" data-country="CA">CA · CAD</button>
+              <button type="button" class="seg-btn" data-country="US">US · USD</button>
+              <button type="button" class="seg-btn" data-country="EU">EU · EUR</button>
+            </div>
           </div>
-          <input type="text" value={localVal} onChange={handleChange} onFocus={handleFocus} onBlur={handleBlur} onKeyDown={(e) => e.key === 'Enter' && e.target.blur()} className="flex h-10 w-full rounded-xl border border-[hsl(var(--border))] bg-transparent px-3 py-1 text-sm text-[hsl(var(--foreground))] shadow-sm transition-all hover:border-[hsl(var(--primary))/50] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))/50] focus-visible:border-[hsl(var(--primary))]" />
-        </div>
-      );
-    };
 
-    const FormInput = ({ label, value, onChange, tooltip, type = "text", min, max, step, icon: Icon, lazy = false }) => {
-      const [localVal, setLocalVal] = useState(value);
-      const [isFocused, setIsFocused] = useState(false);
-      useEffect(() => { if (!isFocused) setLocalVal(value); }, [value, isFocused]);
-      const handleChange = (e) => {
-        setLocalVal(e.target.value);
-        if (!lazy) { let num = parseFloat(e.target.value); if (!isNaN(num)) onChange(num); }
-      };
-      const handleBlur = () => {
-        setIsFocused(false);
-        let num = parseFloat(localVal);
-        if (isNaN(num)) num = 0;
-        if (min !== undefined && num < min) num = min;
-        if (max !== undefined && num > max) num = max;
-        setLocalVal(num);
-        onChange(num);
-      };
-      return (
-        <div className="space-y-1.5 w-full">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-semibold text-[hsl(var(--muted-foreground))] flex items-center gap-1">{Icon && <Icon className="h-3 w-3" />}{label}</label>
-            {tooltip && <Tooltip text={tooltip} />}
+          <div class="field">
+            <div class="field-head"><span class="field-label">Quick Presets</span></div>
+            <div class="preset-row">
+              <button type="button" class="preset-btn" data-preset="lean">
+                <strong>Lean FIRE</strong>
+                <span>Age 40 · 3.5% spend</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="standard">
+                <strong>Standard FIRE</strong>
+                <span>Age 50 · 4.0% spend</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="coast">
+                <strong>Coast FIRE</strong>
+                <span>Age 38 · +12 yr work</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="fat">
+                <strong>Fat FIRE</strong>
+                <span>Age 52 · $2.5M base</span>
+              </button>
+            </div>
           </div>
-          <input type={type} value={localVal} onChange={handleChange} onFocus={() => setIsFocused(true)} onBlur={handleBlur} onKeyDown={(e) => e.key === 'Enter' && e.target.blur()} min={min} max={max} step={step} className="flex h-10 w-full rounded-xl border border-[hsl(var(--border))] bg-transparent px-3 py-1 text-sm text-[hsl(var(--foreground))] shadow-sm transition-all hover:border-[hsl(var(--primary))/50] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))/50] focus-visible:border-[hsl(var(--primary))]" />
-        </div>
-      );
-    };
 
-    const CollapsibleCard = ({ title, icon: Icon, children, defaultOpen = true, className = '' }) => {
-      const [isOpen, setIsOpen] = useState(defaultOpen);
-      return (
-        <div className={`rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-md transition-colors duration-300 overflow-hidden ${className}`}>
-          <button onClick={() => setIsOpen(!isOpen)} className="w-full flex items-center justify-between p-5 hover:bg-[hsl(var(--muted))/50] transition-colors focus:outline-none">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[hsl(var(--foreground))]">{Icon && <Icon className="h-4 w-4 text-[hsl(var(--primary))]" />}{title}</div>
-            <ChevronDown className={`h-4 w-4 text-[hsl(var(--primary))] transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
-          </button>
-          <div className={`grid transition-all duration-500 ease-in-out ${isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
-            <div className="overflow-hidden">
-              <div className="p-5 pt-0">{children}</div>
+          <div class="field-grid cols-3">
+            <div class="field">
+              <label class="field-label" for="inp-age">Age</label>
+              <input id="inp-age" class="input" type="number" min="18" max="95" step="1">
+            </div>
+            <div class="field">
+              <label class="field-label" for="inp-years">Horizon (yr)</label>
+              <input id="inp-years" class="input" type="number" min="5" max="80" step="1">
+            </div>
+            <div class="field">
+              <label class="field-label" for="inp-sims">Runs</label>
+              <input id="inp-sims" class="input" type="number" min="200" max="3000" step="100">
             </div>
           </div>
         </div>
-      );
-    };
+      </section>
 
-    const StatCard = ({ title, value, subtitle, highlight = false, isGradient = false }) => {
-      const len = String(value).length;
-      const sizeClass = len > 14 ? 'text-sm' : len > 11 ? 'text-base' : len > 8 ? 'text-lg' : 'text-xl';
-      return (
-        <div className={`rounded-2xl border border-[hsl(var(--border))] p-5 shadow-md flex flex-col justify-center transition-colors duration-300 ${isGradient ? 'bg-[image:var(--card-gradient)]' : 'bg-[hsl(var(--card))]'}`}>
-          <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">{title}</div>
-          <div className={`${sizeClass} font-bold tracking-tight truncate ${highlight && !isGradient ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--foreground))]'}`} title={value}>{value}</div>
-          {subtitle && <div className="mt-1 text-xs text-[hsl(var(--muted-foreground))] font-medium">{subtitle}</div>}
+      <!-- Portfolio & Accounts -->
+      <section class="panel" data-panel="assets">
+        <button type="button" class="panel-toggle" aria-expanded="true">
+          <span class="panel-title-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg>
+            <span id="lbl-assets-title">Portfolio (CAD)</span>
+          </span>
+          <svg class="panel-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="panel-body">
+          <div class="field-grid">
+            <div class="field">
+              <div class="field-head">
+                <label class="field-label" for="inp-tfsa" id="lbl-tfsa">TFSA</label>
+                <span class="tip" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="tip-box" id="tip-tfsa">Tax-free growth and tax-free withdrawals.</span></span>
+              </div>
+              <input id="inp-tfsa" class="input" type="text" inputmode="numeric">
+            </div>
+
+            <div class="field">
+              <div class="field-head">
+                <label class="field-label" for="inp-rrsp" id="lbl-rrsp">RRSP / LIRA</label>
+                <span class="tip" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="tip-box" id="tip-rrsp">Tax-deferred; withdrawals grossed up by your effective income tax rate.</span></span>
+              </div>
+              <input id="inp-rrsp" class="input" type="text" inputmode="numeric">
+            </div>
+
+            <div class="field">
+              <div class="field-head">
+                <label class="field-label" for="inp-nonreg" id="lbl-nonreg">Non-Registered</label>
+                <span class="tip" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="tip-box" id="tip-nonreg">Taxable brokerage; capital gains portion taxed at your capital gains rate.</span></span>
+              </div>
+              <input id="inp-nonreg" class="input" type="text" inputmode="numeric">
+            </div>
+
+            <div class="field">
+              <div class="field-head">
+                <label class="field-label" for="inp-cash">Cash / Fixed</label>
+                <span class="tip" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="tip-box">Excluded from equity volatility and MER fees; earns fixed-income rate and withdraws tax-free.</span></span>
+              </div>
+              <input id="inp-cash" class="input" type="text" inputmode="numeric">
+            </div>
+          </div>
+
+          <div class="alloc-bar" aria-hidden="true">
+            <div id="bar-tfsa" class="alloc-seg" style="background: var(--cyan);"></div>
+            <div id="bar-rrsp" class="alloc-seg" style="background: var(--indigo);"></div>
+            <div id="bar-nonreg" class="alloc-seg" style="background: var(--emerald);"></div>
+            <div id="bar-cash" class="alloc-seg" style="background: var(--amber);"></div>
+          </div>
+          <div class="alloc-legend" id="alloc-legend"></div>
+
+          <div class="divider"></div>
+
+          <div class="field">
+            <div class="field-head">
+              <label class="field-label" for="inp-stock-alloc">Invested Equity Mix</label>
+              <span class="field-value-badge" id="val-stock-alloc">60% Stocks / 40% Bonds</span>
+            </div>
+            <input id="inp-stock-alloc" class="range" type="range" min="0" max="100" step="1">
+          </div>
         </div>
-      );
-    };
+      </section>
 
-    const Slider = ({ value, min, max, onChange, label, displayValue }) => (
-      <div className="space-y-2 w-full">
-        {label && <div className="flex justify-between text-xs font-semibold text-[hsl(var(--muted-foreground))]"><span>{label}</span><span className="font-mono text-[hsl(var(--foreground))]">{displayValue || value}</span></div>}
-        <input type="range" min={min} max={max} value={value} onChange={(e) => onChange(parseInt(e.target.value))} className="w-full h-1.5 appearance-none rounded-full bg-[hsl(var(--border))] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[hsl(var(--foreground))] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[hsl(var(--primary))] transition-all" />
+      <!-- Spending, Tax & Market -->
+      <section class="panel" data-panel="assumptions">
+        <button type="button" class="panel-toggle" aria-expanded="true">
+          <span class="panel-title-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="21" y2="14"/><line x1="4" x2="20" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="14"/><line x1="12" x2="12" y1="10" y2="3"/><path d="M8 14h8v-4H8v4z"/></svg>
+            Spending, Tax &amp; Market
+          </span>
+          <svg class="panel-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="panel-body">
+          <div class="field-grid">
+            <div class="field">
+              <div class="field-head">
+                <label class="field-label" for="inp-spend">Annual Spend (Net)</label>
+                <span class="tip" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="tip-box">Target after-tax annual spending in today's dollars.</span></span>
+              </div>
+              <input id="inp-spend" class="input" type="text" inputmode="numeric">
+            </div>
+
+            <div class="field">
+              <div class="field-head">
+                <label class="field-label" for="inp-rate">Initial Rate (%)</label>
+                <span class="tip" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="tip-box">Linked to Annual Spend as a percentage of starting portfolio.</span></span>
+              </div>
+              <input id="inp-rate" class="input" type="number" min="0" max="50" step="0.1">
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="inp-spend-rule">Spending Rule (Flex Spend)</label>
+            <select id="inp-spend-rule" class="select">
+              <option value="fixed">Fixed (Inflation-Adjusted)</option>
+              <option value="skip_down">Skip Inflation Raise in Down Years</option>
+              <option value="guardrails">Guardrails (-10% in &gt;20% Drawdown)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="inp-withdraw-order">Withdrawal Order</label>
+            <select id="inp-withdraw-order" class="select">
+              <option value="tax_smart" id="opt-tax-smart">Tax-Smart (Cash → Non-Reg → RRSP → TFSA)</option>
+              <option value="rrsp_first" id="opt-rrsp-first">Tax-Deferred First (Cash → RRSP → Non-Reg → TFSA)</option>
+              <option value="proportional">Proportional Across Accounts</option>
+            </select>
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <div class="field-head">
+                <label class="field-label" for="inp-income-tax">Income Tax (%)</label>
+                <span class="tip" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="tip-box">Effective rate on tax-deferred withdrawals and taxable income. Set 0% for pre-tax mode.</span></span>
+              </div>
+              <input id="inp-income-tax" class="input" type="number" min="0" max="75" step="0.5">
+            </div>
+
+            <div class="field">
+              <div class="field-head">
+                <label class="field-label" for="inp-cg-tax">Cap. Gains Tax (%)</label>
+                <span class="tip" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="tip-box">Effective tax on realized gains in taxable accounts (e.g. ~12% in Canada with 50% inclusion).</span></span>
+              </div>
+              <input id="inp-cg-tax" class="input" type="number" min="0" max="75" step="0.5">
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="field-grid">
+            <div class="field">
+              <div class="field-head">
+                <label class="field-label" for="inp-stock-ret">Stock Return (%)</label>
+                <span class="tip" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="tip-box">Expected nominal arithmetic return; compounded log-normally.</span></span>
+              </div>
+              <input id="inp-stock-ret" class="input" type="number" min="0" max="30" step="0.1">
+            </div>
+
+            <div class="field">
+              <div class="field-head">
+                <label class="field-label" for="inp-stock-var">Volatility σ (%)</label>
+                <span class="tip" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="tip-box">Annual stock standard deviation (~15–17% historical). Bonds model 5% volatility.</span></span>
+              </div>
+              <input id="inp-stock-var" class="input" type="number" min="0" max="60" step="0.5">
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="inp-bond-ret">Fixed Income (%)</label>
+              <input id="inp-bond-ret" class="input" type="number" min="0" max="20" step="0.1">
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="inp-inflation">Inflation (%)</label>
+              <input id="inp-inflation" class="input" type="number" min="0" max="20" step="0.1">
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="inp-mer">MER Fee (%)</label>
+              <input id="inp-mer" class="input" type="number" min="0" max="5" step="0.05">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Income & Pensions -->
+      <section class="panel" data-panel="income">
+        <button type="button" class="panel-toggle" aria-expanded="true">
+          <span class="panel-title-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+            Income &amp; Pensions
+          </span>
+          <svg class="panel-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="panel-body">
+          <div class="field">
+            <div class="field-head">
+              <label class="field-label" for="inp-curr-inc">Active / Work Income (Pre-Tax)</label>
+              <span class="tip" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="tip-box">Annual pre-tax income in today's dollars. Surplus above spending invests automatically into Non-Reg.</span></span>
+            </div>
+            <input id="inp-curr-inc" class="input" type="text" inputmode="numeric">
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label class="field-label" for="inp-curr-inc-end">Work Income Until</label>
+              <span class="field-value-badge" id="val-curr-inc-end">2031 (Age 55)</span>
+            </div>
+            <input id="inp-curr-inc-end" class="range" type="range">
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="field">
+            <div class="field-head">
+              <label class="field-label" for="inp-gov-inc" id="lbl-gov-inc">CPP / OAS (Pre-Tax)</label>
+              <span class="tip" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="tip-box" id="tip-gov-inc">Annual government pension benefits in today's dollars, indexed to inflation.</span></span>
+            </div>
+            <input id="inp-gov-inc" class="input" type="text" inputmode="numeric">
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label class="field-label" for="inp-gov-start">Pension Starts</label>
+              <span class="field-value-badge" id="val-gov-start">2041 (Age 65)</span>
+            </div>
+            <input id="inp-gov-start" class="range" type="range">
+          </div>
+        </div>
+      </section>
+
+      <!-- Actions -->
+      <div class="sidebar-actions">
+        <button id="btn-reroll" type="button" class="btn-primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01M10 14h.01M15 6h.01M18 9h.01"/></svg>
+          <span>Re-run Monte Carlo</span>
+        </button>
+
+        <div class="field-grid">
+          <button id="btn-share" type="button" class="btn-secondary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+            <span id="txt-share">Share Link</span>
+          </button>
+          <button id="btn-reset" type="button" class="btn-secondary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>Reset</span>
+          </button>
+        </div>
       </div>
-    );
+    </aside>
 
-    function App() {
-      const currentYear = new Date().getFullYear();
-      const defaultParams = { country: 'US', age: 50, years: 40, simulations: 200, tfsa: 100000, rrsp: 250000, nonreg: 50000, cash: 20000, stockAlloc: 60, withdrawalAmount: 16800, withdrawalRate: 4.0, inflation: 2.7, flexibleSpending: false, marketReturn: 8.0, marketVariance: 12.0, bondReturn: 2.5, merFee: 0.25, currentIncome: 0, currentIncomeEnd: currentYear + 5, otherIncome: 18000, otherIncomeStart: 2048 };
+    <!-- Right Analytics Canvas -->
+    <main class="workspace">
+      <div class="workspace-header">
+        <div class="workspace-title-group">
+          <h1 class="workspace-title">
+            FIRE Calculator
+            <span id="badge-region" class="region-pill">CA · CAD</span>
+          </h1>
+          <p class="workspace-sub" id="txt-subtitle">Tax-aware Monte Carlo simulation · 1,000 log-normal runs</p>
+        </div>
 
-      const [theme, setTheme] = useState('cyber');
-      const [isClient, setIsClient] = useState(false);
-      const [shareText, setShareText] = useState('Share Link');
-      const [params, setParams] = useState(defaultParams);
-      const chartRef = useRef(null);
-      const chartInstance = useRef(null);
+        <div class="segmented" role="group" aria-label="Dollar basis">
+          <button type="button" id="btn-real" class="seg-btn is-active">Today's $ (Real)</button>
+          <button type="button" id="btn-nominal" class="seg-btn">Future $ (Nominal)</button>
+        </div>
+      </div>
 
-      const [results, setResults] = useState({ successRate: 0, medianEnd: 0, p10End: 0, p90End: 0, target100: 0, medianPathData: [], simulationDatasets: [], yearlyAggregates: [], earliestFailureIndex: -1 });
+      <!-- 6 KPI Cards -->
+      <section class="kpi-grid" aria-label="Key simulation metrics">
+        <div class="kpi-card is-accent">
+          <span class="kpi-label">Total Portfolio</span>
+          <span class="kpi-val is-cyan" id="kpi-total">$420,000</span>
+          <span class="kpi-sub" id="kpi-total-sub">95% invested · 5% cash</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Success Rate</span>
+          <span class="kpi-val" id="kpi-success">--%</span>
+          <span class="kpi-sub" id="kpi-success-sub">-- / -- runs</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Required for 100%</span>
+          <span class="kpi-val" id="kpi-target">--</span>
+          <span class="kpi-sub">Portfolio needed today</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Median End (P50)</span>
+          <span class="kpi-val" id="kpi-p50">--</span>
+          <span class="kpi-sub kpi-basis-label">Today's dollars</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Worst Decile (P10)</span>
+          <span class="kpi-val" id="kpi-p10">--</span>
+          <span class="kpi-sub kpi-basis-label">Today's dollars</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Best Decile (P90)</span>
+          <span class="kpi-val" id="kpi-p90">--</span>
+          <span class="kpi-sub kpi-basis-label">Today's dollars</span>
+        </div>
+      </section>
 
-      const encodeState = (state) => {
-        const shortObj = {};
-        for (const [fullK, val] of Object.entries(state)) { const shortK = KEY_MAP[fullK]; if (shortK) shortObj[shortK] = val; }
-        return LZString.compressToEncodedURIComponent(JSON.stringify(shortObj));
+      <!-- Chart Card -->
+      <section class="panel" aria-label="Projection chart">
+        <div class="card-header">
+          <div class="card-heading">
+            <h2 id="chart-heading">Monte Carlo Percentile Fan</h2>
+            <p id="chart-subheading">P10–P90 and P25–P75 confidence bands with median trajectory</p>
+          </div>
+          <div class="card-controls">
+            <label id="wrap-fail-toggle" class="check-pill">
+              <input id="chk-earliest-fail" type="checkbox" checked>
+              <span>Earliest Failure</span>
+            </label>
+            <div class="segmented" role="tablist" aria-label="Chart view">
+              <button type="button" role="tab" id="tab-fan" class="seg-btn is-active" aria-selected="true">Monte Carlo Fan</button>
+              <button type="button" role="tab" id="tab-accounts" class="seg-btn" aria-selected="false">Account Drawdown</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-stage">
+          <div class="chart-canvas-wrap">
+            <canvas id="proj-canvas" class="chart-canvas"></canvas>
+            <div id="chart-tooltip" class="chart-tooltip" role="status" aria-live="off"></div>
+          </div>
+          <div id="chart-legend" class="chart-legend"></div>
+        </div>
+      </section>
+
+      <!-- Strategy Insights -->
+      <section class="panel" aria-label="Strategy insights">
+        <div class="card-header">
+          <div class="card-heading">
+            <h2>Strategy Diagnostics</h2>
+            <p>Automated checks on sustainability, tax efficiency, fees, and allocation</p>
+          </div>
+        </div>
+        <div id="insights-grid" class="insights-grid"></div>
+      </section>
+
+      <!-- Reconcilable Projection Table -->
+      <section class="panel" aria-label="Detailed year-by-year projection">
+        <div class="card-header">
+          <div class="card-heading">
+            <h2>Detailed Projection (Representative Median Run)</h2>
+            <p id="table-sub">Every row reconciles: Start + Income − Spend − Est. Tax + Growth = End</p>
+          </div>
+          <div class="card-controls">
+            <label class="check-pill">
+              <input id="chk-show-accounts" type="checkbox">
+              <span>Show Accounts</span>
+            </label>
+            <button id="btn-csv" type="button" class="btn-secondary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+              <span>Export CSV</span>
+            </button>
+          </div>
+        </div>
+        <div id="table-container" class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Year</th>
+                <th>Age</th>
+                <th>Start Bal</th>
+                <th>Income</th>
+                <th>Spend</th>
+                <th>Est. Tax</th>
+                <th>Growth</th>
+                <th>End Bal</th>
+                <th class="acct-col" id="th-cash">Cash</th>
+                <th class="acct-col" id="th-nonreg">Non-Reg</th>
+                <th class="acct-col" id="th-rrsp">RRSP</th>
+                <th class="acct-col" id="th-tfsa">TFSA</th>
+              </tr>
+            </thead>
+            <tbody id="proj-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <p class="disclaimer">
+        Educational simulation only — not financial or tax advice. Uses correlated log-normal Monte Carlo draws (stock volatility σ, fixed-income σ = 5%, ρ = 0.15) with simplified effective tax rates; actual tax brackets, clawbacks, and contribution rules vary by jurisdiction.
+      </p>
+    </main>
+  </div>
+
+  <!-- Shared Footer -->
+  <footer class="site-footer">
+    <div class="footer-inner is-wide">
+      <a href="https://www.namecheap.com/market/buynow/cor.win/"
+         target="_blank"
+         rel="noopener noreferrer"
+         class="domain-link">
+        <span>Acquire Domain</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14"/>
+          <path d="m13 6 6 6-6 6"/>
+        </svg>
+      </a>
+
+      <div class="copyright">
+        &copy; <span id="copyright-year">2026</span> cor.win
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const CURRENT_YEAR = new Date().getFullYear();
+      const BOND_VOL = 0.05;
+      const STOCK_BOND_CORR = 0.15;
+
+      const REGIONS = {
+        CA: {
+          code: 'CA', name: 'Canada', currency: 'CAD', locale: 'en-CA', symbol: '$',
+          tfsa: 'TFSA', tfsaShort: 'TFSA', tfsaTip: 'Tax-Free Savings Account — grows and withdraws completely tax-free.',
+          rrsp: 'RRSP / LIRA', rrspShort: 'RRSP', rrspTip: 'Tax-deferred retirement plan — withdrawals grossed up by effective income tax.',
+          nonreg: 'Non-Registered', nonregShort: 'Non-Reg', nonregTip: 'Taxable brokerage — realized gains taxed at your effective capital gains rate.',
+          gov: 'CPP / OAS (Pre-Tax)', govTip: 'Estimated combined CPP & OAS in today\'s CAD, indexed to inflation.',
+          defaultIncomeTax: 20, defaultCapGainsTax: 12,
+          optTaxSmart: 'Tax-Smart (Cash → Non-Reg → RRSP → TFSA)',
+          optRrspFirst: 'RRSP Meltdown (Cash → RRSP → Non-Reg → TFSA)'
+        },
+        US: {
+          code: 'US', name: 'USA', currency: 'USD', locale: 'en-US', symbol: '$',
+          tfsa: 'Roth IRA', tfsaShort: 'Roth', tfsaTip: 'Roth IRA / Roth 401(k) — grows and withdraws completely tax-free.',
+          rrsp: '401(k) / Trad IRA', rrspShort: '401(k)', rrspTip: 'Tax-deferred retirement account — withdrawals grossed up by effective income tax.',
+          nonreg: 'Taxable Brokerage', nonregShort: 'Brokerage', nonregTip: 'Taxable brokerage — realized gains taxed at your effective capital gains rate.',
+          gov: 'Social Security (Pre-Tax)', govTip: 'Estimated annual Social Security in today\'s USD, indexed to inflation.',
+          defaultIncomeTax: 18, defaultCapGainsTax: 15,
+          optTaxSmart: 'Tax-Smart (Cash → Brokerage → 401k → Roth)',
+          optRrspFirst: '401(k) Meltdown (Cash → 401k → Brokerage → Roth)'
+        },
+        EU: {
+          code: 'EU', name: 'Europe', currency: 'EUR', locale: 'en-IE', symbol: '€',
+          tfsa: 'Tax-Free Savings', tfsaShort: 'Tax-Free', tfsaTip: 'Tax-advantaged savings wrapper — grows and withdraws tax-free.',
+          rrsp: 'Pension Account', rrspShort: 'Pension', rrspTip: 'Tax-deferred pension plan — withdrawals grossed up by effective income tax.',
+          nonreg: 'Investment Account', nonregShort: 'Taxable', nonregTip: 'Standard taxable investment account — gains taxed at capital gains rate.',
+          gov: 'State Pension (Pre-Tax)', govTip: 'Estimated annual state pension in today\'s EUR, indexed to inflation.',
+          defaultIncomeTax: 25, defaultCapGainsTax: 20,
+          optTaxSmart: 'Tax-Smart (Cash → Taxable → Pension → Tax-Free)',
+          optRrspFirst: 'Pension First (Cash → Pension → Taxable → Tax-Free)'
+        }
       };
 
-      const decodeState = (encoded) => {
+      // Backward-compatible short keys matching legacy ?d= LZString format + new keys
+      const KEY_MAP = {
+        country: 'c', age: 'a', years: 'y', simulations: 's', tfsa: 't', rrsp: 'r', nonreg: 'n',
+        cash: 'ch', stockAlloc: 'sa', withdrawalAmount: 'wa', withdrawalRate: 'wr', inflation: 'i',
+        flexibleSpending: 'fs', marketReturn: 'mr', marketVariance: 'mv', bondReturn: 'br',
+        merFee: 'mf', currentIncome: 'ci', currentIncomeEnd: 'cie', otherIncome: 'oi',
+        otherIncomeStart: 'ois', effIncomeTax: 'et', capGainsTax: 'ct',
+        withdrawalOrder: 'wo', spendRule: 'sr', realMode: 'rm'
+      };
+      const REVERSE_KEY_MAP = Object.fromEntries(Object.entries(KEY_MAP).map(([k, v]) => [v, k]));
+
+      function makeDefaults(country = 'CA') {
+        const reg = REGIONS[country] || REGIONS.CA;
+        const age = 50;
+        return {
+          country: reg.code,
+          age,
+          years: 40,
+          simulations: 1000,
+          tfsa: 100000,
+          rrsp: 250000,
+          nonreg: 50000,
+          cash: 20000,
+          stockAlloc: 60,
+          withdrawalAmount: 16800,
+          withdrawalRate: 4.0,
+          inflation: 2.5,
+          spendRule: 'fixed',
+          withdrawalOrder: 'tax_smart',
+          effIncomeTax: reg.defaultIncomeTax,
+          capGainsTax: reg.defaultCapGainsTax,
+          marketReturn: 8.0,
+          marketVariance: 15.0,
+          bondReturn: 3.2,
+          merFee: 0.25,
+          currentIncome: 0,
+          currentIncomeEnd: CURRENT_YEAR + 5,
+          otherIncome: 18000,
+          otherIncomeStart: CURRENT_YEAR + Math.max(1, 65 - age),
+          realMode: true
+        };
+      }
+
+      const PRESETS = {
+        lean: (c) => ({
+          ...makeDefaults(c),
+          age: 40, years: 50,
+          tfsa: 140000, rrsp: 260000, nonreg: 120000, cash: 30000,
+          stockAlloc: 75, withdrawalAmount: 19250, withdrawalRate: 3.5,
+          spendRule: 'skip_down', currentIncome: 0, currentIncomeEnd: CURRENT_YEAR + 1,
+          otherIncome: 14000, otherIncomeStart: CURRENT_YEAR + 25
+        }),
+        standard: (c) => makeDefaults(c),
+        coast: (c) => ({
+          ...makeDefaults(c),
+          age: 38, years: 52,
+          tfsa: 120000, rrsp: 220000, nonreg: 60000, cash: 25000,
+          stockAlloc: 80, withdrawalAmount: 42000, withdrawalRate: 9.88,
+          spendRule: 'guardrails', currentIncome: 68000, currentIncomeEnd: CURRENT_YEAR + 12,
+          otherIncome: 18000, otherIncomeStart: CURRENT_YEAR + 27
+        }),
+        fat: (c) => ({
+          ...makeDefaults(c),
+          age: 52, years: 40,
+          tfsa: 250000, rrsp: 1200000, nonreg: 900000, cash: 150000,
+          stockAlloc: 65, withdrawalAmount: 95000, withdrawalRate: 3.8,
+          spendRule: 'guardrails', currentIncome: 0, currentIncomeEnd: CURRENT_YEAR + 1,
+          otherIncome: 22000, otherIncomeStart: CURRENT_YEAR + 13
+        })
+      };
+
+      // State
+      let state = makeDefaults('CA');
+      let theme = 'dark';
+      let activeTab = 'fan'; // 'fan' | 'accounts'
+      let showEarliestFail = true;
+      let showAccounts = false;
+      let activePreset = 'standard';
+      let simSeed = 42069;
+      let simResults = null;
+      let hoverIndex = -1;
+
+      // Formatting helpers
+      function getRegion() {
+        return REGIONS[state.country] || REGIONS.CA;
+      }
+
+      function fmtCurrency(val, compact = false) {
+        const reg = getRegion();
+        const num = Number.isFinite(val) ? val : 0;
+        if (compact) {
+          const abs = Math.abs(num);
+          const sign = num < 0 ? '-' : '';
+          if (abs >= 1e9) return `${sign}${reg.symbol}${(abs / 1e9).toFixed(2)}B`;
+          if (abs >= 1e6) return `${sign}${reg.symbol}${(abs / 1e6).toFixed(2)}M`;
+          if (abs >= 1e4) return `${sign}${reg.symbol}${(abs / 1e3).toFixed(0)}k`;
+        }
+        return new Intl.NumberFormat(reg.locale, {
+          style: 'currency',
+          currency: reg.currency,
+          maximumFractionDigits: 0
+        }).format(Math.round(num));
+      }
+
+      function parseCurrency(str) {
+        const clean = String(str ?? '').replace(/[^0-9.-]/g, '');
+        const num = parseFloat(clean);
+        return Number.isFinite(num) ? Math.max(0, Math.round(num)) : 0;
+      }
+
+      function clamp(val, min, max) {
+        return Math.min(max, Math.max(min, val));
+      }
+
+      function percentile(sorted, p) {
+        if (!sorted.length) return 0;
+        const pos = (sorted.length - 1) * p;
+        const lo = Math.floor(pos);
+        const hi = Math.ceil(pos);
+        if (lo === hi) return sorted[lo];
+        return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+      }
+
+      // Seeded Mulberry32 PRNG + Box-Muller
+      function createRng(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a = (a + 0x6D2B79F5) >>> 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function generateReturnMatrix(numSims, years, stockMean, stockStd, bondMean, merFee, stockPct, seed) {
+        const rng = createRng(seed);
+        const sVarLn = stockStd > 0 ? Math.log(1 + (stockStd * stockStd) / Math.pow(1 + stockMean, 2)) : 0;
+        const sStdLn = Math.sqrt(sVarLn);
+        const sMuLn = Math.log(1 + stockMean) - 0.5 * sVarLn;
+
+        const bVarLn = Math.log(1 + (BOND_VOL * BOND_VOL) / Math.pow(1 + bondMean, 2));
+        const bStdLn = Math.sqrt(bVarLn);
+        const bMuLn = Math.log(1 + bondMean) - 0.5 * bVarLn;
+        const corrCompl = Math.sqrt(1 - STOCK_BOND_CORR * STOCK_BOND_CORR);
+
+        const matrix = new Array(numSims);
+        for (let s = 0; s < numSims; s++) {
+          const path = new Float64Array(years);
+          for (let y = 0; y < years; y++) {
+            const u1 = Math.max(1e-12, rng());
+            const u2 = rng();
+            const mag1 = Math.sqrt(-2.0 * Math.log(u1));
+            const zStock = mag1 * Math.cos(2.0 * Math.PI * u2);
+            const zIndep = mag1 * Math.sin(2.0 * Math.PI * u2);
+            const zBond = STOCK_BOND_CORR * zStock + corrCompl * zIndep;
+
+            const rStock = Math.exp(sMuLn + sStdLn * zStock) - 1;
+            const rBond = Math.exp(bMuLn + bStdLn * zBond) - 1;
+            path[y] = Math.max(-0.99, stockPct * rStock + (1 - stockPct) * rBond - merFee);
+          }
+          matrix[s] = path;
+        }
+        return matrix;
+      }
+
+      // Single-run tax-aware account engine
+      function simulateSingleRun(p, returnsPath, scaleFactor = 1, captureLedger = false) {
+        const years = p.years;
+        const infl = p.inflation / 100;
+        const effTax = clamp(p.effIncomeTax / 100, 0, 0.85);
+        const cgTax = clamp(p.capGainsTax / 100, 0, 0.85);
+        const cashRet = p.bondReturn / 100;
+
+        let tfsa = p.tfsa * scaleFactor;
+        let rrsp = p.rrsp * scaleFactor;
+        let nonreg = p.nonreg * scaleFactor;
+        let nonregBasis = nonreg;
+        let cash = p.cash * scaleFactor;
+
+        let baseSpend = p.withdrawalAmount;
+        let peakRealBal = tfsa + rrsp + nonreg + cash;
+        let guardrailActive = false;
+
+        let failedStep = Infinity;
+        let totalTaxPaidReal = 0;
+        let totalGrossFlowsReal = 0;
+
+        const nominalBalances = new Float64Array(years + 1);
+        const realBalances = new Float64Array(years + 1);
+        nominalBalances[0] = tfsa + rrsp + nonreg + cash;
+        realBalances[0] = nominalBalances[0];
+
+        const ledger = captureLedger ? [{
+          year: CURRENT_YEAR,
+          age: p.age,
+          deflator: 1,
+          startBal: nominalBalances[0],
+          grossIncome: 0,
+          actualSpend: 0,
+          totalTax: 0,
+          growth: 0,
+          endBal: nominalBalances[0],
+          shortfall: 0,
+          cash, nonreg, rrsp, tfsa
+        }] : null;
+
+        function drawBucket(kind, netReq) {
+          if (netReq <= 1e-9) return { netGot: 0, tax: 0 };
+          if (kind === 'cash') {
+            const draw = Math.min(cash, netReq);
+            cash -= draw;
+            return { netGot: draw, tax: 0 };
+          }
+          if (kind === 'tfsa') {
+            const draw = Math.min(tfsa, netReq);
+            tfsa -= draw;
+            return { netGot: draw, tax: 0 };
+          }
+          if (kind === 'rrsp') {
+            const grossNeeded = netReq / (1 - effTax);
+            const draw = Math.min(rrsp, grossNeeded);
+            rrsp -= draw;
+            const tax = draw * effTax;
+            return { netGot: draw - tax, tax };
+          }
+          // nonreg
+          if (nonreg <= 1e-9) return { netGot: 0, tax: 0 };
+          const gainRatio = Math.max(0, (nonreg - nonregBasis) / nonreg);
+          const effCg = gainRatio * cgTax;
+          const grossNeeded = netReq / (1 - effCg);
+          const draw = Math.min(nonreg, grossNeeded);
+          const frac = draw / nonreg;
+          nonreg -= draw;
+          nonregBasis = Math.max(0, nonregBasis * (1 - frac));
+          const tax = draw * effCg;
+          return { netGot: draw - tax, tax };
+        }
+
+        const seqOrder = p.withdrawalOrder === 'rrsp_first'
+          ? ['cash', 'rrsp', 'nonreg', 'tfsa']
+          : ['cash', 'nonreg', 'rrsp', 'tfsa'];
+
+        for (let i = 1; i <= years; i++) {
+          const calYear = CURRENT_YEAR + i;
+          const deflator = Math.pow(1 + infl, i - 1);
+          const startBal = cash + nonreg + rrsp + tfsa;
+          const rInv = returnsPath[i - 1];
+
+          // Guardrails check on real portfolio value
+          const realStart = startBal / deflator;
+          if (realStart > peakRealBal) peakRealBal = realStart;
+          if (p.spendRule === 'guardrails') {
+            if (peakRealBal > 0 && realStart < peakRealBal * 0.80) guardrailActive = true;
+            else if (realStart >= peakRealBal * 0.85) guardrailActive = false;
+          } else {
+            guardrailActive = false;
+          }
+
+          const targetSpend = guardrailActive ? baseSpend * 0.90 : baseSpend;
+
+          // Pre-tax income streams (inflated consistently with spending)
+          let grossIncome = 0;
+          if (calYear <= p.currentIncomeEnd) grossIncome += p.currentIncome * deflator;
+          if (calYear >= p.otherIncomeStart) grossIncome += p.otherIncome * deflator;
+
+          const incomeTax = grossIncome * effTax;
+          const netIncome = grossIncome - incomeTax;
+
+          let withdrawTax = 0;
+          let shortfall = 0;
+
+          if (netIncome >= targetSpend) {
+            const surplus = netIncome - targetSpend;
+            nonreg += surplus;
+            nonregBasis += surplus;
+          } else {
+            let netNeeded = targetSpend - netIncome;
+
+            if (p.withdrawalOrder === 'proportional') {
+              const nrGain = nonreg > 0 ? Math.max(0, (nonreg - nonregBasis) / nonreg) : 0;
+              const capCash = cash;
+              const capTfsa = tfsa;
+              const capRrsp = rrsp * (1 - effTax);
+              const capNonreg = nonreg * (1 - nrGain * cgTax);
+              const totalCap = capCash + capTfsa + capRrsp + capNonreg;
+
+              if (totalCap <= netNeeded) {
+                for (const k of ['cash', 'nonreg', 'rrsp', 'tfsa']) {
+                  const res = drawBucket(k, netNeeded);
+                  netNeeded -= res.netGot;
+                  withdrawTax += res.tax;
+                }
+              } else if (totalCap > 0) {
+                const shares = [
+                  ['cash', netNeeded * (capCash / totalCap)],
+                  ['nonreg', netNeeded * (capNonreg / totalCap)],
+                  ['rrsp', netNeeded * (capRrsp / totalCap)],
+                  ['tfsa', netNeeded * (capTfsa / totalCap)]
+                ];
+                for (const [k, req] of shares) {
+                  const res = drawBucket(k, req);
+                  netNeeded -= res.netGot;
+                  withdrawTax += res.tax;
+                }
+              }
+            } else {
+              for (const k of seqOrder) {
+                if (netNeeded <= 1e-6) break;
+                const res = drawBucket(k, netNeeded);
+                netNeeded -= res.netGot;
+                withdrawTax += res.tax;
+              }
+            }
+
+            if (netNeeded > 1) {
+              shortfall = netNeeded;
+              if (failedStep === Infinity) failedStep = i;
+            }
+          }
+
+          // End-of-year investment growth
+          const gCash = cash * cashRet;
+          const gTfsa = tfsa * rInv;
+          const gRrsp = rrsp * rInv;
+          const gNonreg = nonreg * rInv;
+
+          cash = Math.max(0, cash + gCash);
+          tfsa = Math.max(0, tfsa + gTfsa);
+          rrsp = Math.max(0, rrsp + gRrsp);
+          nonreg = Math.max(0, nonreg + gNonreg);
+
+          const totalGrowth = (cash + tfsa + rrsp + nonreg) - (startBal + grossIncome - (targetSpend - shortfall) - incomeTax - withdrawTax);
+          const endBal = cash + nonreg + rrsp + tfsa;
+          const totalTax = incomeTax + withdrawTax;
+          const actualSpend = Math.max(0, targetSpend - shortfall);
+
+          nominalBalances[i] = endBal;
+          realBalances[i] = endBal / Math.pow(1 + infl, i);
+          totalTaxPaidReal += totalTax / deflator;
+          totalGrossFlowsReal += (actualSpend + totalTax) / deflator;
+
+          if (captureLedger) {
+            ledger.push({
+              year: calYear,
+              age: p.age + i,
+              deflator,
+              endDeflator: Math.pow(1 + infl, i),
+              startBal,
+              grossIncome,
+              actualSpend,
+              totalTax,
+              growth: totalGrowth,
+              endBal,
+              shortfall,
+              cash, nonreg, rrsp, tfsa
+            });
+          }
+
+          // Update baseSpend for next year
+          if (!(p.spendRule === 'skip_down' && rInv < 0)) {
+            baseSpend *= (1 + infl);
+          }
+        }
+
+        return {
+          failedStep,
+          nominalBalances,
+          realBalances,
+          finalReal: realBalances[years],
+          finalNominal: nominalBalances[years],
+          effectiveTaxRatio: totalGrossFlowsReal > 0 ? totalTaxPaidReal / totalGrossFlowsReal : 0,
+          ledger
+        };
+      }
+
+      // Full Monte Carlo runner
+      function runSimulation() {
+        const p = state;
+        const total = p.tfsa + p.rrsp + p.nonreg + p.cash;
+        const numSims = p.simulations;
+        const years = p.years;
+
+        const matrix = generateReturnMatrix(
+          numSims,
+          years,
+          p.marketReturn / 100,
+          p.marketVariance / 100,
+          p.bondReturn / 100,
+          p.merFee / 100,
+          p.stockAlloc / 100,
+          simSeed
+        );
+
+        const runs = new Array(numSims);
+        let successes = 0;
+        let earliestFailIdx = -1;
+        let minFailStep = Infinity;
+
+        for (let s = 0; s < numSims; s++) {
+          const run = simulateSingleRun(p, matrix[s], 1, false);
+          runs[s] = run;
+          if (run.failedStep === Infinity) {
+            successes++;
+          } else if (run.failedStep < minFailStep) {
+            minFailStep = run.failedStep;
+            earliestFailIdx = s;
+          }
+        }
+
+        // Compute yearly percentile curves (both real and nominal)
+        const p10Real = new Float64Array(years + 1);
+        const p25Real = new Float64Array(years + 1);
+        const p50Real = new Float64Array(years + 1);
+        const p75Real = new Float64Array(years + 1);
+        const p90Real = new Float64Array(years + 1);
+
+        const p10Nom = new Float64Array(years + 1);
+        const p25Nom = new Float64Array(years + 1);
+        const p50Nom = new Float64Array(years + 1);
+        const p75Nom = new Float64Array(years + 1);
+        const p90Nom = new Float64Array(years + 1);
+
+        const colReal = new Array(numSims);
+        const colNom = new Array(numSims);
+
+        for (let y = 0; y <= years; y++) {
+          for (let s = 0; s < numSims; s++) {
+            colReal[s] = runs[s].realBalances[y];
+            colNom[s] = runs[s].nominalBalances[y];
+          }
+          colReal.sort((a, b) => a - b);
+          colNom.sort((a, b) => a - b);
+
+          p10Real[y] = percentile(colReal, 0.10);
+          p25Real[y] = percentile(colReal, 0.25);
+          p50Real[y] = percentile(colReal, 0.50);
+          p75Real[y] = percentile(colReal, 0.75);
+          p90Real[y] = percentile(colReal, 0.90);
+
+          p10Nom[y] = percentile(colNom, 0.10);
+          p25Nom[y] = percentile(colNom, 0.25);
+          p50Nom[y] = percentile(colNom, 0.50);
+          p75Nom[y] = percentile(colNom, 0.75);
+          p90Nom[y] = percentile(colNom, 0.90);
+        }
+
+        // Choose representative median run (closest final real balance & mid-path to P50)
+        const targetMedFinal = p50Real[years];
+        const midY = Math.floor(years / 2);
+        const targetMedMid = p50Real[midY];
+        const normScale = Math.max(total, targetMedFinal, 1);
+
+        let repIdx = 0;
+        let bestDist = Infinity;
+        for (let s = 0; s < numSims; s++) {
+          const dFinal = Math.abs(runs[s].finalReal - targetMedFinal) / normScale;
+          const dMid = Math.abs(runs[s].realBalances[midY] - targetMedMid) / normScale;
+          const score = dFinal * 1.4 + dMid * 0.6;
+          if (score < bestDist) {
+            bestDist = score;
+            repIdx = s;
+          }
+        }
+
+        const repRun = simulateSingleRun(p, matrix[repIdx], 1, true);
+
+        // Dynamic binary search for Required Portfolio for 100% Success (preserving account mix)
+        let target100 = 0;
+        let target100Overflow = false;
+        const baseForScale = total > 0 ? total : 100000;
+        const scaleParams = total > 0 ? p : { ...p, tfsa: 0, rrsp: 0, nonreg: baseForScale, cash: 0 };
+
+        function allPassAt(candidateTotal) {
+          const factor = candidateTotal / baseForScale;
+          for (let s = 0; s < numSims; s++) {
+            if (simulateSingleRun(scaleParams, matrix[s], factor, false).failedStep !== Infinity) {
+              return false;
+            }
+          }
+          return true;
+        }
+
+        if (allPassAt(0)) {
+          target100 = 0;
+        } else {
+          let low = 0;
+          let high = Math.max(baseForScale * 2, p.withdrawalAmount * 30, 500000);
+          while (!allPassAt(high) && high < 1e9) {
+            low = high;
+            high *= 2;
+          }
+          if (high >= 1e9 && !allPassAt(high)) {
+            target100 = 1e9;
+            target100Overflow = true;
+          } else {
+            for (let step = 0; step < 26; step++) {
+              const mid = (low + high) / 2;
+              if (allPassAt(mid)) high = mid;
+              else low = mid;
+            }
+            target100 = high;
+          }
+        }
+
+        const exactSuccess = (successes / numSims) * 100;
+        const successRate = (exactSuccess > 99 && exactSuccess < 100)
+          ? parseFloat(exactSuccess.toFixed(1))
+          : Math.round(exactSuccess);
+
+        simResults = {
+          totalNow: total,
+          successes,
+          numSims,
+          successRate,
+          target100,
+          target100Overflow,
+          earliestFailReal: earliestFailIdx >= 0 ? runs[earliestFailIdx].realBalances : null,
+          earliestFailNom: earliestFailIdx >= 0 ? runs[earliestFailIdx].nominalBalances : null,
+          earliestFailStep: earliestFailIdx >= 0 ? minFailStep : null,
+          real: { p10: p10Real, p25: p25Real, p50: p50Real, p75: p75Real, p90: p90Real },
+          nominal: { p10: p10Nom, p25: p25Nom, p50: p50Nom, p75: p75Nom, p90: p90Nom },
+          repRun
+        };
+
+        renderOutputs();
+      }
+
+      // Rendering UI
+      function renderKPIs() {
+        const r = simResults;
+        if (!r) return;
+        const series = state.realMode ? r.real : r.nominal;
+        const endIdx = state.years;
+        const basisText = state.realMode ? "Today's dollars" : "Future dollars";
+
+        const invested = state.tfsa + state.rrsp + state.nonreg;
+        const invPct = r.totalNow > 0 ? Math.round((invested / r.totalNow) * 100) : 0;
+
+        document.getElementById('kpi-total').textContent = fmtCurrency(r.totalNow, r.totalNow >= 1e7);
+        document.getElementById('kpi-total-sub').textContent = `${invPct}% invested · ${100 - invPct}% cash`;
+
+        const succEl = document.getElementById('kpi-success');
+        succEl.textContent = `${r.successRate}%`;
+        succEl.className = 'kpi-val ' + (r.successRate >= 90 ? 'is-emerald' : r.successRate >= 75 ? 'is-amber' : 'is-rose');
+        document.getElementById('kpi-success-sub').textContent = `${r.successes.toLocaleString()} / ${r.numSims.toLocaleString()} runs`;
+
+        document.getElementById('kpi-target').textContent = r.target100Overflow
+          ? `>${fmtCurrency(r.target100, true)}`
+          : fmtCurrency(r.target100, r.target100 >= 1e7);
+
+        document.getElementById('kpi-p50').textContent = fmtCurrency(series.p50[endIdx], series.p50[endIdx] >= 1e7);
+        document.getElementById('kpi-p10').textContent = fmtCurrency(series.p10[endIdx], series.p10[endIdx] >= 1e7);
+        document.getElementById('kpi-p90').textContent = fmtCurrency(series.p90[endIdx], series.p90[endIdx] >= 1e7);
+
+        document.querySelectorAll('.kpi-basis-label').forEach(el => { el.textContent = basisText; });
+      }
+
+      function renderInsights() {
+        const r = simResults;
+        if (!r) return;
+        const reg = getRegion();
+        const items = [];
+
+        if (r.successRate >= 95) {
+          items.push({ type: 'success', text: `High plan resilience (${r.successRate}%). Your current trajectory survives virtually all modeled return sequences.` });
+        } else if (r.successRate >= 80) {
+          items.push({ type: 'info', text: `Moderate resilience (${r.successRate}%). Small spending flexibility or an extra earning year meaningfully widens your margin of safety.` });
+        } else {
+          items.push({ type: 'danger', text: `Elevated depletion risk (${r.successRate}% success; earliest shortfall in year ${r.earliestFailStep ?? '—'}). Consider trimming spend, adding income years, or reviewing allocation.` });
+        }
+
+        const taxPct = Math.round(r.repRun.effectiveTaxRatio * 1000) / 10;
+        if (state.effIncomeTax > 0 || state.capGainsTax > 0) {
+          const orderLabel = state.withdrawalOrder === 'tax_smart' ? 'Tax-Smart' : state.withdrawalOrder === 'rrsp_first' ? `${reg.rrspShort} Meltdown` : 'Proportional';
+          items.push({ type: 'info', text: `Estimated effective tax drag is ~${taxPct}% across the median run using ${orderLabel} drawdown (${state.effIncomeTax}% income / ${state.capGainsTax}% cap gains).` });
+        } else {
+          items.push({ type: 'warning', text: 'Tax rates are set to 0% (pre-tax mode). Set Effective Income Tax if you hold tax-deferred balances like RRSP/401(k).' });
+        }
+
+        if (state.merFee > 0.5) {
+          items.push({ type: 'warning', text: `Elevated MER fee (${state.merFee}%). Switching to low-cost index ETFs (~0.10–0.25%) reduces long-term compounding drag.` });
+        }
+
+        if (r.totalNow > 0 && state.cash > r.totalNow * 0.15) {
+          const cashPct = Math.round((state.cash / r.totalNow) * 100);
+          items.push({ type: 'warning', text: `Cash represents ${cashPct}% of your portfolio. Excess cash protects short-term sequence risk but can lag inflation over a ${state.years}-year horizon.` });
+        }
+
+        if (state.stockAlloc < 50 && r.successRate < 92) {
+          items.push({ type: 'warning', text: `Conservative equity weight (${state.stockAlloc}%). Over ${state.years} years, low equity exposure can increase long-term inflation shortfall risk.` });
+        }
+
+        if (state.spendRule === 'fixed' && r.successRate < 95) {
+          items.push({ type: 'info', text: 'Try switching Spending Rule to "Skip Inflation in Down Years" or "Guardrails" to see how modest flexibility boosts success odds.' });
+        }
+
+        if (state.otherIncome > 0 && state.withdrawalAmount > 0) {
+          const netGov = state.otherIncome * (1 - clamp(state.effIncomeTax / 100, 0, 0.85));
+          const cov = Math.min(100, Math.round((netGov / state.withdrawalAmount) * 100));
+          const startAge = state.age + (state.otherIncomeStart - CURRENT_YEAR);
+          items.push({ type: 'success', text: `After-tax ${reg.gov.split(' (')[0]} covers ~${cov}% of your baseline spending starting at age ${startAge}.` });
+        }
+
+        const grid = document.getElementById('insights-grid');
+        grid.innerHTML = items.map(it =>
+          `<div class="insight is-${it.type}"><span class="insight-dot" aria-hidden="true"></span><div>${it.text}</div></div>`
+        ).join('');
+      }
+
+      function renderTable() {
+        const r = simResults;
+        if (!r) return;
+        const reg = getRegion();
+        const ledger = r.repRun.ledger;
+        const isReal = state.realMode;
+
+        document.getElementById('th-nonreg').textContent = reg.nonregShort;
+        document.getElementById('th-rrsp').textContent = reg.rrspShort;
+        document.getElementById('th-tfsa').textContent = reg.tfsaShort;
+        document.getElementById('table-sub').textContent = isReal
+          ? `Today's ${reg.currency} (Real) · Start + Income − Spend − Est. Tax + Real Growth = End`
+          : `Future ${reg.currency} (Nominal) · Start + Income − Spend − Est. Tax + Growth = End`;
+
+        const rows = [];
+        for (let i = 1; i < ledger.length; i++) {
+          const row = ledger[i];
+          const prev = ledger[i - 1];
+          const dFlow = isReal ? row.deflator : 1;
+          const dEnd = isReal ? row.endDeflator : 1;
+          const dStart = isReal ? (i === 1 ? 1 : prev.endDeflator) : 1;
+
+          const startBal = row.startBal / dStart;
+          const income = row.grossIncome / dFlow;
+          const spend = row.actualSpend / dFlow;
+          const tax = row.totalTax / dFlow;
+          const endBal = row.endBal / dEnd;
+          // In real mode, real growth includes real investment return net of inflation erosion on balance,
+          // guaranteeing Start + Income - Spend - Tax + Growth === End on every row.
+          const growth = isReal ? (endBal - (startBal + income - spend - tax)) : row.growth;
+
+          const cash = row.cash / dEnd;
+          const nonreg = row.nonreg / dEnd;
+          const rrsp = row.rrsp / dEnd;
+          const tfsa = row.tfsa / dEnd;
+
+          const growthCls = growth >= 0 ? 'col-growth' : 'col-neg';
+          const growthPrefix = growth >= 0 ? '+' : '';
+
+          rows.push(`<tr class="${row.shortfall > 1 ? 'is-shortfall' : ''}">
+            <td>${row.year}</td>
+            <td>${row.age}</td>
+            <td>${fmtCurrency(startBal)}</td>
+            <td class="col-income">${income > 0 ? '+' + fmtCurrency(income) : '—'}</td>
+            <td class="col-spend">-${fmtCurrency(spend)}</td>
+            <td class="col-tax">${tax > 0 ? '-' + fmtCurrency(tax) : '—'}</td>
+            <td class="${growthCls}">${growthPrefix}${fmtCurrency(growth)}</td>
+            <td class="col-end">${fmtCurrency(endBal)}</td>
+            <td class="acct-col">${fmtCurrency(cash)}</td>
+            <td class="acct-col">${fmtCurrency(nonreg)}</td>
+            <td class="acct-col">${fmtCurrency(rrsp)}</td>
+            <td class="acct-col">${fmtCurrency(tfsa)}</td>
+          </tr>`);
+        }
+
+        document.getElementById('proj-tbody').innerHTML = rows.join('');
+      }
+
+      // Bespoke Retina Canvas Chart (Monte Carlo Fan + Account Drawdown)
+      function getChartColors() {
+        const light = theme === 'light';
+        return {
+          grid: light ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.06)',
+          axisText: light ? '#64748B' : '#7A8BA3',
+          crosshair: light ? 'rgba(2, 132, 199, 0.45)' : 'rgba(0, 210, 255, 0.45)',
+          cyan: light ? '#0284C7' : '#00D2FF',
+          outerFill: light ? 'rgba(2, 132, 199, 0.10)' : 'rgba(0, 210, 255, 0.09)',
+          innerFill: light ? 'rgba(2, 132, 199, 0.19)' : 'rgba(0, 210, 255, 0.19)',
+          outerStroke: light ? 'rgba(2, 132, 199, 0.30)' : 'rgba(0, 210, 255, 0.28)',
+          failStroke: light ? '#E11D48' : '#F43F5E',
+          acctCash: light ? 'rgba(217, 119, 6, 0.78)' : 'rgba(245, 158, 11, 0.78)',
+          acctNonreg: light ? 'rgba(5, 150, 105, 0.78)' : 'rgba(16, 185, 129, 0.78)',
+          acctRrsp: light ? 'rgba(79, 70, 229, 0.78)' : 'rgba(129, 140, 248, 0.78)',
+          acctTfsa: light ? 'rgba(2, 132, 199, 0.85)' : 'rgba(0, 210, 255, 0.84)'
+        };
+      }
+
+      function renderChart() {
+        const r = simResults;
+        if (!r) return;
+        const canvas = document.getElementById('proj-canvas');
+        const wrap = canvas.parentElement;
+        const rect = wrap.getBoundingClientRect();
+        const width = Math.max(260, Math.floor(rect.width));
+        const height = Math.max(220, Math.floor(rect.height));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, width, height);
+
+        const colors = getChartColors();
+        const reg = getRegion();
+        const years = state.years;
+        const pad = { top: 18, right: 16, bottom: 32, left: 66 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+
+        const isReal = state.realMode;
+        const series = isReal ? r.real : r.nominal;
+        const ledger = r.repRun.ledger;
+
+        // Compute nice Y max
+        let rawMax = Math.max(r.totalNow, 10000);
+        if (activeTab === 'fan') {
+          for (let i = 0; i <= years; i++) {
+            if (series.p90[i] > rawMax) rawMax = series.p90[i];
+          }
+        } else {
+          for (let i = 0; i < ledger.length; i++) {
+            const d = isReal ? (ledger[i].endDeflator || 1) : 1;
+            const v = ledger[i].endBal / d;
+            if (v > rawMax) rawMax = v;
+          }
+        }
+
+        const niceStep = (maxVal) => {
+          const rough = maxVal / 4;
+          const pow = Math.pow(10, Math.floor(Math.log10(Math.max(1, rough))));
+          const norm = rough / pow;
+          const mult = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+          return mult * pow;
+        };
+        const yStep = niceStep(rawMax * 1.12);
+        const yMax = Math.max(yStep * 4, Math.ceil((rawMax * 1.08) / yStep) * yStep);
+
+        const xAt = (i) => pad.left + (years > 0 ? (i / years) * plotW : 0);
+        const yAt = (v) => pad.top + plotH - clamp(v / yMax, 0, 1) * plotH;
+
+        // Gridlines & Y labels
+        ctx.font = '500 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        const ticks = Math.round(yMax / yStep);
+        for (let t = 0; t <= ticks; t++) {
+          const val = t * yStep;
+          const y = Math.round(yAt(val)) + 0.5;
+          ctx.strokeStyle = colors.grid;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(pad.left + plotW, y);
+          ctx.stroke();
+
+          ctx.fillStyle = colors.axisText;
+          ctx.fillText(fmtCurrency(val, true), pad.left - 10, y);
+        }
+
+        // X axis labels
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        const maxXLabels = width < 480 ? 5 : 8;
+        const xStep = Math.max(1, Math.ceil(years / maxXLabels));
+        for (let i = 0; i <= years; i += xStep) {
+          const x = xAt(i);
+          ctx.fillStyle = colors.axisText;
+          ctx.fillText(String(CURRENT_YEAR + i), x, pad.top + plotH + 10);
+        }
+        if (years % xStep !== 0 && xAt(years) - xAt(Math.floor(years / xStep) * xStep) > 38) {
+          ctx.fillStyle = colors.axisText;
+          ctx.fillText(String(CURRENT_YEAR + years), xAt(years), pad.top + plotH + 10);
+        }
+
+        if (activeTab === 'fan') {
+          // Helper to draw shaded band between upper and lower arrays
+          const drawBand = (upper, lower, fill) => {
+            ctx.beginPath();
+            for (let i = 0; i <= years; i++) {
+              const x = xAt(i), y = yAt(upper[i]);
+              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            for (let i = years; i >= 0; i--) {
+              ctx.lineTo(xAt(i), yAt(lower[i]));
+            }
+            ctx.closePath();
+            ctx.fillStyle = fill;
+            ctx.fill();
+          };
+
+          const drawLine = (arr, stroke, lw, dash = []) => {
+            ctx.save();
+            ctx.beginPath();
+            ctx.setLineDash(dash);
+            for (let i = 0; i <= years; i++) {
+              const x = xAt(i), y = yAt(arr[i]);
+              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = lw;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            ctx.stroke();
+            ctx.restore();
+          };
+
+          drawBand(series.p90, series.p10, colors.outerFill);
+          drawBand(series.p75, series.p25, colors.innerFill);
+          drawLine(series.p90, colors.outerStroke, 1, [3, 4]);
+          drawLine(series.p10, colors.outerStroke, 1, [3, 4]);
+
+          // Optional Earliest Failure overlay
+          const failArr = isReal ? r.earliestFailReal : r.earliestFailNom;
+          if (showEarliestFail && failArr) {
+            drawLine(failArr, colors.failStroke, 1.8, [5, 4]);
+          }
+
+          // Median P50 curve
+          drawLine(series.p50, colors.cyan, 2.75);
+
+          // Update legend
+          document.getElementById('chart-heading').textContent = 'Monte Carlo Percentile Fan';
+          document.getElementById('chart-subheading').textContent = `${r.numSims.toLocaleString()} runs · ${isReal ? "Today's dollars (Real)" : "Future dollars (Nominal)"}`;
+          document.getElementById('wrap-fail-toggle').style.display = 'inline-flex';
+          document.getElementById('chart-legend').innerHTML = `
+            <span class="legend-item"><span class="legend-line" style="background:${colors.cyan}"></span>Median (P50)</span>
+            <span class="legend-item"><span class="legend-band" style="background:${colors.innerFill};border:1px solid ${colors.outerStroke}"></span>Middle 50% (P25–P75)</span>
+            <span class="legend-item"><span class="legend-band" style="background:${colors.outerFill};border:1px dashed ${colors.outerStroke}"></span>P10–P90 Range</span>
+            ${showEarliestFail && failArr ? `<span class="legend-item"><span class="legend-line" style="background:${colors.failStroke}"></span>Earliest Failure (Yr ${r.earliestFailStep})</span>` : ''}
+          `;
+        } else {
+          // Stacked Account Drawdown (Representative Median Run)
+          const layers = [
+            { key: 'cash', label: 'Cash', color: colors.acctCash },
+            { key: 'nonreg', label: reg.nonregShort, color: colors.acctNonreg },
+            { key: 'rrsp', label: reg.rrspShort, color: colors.acctRrsp },
+            { key: 'tfsa', label: reg.tfsaShort, color: colors.acctTfsa }
+          ];
+
+          const cum = new Array(years + 1).fill(0);
+          for (const layer of layers) {
+            const prevCum = cum.slice();
+            for (let i = 0; i <= years; i++) {
+              const d = isReal ? (ledger[i].endDeflator || 1) : 1;
+              cum[i] = prevCum[i] + ledger[i][layer.key] / d;
+            }
+            ctx.beginPath();
+            for (let i = 0; i <= years; i++) {
+              const x = xAt(i), y = yAt(cum[i]);
+              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            for (let i = years; i >= 0; i--) {
+              ctx.lineTo(xAt(i), yAt(prevCum[i]));
+            }
+            ctx.closePath();
+            ctx.fillStyle = layer.color;
+            ctx.fill();
+          }
+
+          document.getElementById('chart-heading').textContent = 'Account Drawdown (Median Run)';
+          document.getElementById('chart-subheading').textContent = `Bucket balances over time · ${isReal ? "Today's dollars (Real)" : "Future dollars (Nominal)"}`;
+          document.getElementById('wrap-fail-toggle').style.display = 'none';
+          document.getElementById('chart-legend').innerHTML = layers.map(l =>
+            `<span class="legend-item"><span class="legend-band" style="background:${l.color}"></span>${l.label}</span>`
+          ).join('');
+        }
+
+        // Hover crosshair & points
+        const tt = document.getElementById('chart-tooltip');
+        if (hoverIndex >= 0 && hoverIndex <= years) {
+          const hx = Math.round(xAt(hoverIndex)) + 0.5;
+          ctx.save();
+          ctx.strokeStyle = colors.crosshair;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(hx, pad.top);
+          ctx.lineTo(hx, pad.top + plotH);
+          ctx.stroke();
+          ctx.restore();
+
+          if (activeTab === 'fan') {
+            const py = yAt(series.p50[hoverIndex]);
+            ctx.beginPath();
+            ctx.arc(hx, py, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = colors.cyan;
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = theme === 'light' ? '#FFFFFF' : '#0B0F17';
+            ctx.stroke();
+
+            const failArr = isReal ? r.earliestFailReal : r.earliestFailNom;
+            const rows = [
+              { c: colors.outerStroke, k: 'P90 (Best)', v: fmtCurrency(series.p90[hoverIndex]) },
+              { c: colors.innerFill, k: 'P75', v: fmtCurrency(series.p75[hoverIndex]) },
+              { c: colors.cyan, k: 'Median (P50)', v: fmtCurrency(series.p50[hoverIndex]) },
+              { c: colors.innerFill, k: 'P25', v: fmtCurrency(series.p25[hoverIndex]) },
+              { c: colors.outerStroke, k: 'P10 (Worst)', v: fmtCurrency(series.p10[hoverIndex]) }
+            ];
+            if (showEarliestFail && failArr) {
+              rows.push({ c: colors.failStroke, k: 'Earliest Fail', v: fmtCurrency(failArr[hoverIndex]) });
+            }
+            tt.innerHTML = `<div class="tt-title">${CURRENT_YEAR + hoverIndex} · Age ${state.age + hoverIndex}</div>` +
+              rows.map(row => `<div class="tt-row"><span class="tt-key"><span class="swatch" style="background:${row.c}"></span>${row.k}</span><span class="tt-val">${row.v}</span></div>`).join('');
+          } else {
+            const l = ledger[hoverIndex];
+            const d = isReal ? (l.endDeflator || 1) : 1;
+            const rows = [
+              { c: colors.acctTfsa, k: reg.tfsaShort, v: fmtCurrency(l.tfsa / d) },
+              { c: colors.acctRrsp, k: reg.rrspShort, v: fmtCurrency(l.rrsp / d) },
+              { c: colors.acctNonreg, k: reg.nonregShort, v: fmtCurrency(l.nonreg / d) },
+              { c: colors.acctCash, k: 'Cash', v: fmtCurrency(l.cash / d) }
+            ];
+            tt.innerHTML = `<div class="tt-title">${l.year} · Age ${l.age} · ${fmtCurrency(l.endBal / d)}</div>` +
+              rows.map(row => `<div class="tt-row"><span class="tt-key"><span class="swatch" style="background:${row.c}"></span>${row.k}</span><span class="tt-val">${row.v}</span></div>`).join('');
+          }
+
+          const ttWidth = tt.offsetWidth || 210;
+          const placeLeft = hx + 16 + ttWidth > width - 8 ? Math.max(8, hx - ttWidth - 16) : hx + 16;
+          tt.style.left = `${placeLeft}px`;
+          tt.style.top = '14px';
+          tt.classList.add('is-visible');
+        } else {
+          tt.classList.remove('is-visible');
+        }
+      }
+
+      function renderAllocationBar() {
+        const reg = getRegion();
+        const total = state.tfsa + state.rrsp + state.nonreg + state.cash;
+        const pct = (v) => total > 0 ? (v / total) * 100 : 0;
+
+        document.getElementById('bar-tfsa').style.width = `${pct(state.tfsa)}%`;
+        document.getElementById('bar-rrsp').style.width = `${pct(state.rrsp)}%`;
+        document.getElementById('bar-nonreg').style.width = `${pct(state.nonreg)}%`;
+        document.getElementById('bar-cash').style.width = `${pct(state.cash)}%`;
+
+        document.getElementById('alloc-legend').innerHTML = [
+          [reg.tfsaShort, 'var(--cyan)', Math.round(pct(state.tfsa))],
+          [reg.rrspShort, 'var(--indigo)', Math.round(pct(state.rrsp))],
+          [reg.nonregShort, 'var(--emerald)', Math.round(pct(state.nonreg))],
+          ['Cash', 'var(--amber)', Math.round(pct(state.cash))]
+        ].map(([k, c, v]) => `<span class="alloc-legend-item"><span class="swatch" style="background:${c}"></span>${k} ${v}%</span>`).join('');
+      }
+
+      function syncInputsFromState() {
+        const reg = getRegion();
+        const setIfIdle = (id, val) => {
+          const el = document.getElementById(id);
+          if (el && document.activeElement !== el) el.value = val;
+        };
+
+        // Labels & Region UI
+        document.getElementById('lbl-assets-title').textContent = `Portfolio (${reg.currency})`;
+        document.getElementById('lbl-tfsa').textContent = reg.tfsa;
+        document.getElementById('tip-tfsa').textContent = reg.tfsaTip;
+        document.getElementById('lbl-rrsp').textContent = reg.rrsp;
+        document.getElementById('tip-rrsp').textContent = reg.rrspTip;
+        document.getElementById('lbl-nonreg').textContent = reg.nonreg;
+        document.getElementById('tip-nonreg').textContent = reg.nonregTip;
+        document.getElementById('lbl-gov-inc').textContent = reg.gov;
+        document.getElementById('tip-gov-inc').textContent = reg.govTip;
+        document.getElementById('opt-tax-smart').textContent = reg.optTaxSmart;
+        document.getElementById('opt-rrsp-first').textContent = reg.optRrspFirst;
+        document.getElementById('badge-region').textContent = `${reg.code} · ${reg.currency}`;
+        document.getElementById('txt-subtitle').textContent = `Tax-aware Monte Carlo simulation · ${state.simulations.toLocaleString()} log-normal runs`;
+
+        document.querySelectorAll('[data-country]').forEach(btn => {
+          btn.classList.toggle('is-active', btn.dataset.country === state.country);
+        });
+        document.querySelectorAll('[data-preset]').forEach(btn => {
+          btn.classList.toggle('is-active', btn.dataset.preset === activePreset);
+        });
+
+        // Clamp income year sliders to valid horizon
+        const minYr = CURRENT_YEAR + 1;
+        const maxYr = CURRENT_YEAR + state.years;
+        state.currentIncomeEnd = clamp(state.currentIncomeEnd, minYr, maxYr);
+        state.otherIncomeStart = clamp(state.otherIncomeStart, minYr, maxYr);
+
+        const elCurrEnd = document.getElementById('inp-curr-inc-end');
+        elCurrEnd.min = minYr;
+        elCurrEnd.max = maxYr;
+        elCurrEnd.value = state.currentIncomeEnd;
+        document.getElementById('val-curr-inc-end').textContent = `${state.currentIncomeEnd} (Age ${state.age + (state.currentIncomeEnd - CURRENT_YEAR)})`;
+
+        const elGovStart = document.getElementById('inp-gov-start');
+        elGovStart.min = minYr;
+        elGovStart.max = maxYr;
+        elGovStart.value = state.otherIncomeStart;
+        document.getElementById('val-gov-start').textContent = `${state.otherIncomeStart} (Age ${state.age + (state.otherIncomeStart - CURRENT_YEAR)})`;
+
+        setIfIdle('inp-age', state.age);
+        setIfIdle('inp-years', state.years);
+        setIfIdle('inp-sims', state.simulations);
+        setIfIdle('inp-tfsa', fmtCurrency(state.tfsa));
+        setIfIdle('inp-rrsp', fmtCurrency(state.rrsp));
+        setIfIdle('inp-nonreg', fmtCurrency(state.nonreg));
+        setIfIdle('inp-cash', fmtCurrency(state.cash));
+        setIfIdle('inp-spend', fmtCurrency(state.withdrawalAmount));
+        setIfIdle('inp-rate', Number(state.withdrawalRate.toFixed(2)));
+        setIfIdle('inp-income-tax', state.effIncomeTax);
+        setIfIdle('inp-cg-tax', state.capGainsTax);
+        setIfIdle('inp-stock-ret', state.marketReturn);
+        setIfIdle('inp-stock-var', state.marketVariance);
+        setIfIdle('inp-bond-ret', state.bondReturn);
+        setIfIdle('inp-inflation', state.inflation);
+        setIfIdle('inp-mer', state.merFee);
+        setIfIdle('inp-curr-inc', fmtCurrency(state.currentIncome));
+        setIfIdle('inp-gov-inc', fmtCurrency(state.otherIncome));
+
+        document.getElementById('inp-stock-alloc').value = state.stockAlloc;
+        document.getElementById('val-stock-alloc').textContent = `${state.stockAlloc}% Stocks / ${100 - state.stockAlloc}% Bonds`;
+        document.getElementById('inp-spend-rule').value = state.spendRule;
+        document.getElementById('inp-withdraw-order').value = state.withdrawalOrder;
+
+        document.getElementById('btn-real').classList.toggle('is-active', state.realMode);
+        document.getElementById('btn-nominal').classList.toggle('is-active', !state.realMode);
+
+        renderAllocationBar();
+      }
+
+      function renderOutputs() {
+        renderKPIs();
+        renderChart();
+        renderInsights();
+        renderTable();
+      }
+
+      function persistState() {
         try {
-          const decompressed = LZString.decompressFromEncodedURIComponent(encoded);
-          if (!decompressed) return null;
-          const shortObj = JSON.parse(decompressed);
-          const fullObj = {};
-          for (const [shortK, val] of Object.entries(shortObj)) { const fullK = REVERSE_KEY_MAP[shortK]; if (fullK) fullObj[fullK] = val; }
-          return fullObj;
-        } catch (e) { return null; }
-      };
+          localStorage.setItem('fireCalcData', JSON.stringify({ params: state, theme }));
+        } catch (_) {}
+      }
 
-      useEffect(() => {
-        setIsClient(true);
+      let simDebounce = null;
+      function scheduleUpdate(immediate = false) {
+        syncInputsFromState();
+        persistState();
+        if (simDebounce) clearTimeout(simDebounce);
+        if (immediate) {
+          runSimulation();
+        } else {
+          simDebounce = setTimeout(runSimulation, 45);
+        }
+      }
+
+      function applyTheme(nextTheme) {
+        theme = nextTheme === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', theme === 'light' ? '#F4F7FB' : '#0B0F17');
+        document.getElementById('icon-sun').style.display = theme === 'dark' ? 'block' : 'none';
+        document.getElementById('icon-moon').style.display = theme === 'light' ? 'block' : 'none';
+        persistState();
+        if (simResults) renderChart();
+      }
+
+      // Share link encoding / decoding (backward-compatible with LZString ?d=)
+      function encodeShareState(obj) {
+        const shortObj = {};
+        for (const [k, v] of Object.entries(obj)) {
+          if (KEY_MAP[k]) shortObj[KEY_MAP[k]] = v;
+        }
+        const json = JSON.stringify(shortObj);
+        if (window.LZString) return LZString.compressToEncodedURIComponent(json);
+        return btoa(unescape(encodeURIComponent(json)));
+      }
+
+      function decodeShareState(encoded) {
+        try {
+          let json = null;
+          if (window.LZString) json = LZString.decompressFromEncodedURIComponent(encoded);
+          if (!json) json = decodeURIComponent(escape(atob(encoded)));
+          const shortObj = JSON.parse(json);
+          const out = {};
+          for (const [sk, v] of Object.entries(shortObj)) {
+            const fk = REVERSE_KEY_MAP[sk];
+            if (fk) out[fk] = v;
+          }
+          // Migrate legacy flexibleSpending boolean -> spendRule
+          if (out.flexibleSpending === true && !out.spendRule) {
+            out.spendRule = 'skip_down';
+          }
+          delete out.flexibleSpending;
+          return out;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function loadInitialState() {
+        let loaded = false;
         const urlParams = new URLSearchParams(window.location.search);
-        let finalParams = { ...defaultParams };
-        let stateLoaded = false;
         const compressed = urlParams.get('d');
         if (compressed) {
-          const decoded = decodeState(compressed);
-          if (decoded) { finalParams = { ...finalParams, ...decoded }; stateLoaded = true; }
-        }
-        if (!stateLoaded) {
-          for (const [key, val] of urlParams.entries()) { if (key in defaultParams) { finalParams[key] = key === 'country' ? val : parseFloat(val); stateLoaded = true; } }
-        }
-        if (!stateLoaded) {
-          const stored = localStorage.getItem('fireCalcData');
-          if (stored) { try { const parsed = JSON.parse(stored); finalParams = { ...finalParams, ...parsed.params }; if (parsed.theme) setTheme(parsed.theme === 'slate' ? 'sage' : parsed.theme); } catch (e) {} }
-        }
-        setParams(finalParams);
-      }, []);
-
-      useEffect(() => { if (isClient) localStorage.setItem('fireCalcData', JSON.stringify({ params, theme })); }, [params, theme, isClient]);
-
-      useEffect(() => {
-        if (!isClient) return;
-        const styleTag = document.getElementById('dynamic-theme') || document.createElement('style');
-        styleTag.id = 'dynamic-theme'; document.head.appendChild(styleTag);
-        styleTag.innerHTML = `:root { ${THEMES[theme] || THEMES['zinc']} }`;
-        document.documentElement.setAttribute('data-theme', theme);
-      }, [theme, isClient]);
-
-      const curLabel = LABELS[params.country || 'CA'];
-      const totalNow = params.tfsa + params.rrsp + params.nonreg + params.cash;
-
-      const handleNumChange = (field, val, min, max) => {
-        let num = parseFloat(val) || 0;
-        if (min !== undefined && num < min) num = min;
-        if (max !== undefined && num > max) num = max;
-        setParams(p => ({ ...p, [field]: num }));
-      };
-
-      const handleCurrencyChange = (field, num) => {
-        setParams(p => {
-          const newParams = { ...p, [field]: Math.round(num) };
-          const total = newParams.tfsa + newParams.rrsp + newParams.nonreg + newParams.cash;
-          if (field === 'withdrawalAmount' && total > 0) newParams.withdrawalRate = parseFloat(((num / total) * 100).toFixed(4));
-          else if (['tfsa', 'rrsp', 'nonreg', 'cash'].includes(field) && total > 0) newParams.withdrawalRate = parseFloat(((newParams.withdrawalAmount / total) * 100).toFixed(4));
-          return newParams;
-        });
-      };
-
-      const handleRateChange = (num) => {
-        let cleanRate = parseFloat(num.toFixed(4));
-        setParams(p => {
-          const newParams = { ...p, withdrawalRate: cleanRate };
-          const total = newParams.tfsa + newParams.rrsp + newParams.nonreg + newParams.cash;
-          newParams.withdrawalAmount = Math.round(total * (cleanRate / 100));
-          return newParams;
-        });
-      };
-
-      const handleShare = () => {
-        const encoded = encodeState(params);
-        let shareUrl = 'https://cor.win/firecalc.html?d=' + encoded;
-        
-        try {
-          if (window.location.origin !== 'null' && !window.location.protocol.startsWith('blob')) {
-            const url = new URL(window.location.href);
-            url.searchParams.set('d', encoded);
-            shareUrl = url.toString();
-            window.history.replaceState({}, '', url);
+          const decoded = decodeShareState(compressed);
+          if (decoded) {
+            const base = makeDefaults(decoded.country || 'CA');
+            state = { ...base, ...decoded };
+            activePreset = null;
+            loaded = true;
           }
-        } catch (e) {}
-
-        const dummy = document.createElement('input');
-        document.body.appendChild(dummy);
-        dummy.value = shareUrl;
-        dummy.select();
-        document.execCommand('copy');
-        document.body.removeChild(dummy);
-        
-        setShareText('Copied!');
-        setTimeout(() => setShareText('Share Link'), 2000);
-      };
-
-      const handleReset = () => {
-        localStorage.removeItem('fireCalcData');
-        setParams(defaultParams);
-        try {
-          if (window.location.origin !== 'null' && !window.location.protocol.startsWith('blob')) {
-            const url = new URL(window.location.href);
-            url.search = '';
-            window.history.replaceState({}, '', url);
-          }
-        } catch (e) {}
-      };
-
-      const handleReRoll = () => { baseSeed = Math.floor(Math.random() * 100000); runSimulation(); };
-
-      const runSimulation = () => {
-        const { age, years, tfsa, rrsp, nonreg, cash, stockAlloc, withdrawalAmount, inflation, flexibleSpending, marketReturn, marketVariance, bondReturn, merFee, currentIncome, currentIncomeEnd, otherIncome, otherIncomeStart } = params;
-        const total = tfsa + rrsp + nonreg + cash;
-        const infl = inflation / 100, mMean = marketReturn / 100, mVar = marketVariance / 100, bRet = bondReturn / 100, fee = merFee / 100, sPct = stockAlloc / 100;
-        const wStock = total > 0 ? (tfsa + rrsp + nonreg) * sPct / total : 0;
-        const wBond = total > 0 ? ((tfsa + rrsp + nonreg) * (1 - sPct) + cash) / total : 0;
-        let blendedMean = (wStock * mMean) + (wBond * bRet) - fee;
-        const blendedStdDev = wStock * mVar;
-        const numSimulations = params.simulations;
-
-        let seedGen = baseSeed;
-        const marketReturnsMatrix = Array.from({ length: numSimulations }, () => Array.from({ length: years }, () => {
-          let u = 0, v = 0; while (u === 0) { let x = Math.sin(seedGen++) * 10000; u = x - Math.floor(x); } while (v === 0) { let y = Math.sin(seedGen++) * 10000; v = y - Math.floor(y); }
-          return blendedMean + (blendedStdDev * Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v));
-        }));
-
-        let successes = 0, finalBalances = [], earliestFailureIndex = -1, minFailureStep = Infinity;
-        const simulationDatasets = [];
-        let yearlyAggregates = Array.from({ length: years + 1 }, () => ({ balances: [], withdrawals: [], incomes: [], growths: [] }));
-
-        for (let s = 0; s < numSimulations; s++) {
-          yearlyAggregates[0].balances.push(totalNow);
-          let simBal = totalNow, simWithdrawal = withdrawalAmount, dataPoints = [simBal], runFailedStep = Infinity;
-          for (let i = 1; i <= years; i++) {
-            const year = currentYear + i;
-            let simIncome = 0;
-            if (year >= otherIncomeStart) simIncome += otherIncome * Math.pow(1 + infl, i);
-            if (year <= currentIncomeEnd) simIncome += currentIncome * Math.pow(1 + infl, i);
-            let investable = Math.max(0, simBal + simIncome - simWithdrawal);
-            let growth = investable * marketReturnsMatrix[s][i - 1];
-            let end = investable + growth;
-            if (end <= 0) { end = 0; if (runFailedStep === Infinity) runFailedStep = i; }
-            yearlyAggregates[i].balances.push(end);
-            yearlyAggregates[i].withdrawals.push(simWithdrawal);
-            yearlyAggregates[i].incomes.push(simIncome);
-            yearlyAggregates[i].growths.push(growth);
-            if (!(flexibleSpending && marketReturnsMatrix[s][i - 1] < 0)) simWithdrawal *= (1 + infl);
-            simBal = end;
-            if (dataPoints[dataPoints.length - 1] > 0) dataPoints.push(simBal);
-          }
-          if (runFailedStep === Infinity) successes++;
-          finalBalances.push(simBal);
-          if (runFailedStep < minFailureStep) { minFailureStep = runFailedStep; earliestFailureIndex = s; }
-          simulationDatasets.push({ label: `Sim ${s}`, data: dataPoints, pointRadius: 0, fill: false, tension: 0.4 });
         }
-
-        const sortedBalances = [...finalBalances].sort((a, b) => a - b);
-        const medianPathData = yearlyAggregates.map(y => getMedian(y.balances));
-        
-        let target100 = total, low = 0, high = 50000000;
-        for (let step = 0; step < 30; step++) {
-          let mid = (low + high) / 2, allSuccess = true;
-          for (let s = 0; s < numSimulations; s++) {
-            let simBal = mid, simWithdrawal = withdrawalAmount, runFailed = false;
-            for (let i = 1; i <= years; i++) {
-              let simIncome = 0;
-              if (currentYear + i >= otherIncomeStart) simIncome += otherIncome * Math.pow(1 + infl, i);
-              if (currentYear + i <= currentIncomeEnd) simIncome += currentIncome * Math.pow(1 + infl, i);
-              let end = Math.max(0, simBal + simIncome - simWithdrawal) * (1 + marketReturnsMatrix[s][i - 1]);
-              if (end <= 0) { runFailed = true; break; }
-              if (!(flexibleSpending && marketReturnsMatrix[s][i - 1] < 0)) simWithdrawal *= (1 + infl);
-              simBal = end;
+        if (!loaded) {
+          try {
+            const raw = localStorage.getItem('fireCalcData');
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed.theme === 'light' || parsed.theme === 'dark') {
+                theme = parsed.theme;
+              }
+              if (parsed.params && typeof parsed.params === 'object') {
+                const p = { ...parsed.params };
+                if (p.flexibleSpending === true && !p.spendRule) p.spendRule = 'skip_down';
+                delete p.flexibleSpending;
+                const base = makeDefaults(p.country || 'CA');
+                state = { ...base, ...p };
+                activePreset = null;
+              }
             }
-            if (runFailed) { allSuccess = false; break; }
+          } catch (_) {}
+        }
+      }
+
+      // Bindings
+      function bindCurrencyInput(id, field, maxVal) {
+        const el = document.getElementById(id);
+        el.addEventListener('focus', () => {
+          el.value = state[field] === 0 ? '' : String(Math.round(state[field]));
+        });
+        el.addEventListener('input', () => {
+          activePreset = null;
+          const num = clamp(parseCurrency(el.value), 0, maxVal);
+          state[field] = num;
+          const total = state.tfsa + state.rrsp + state.nonreg + state.cash;
+          if (field === 'withdrawalAmount' && total > 0) {
+            state.withdrawalRate = parseFloat(((num / total) * 100).toFixed(4));
+          } else if (['tfsa', 'rrsp', 'nonreg', 'cash'].includes(field) && total > 0) {
+            state.withdrawalRate = parseFloat(((state.withdrawalAmount / total) * 100).toFixed(4));
           }
-          if (allSuccess) { target100 = mid; high = mid; } else { low = mid; }
+          scheduleUpdate(false);
+        });
+        el.addEventListener('blur', () => {
+          el.value = fmtCurrency(state[field]);
+        });
+        el.addEventListener('keydown', (e) => { if (e.key === 'Enter') el.blur(); });
+      }
+
+      function bindNumberInput(id, field, minVal, maxVal, onAfter = null) {
+        const el = document.getElementById(id);
+        el.addEventListener('input', () => {
+          activePreset = null;
+          const raw = parseFloat(el.value);
+          if (!Number.isFinite(raw)) return;
+          state[field] = clamp(raw, minVal, maxVal);
+          if (onAfter) onAfter(state[field]);
+          scheduleUpdate(false);
+        });
+        el.addEventListener('blur', () => {
+          const raw = parseFloat(el.value);
+          state[field] = clamp(Number.isFinite(raw) ? raw : minVal, minVal, maxVal);
+          if (onAfter) onAfter(state[field]);
+          el.value = state[field];
+          scheduleUpdate(true);
+        });
+        el.addEventListener('keydown', (e) => { if (e.key === 'Enter') el.blur(); });
+      }
+
+      function exportCSV() {
+        if (!simResults) return;
+        const reg = getRegion();
+        const ledger = simResults.repRun.ledger;
+        const isReal = state.realMode;
+        const basis = isReal ? 'Real' : 'Nominal';
+        const header = ['Year', 'Age', `Start (${basis})`, 'Income', 'Spend', 'Est Tax', 'Growth', 'End Bal', 'Cash', reg.nonregShort, reg.rrspShort, reg.tfsaShort];
+        const lines = [header.join(',')];
+
+        for (let i = 1; i < ledger.length; i++) {
+          const row = ledger[i];
+          const prev = ledger[i - 1];
+          const dFlow = isReal ? row.deflator : 1;
+          const dEnd = isReal ? row.endDeflator : 1;
+          const dStart = isReal ? (i === 1 ? 1 : prev.endDeflator) : 1;
+
+          const startBal = Math.round(row.startBal / dStart);
+          const income = Math.round(row.grossIncome / dFlow);
+          const spend = Math.round(row.actualSpend / dFlow);
+          const tax = Math.round(row.totalTax / dFlow);
+          const endBal = Math.round(row.endBal / dEnd);
+          const growth = isReal ? (endBal - (startBal + income - spend - tax)) : Math.round(row.growth);
+
+          lines.push([
+            row.year, row.age, startBal, income, spend, tax, growth, endBal,
+            Math.round(row.cash / dEnd), Math.round(row.nonreg / dEnd),
+            Math.round(row.rrsp / dEnd), Math.round(row.tfsa / dEnd)
+          ].join(','));
         }
 
-        const exactSuccess = (successes / numSimulations) * 100;
-        setResults({ 
-          successRate: (exactSuccess > 99 && exactSuccess < 100) ? parseFloat(exactSuccess.toFixed(1)) : Math.round(exactSuccess), 
-          medianEnd: getMedian(finalBalances), p10End: sortedBalances[Math.floor(numSimulations * 0.1)], p90End: sortedBalances[Math.floor(numSimulations * 0.9)], 
-          target100, medianPathData, simulationDatasets, yearlyAggregates, earliestFailureIndex 
+        const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `corwin-firecalc-${state.country.toLowerCase()}-${basis.toLowerCase()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function init() {
+        const yearEl = document.getElementById('copyright-year');
+        if (yearEl && CURRENT_YEAR > 2026) yearEl.textContent = String(CURRENT_YEAR);
+
+        loadInitialState();
+        applyTheme(theme);
+
+        // Collapsible cards
+        document.querySelectorAll('.panel-toggle').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const panel = btn.closest('.panel');
+            const collapsed = panel.classList.toggle('is-collapsed');
+            btn.setAttribute('aria-expanded', String(!collapsed));
+          });
         });
-      };
 
-      const getAdvice = () => {
-        const { successRate } = results;
-        const { stockAlloc, merFee, flexibleSpending, cash } = params;
-        const advice = [];
-        if (successRate >= 95) advice.push({ type: 'success', text: "Strategy robust. Current plan shows a high probability of success." });
-        else if (successRate < 70) advice.push({ type: 'danger', text: "Probability of failure is high. Consider reducing spend or increasing equity exposure." });
-        if (merFee > 0.5) advice.push({ type: 'warning', text: "Portfolio drag detected due to elevated management fees. Utilizing lower-fee investment options can significantly extend portfolio longevity." });
-        if (stockAlloc < 50 && successRate < 90) advice.push({ type: 'warning', text: "Conservative asset mix may be creating equity drag preventing long-term sustainability." });
-        if (cash > totalNow * 0.15) advice.push({ type: 'warning', text: "High cash position detected. Inflation may erode purchasing power faster than it can grow." });
-        if (!flexibleSpending && successRate < 95) advice.push({ type: 'info', text: "Enable Flex Spend to skip inflation raises in down years, significantly improving success rates." });
-        return advice;
-      };
+        // Theme toggle
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+          applyTheme(theme === 'dark' ? 'light' : 'dark');
+        });
 
-      useEffect(() => { if (isClient) runSimulation(); }, [params, isClient]);
+        // Region buttons
+        document.querySelectorAll('[data-country]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const nextC = btn.dataset.country;
+            if (nextC === state.country) return;
+            const prevReg = REGIONS[state.country] || REGIONS.CA;
+            const nextReg = REGIONS[nextC];
+            state.country = nextC;
+            // Update tax defaults if user hasn't customized them away from previous region defaults
+            if (state.effIncomeTax === prevReg.defaultIncomeTax) state.effIncomeTax = nextReg.defaultIncomeTax;
+            if (state.capGainsTax === prevReg.defaultCapGainsTax) state.capGainsTax = nextReg.defaultCapGainsTax;
+            scheduleUpdate(true);
+          });
+        });
 
-      useEffect(() => {
-        if (!isClient || !chartRef.current || results.simulationDatasets.length === 0) return;
-        if (chartInstance.current) chartInstance.current.destroy();
-        const style = getComputedStyle(document.documentElement);
-        const getV = (n, f) => style.getPropertyValue(n).trim() || f;
-        const getColor = (v) => (v && !v.startsWith('#') && !v.startsWith('hsl') && !v.startsWith('rgba')) ? `hsl(${v})` : v;
-        const primaryColor = getColor(getV('--primary', '75 100% 50%')), bgCard = getColor(getV('--card', '240 10% 9%')), borderCard = getColor(getV('--border', '240 4% 16%')), foregroundColor = getColor(getV('--foreground', '#fff')), mutedForegroundColor = getColor(getV('--muted-foreground', '#a1a1aa'));
-        const isL = theme === 'light', defC = isL ? 'rgba(37, 99, 235, 0.08)' : 'rgba(255, 255, 255, 0.05)', failC = 'rgba(244, 63, 94, 0.8)';
-        const styledDS = results.simulationDatasets.map((ds, idx) => ({ ...ds, borderColor: idx === results.earliestFailureIndex ? failC : defC, borderWidth: idx === results.earliestFailureIndex ? 2 : 1, order: idx === results.earliestFailureIndex ? 2 : 10 }));
-        chartInstance.current = new Chart(chartRef.current.getContext('2d'), { type: 'line', data: { labels: Array.from({ length: params.years + 1 }, (_, i) => currentYear + i), datasets: [{ label: 'Median', data: results.medianPathData, borderColor: primaryColor, borderWidth: 3, pointRadius: 0, tension: 0.4, order: 1 }, ...styledDS] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false, backgroundColor: bgCard, titleColor: foregroundColor, bodyColor: mutedForegroundColor, borderColor: borderCard, borderWidth: 1, padding: 12, callbacks: { title: (items) => `${items[0].label} (Age: ${params.age + (parseInt(items[0].label) - currentYear)})`, label: (context) => context.dataset.label === 'Median' ? `Median: ${formatCurrency(context.raw, curLabel.currency, curLabel.locale)}` : context.dataset.label === 'Earliest Failure' ? `Early Fail: ${formatCurrency(context.raw, curLabel.currency, curLabel.locale)}` : '' } } }, scales: { y: { beginAtZero: true, max: Math.max(results.p90End, totalNow) * 1.25, grid: { color: getColor(getV('--chart-grid', 'rgba(255,255,255,0.05)')) }, ticks: { color: getColor(getV('--chart-text', '#94a3b8')), callback: (v) => `${curLabel.symbol}${v >= 1e6 ? (v/1e6).toFixed(1)+'M' : v >= 1e3 ? (v/1e3).toFixed(0)+'k' : v}` } }, x: { grid: { color: getColor(getV('--chart-grid', 'rgba(255,255,255,0.05)')) }, ticks: { color: getColor(getV('--chart-text', '#94a3b8')) } } }, interaction: { mode: 'nearest', axis: 'x', intersect: false } } });
-      }, [results, theme, isClient, params.years, params.age]);
+        // Presets
+        document.querySelectorAll('[data-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const key = btn.dataset.preset;
+            if (!PRESETS[key]) return;
+            const prevReal = state.realMode;
+            state = { ...PRESETS[key](state.country), realMode: prevReal };
+            activePreset = key;
+            scheduleUpdate(true);
+          });
+        });
 
-      if (!isClient) return null;
+        // Bind numeric & currency fields
+        bindNumberInput('inp-age', 'age', 18, 95);
+        bindNumberInput('inp-years', 'years', 5, 80);
+        bindNumberInput('inp-sims', 'simulations', 200, 3000);
+        bindCurrencyInput('inp-tfsa', 'tfsa', 20000000);
+        bindCurrencyInput('inp-rrsp', 'rrsp', 50000000);
+        bindCurrencyInput('inp-nonreg', 'nonreg', 100000000);
+        bindCurrencyInput('inp-cash', 'cash', 50000000);
+        bindCurrencyInput('inp-spend', 'withdrawalAmount', 5000000);
+        bindNumberInput('inp-rate', 'withdrawalRate', 0, 50, (rate) => {
+          const total = state.tfsa + state.rrsp + state.nonreg + state.cash;
+          state.withdrawalAmount = Math.round(total * (rate / 100));
+        });
+        bindNumberInput('inp-income-tax', 'effIncomeTax', 0, 75);
+        bindNumberInput('inp-cg-tax', 'capGainsTax', 0, 75);
+        bindNumberInput('inp-stock-ret', 'marketReturn', 0, 30);
+        bindNumberInput('inp-stock-var', 'marketVariance', 0, 60);
+        bindNumberInput('inp-bond-ret', 'bondReturn', 0, 20);
+        bindNumberInput('inp-inflation', 'inflation', 0, 20);
+        bindNumberInput('inp-mer', 'merFee', 0, 5);
+        bindCurrencyInput('inp-curr-inc', 'currentIncome', 10000000);
+        bindCurrencyInput('inp-gov-inc', 'otherIncome', 500000);
 
-      return (
-        <div className="flex min-h-screen lg:h-screen w-full flex-col bg-[hsl(var(--background))] text-[hsl(var(--foreground))] transition-colors duration-300 font-sans">
-          <header className="sticky top-0 lg:static flex h-16 shrink-0 items-center justify-between border-b border-[hsl(var(--border))] px-6 bg-[hsl(var(--card))]/80 backdrop-blur z-20">
-            <div className="flex items-center gap-3">
-              <a href="/" className="flex items-center gap-3 hover:opacity-80 transition-opacity">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[hsl(var(--border))] bg-[image:var(--card-gradient)] shadow-[0_0_15px_-3px_hsl(var(--primary)/0.2)]"><Leaf className="h-4 w-4 text-[hsl(var(--primary))]" /></div>
-                <div><h1 className="text-sm font-bold tracking-tight">{curLabel.title}</h1><p className="text-[10px] text-[hsl(var(--muted-foreground))]">Monte Carlo Simulation</p></div>
-              </a>
-            </div>
-            <div className="flex items-center gap-2">
-              <label className="hidden sm:block text-[10px] uppercase tracking-wider text-[hsl(var(--muted-foreground))] font-bold">Theme</label>
-              <select value={theme} onChange={(e) => setTheme(e.target.value)} className="h-8 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-1 text-xs outline-none focus:ring-2 focus:ring-[hsl(var(--primary))/50] font-medium shadow-sm hover:border-[hsl(var(--primary))/50]">
-                <option value="zinc">Zinc (Dark)</option><option value="sage">Sage (Dark)</option><option value="light">Light</option><option value="cyber">Cyberpunk</option>
-              </select>
-            </div>
-          </header>
+        document.getElementById('inp-stock-alloc').addEventListener('input', (e) => {
+          activePreset = null;
+          state.stockAlloc = parseInt(e.target.value, 10);
+          scheduleUpdate(false);
+        });
 
-          <div className="flex flex-1 flex-col lg:flex-row lg:overflow-hidden lg:min-h-0">
-            <aside className="w-full lg:w-[420px] flex-shrink-0 border-b lg:border-b-0 lg:border-r border-[hsl(var(--border))] bg-[hsl(var(--background))] lg:overflow-y-auto custom-scrollbar p-6 space-y-6">
-              <CollapsibleCard title="Setup" icon={User}>
-                <div className="space-y-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[hsl(var(--muted-foreground))]">Region</label>
-                    <div className="flex bg-[hsl(var(--muted))] rounded-lg p-1 shadow-sm w-full">
-                      {['US', 'CA', 'EU'].map(c => (
-                        <button key={c} onClick={() => setParams(p => ({ ...p, country: c }))} className={`flex-1 py-1.5 text-xs font-bold rounded-md transition-colors emoji-text ${params.country === c ? 'bg-[hsl(var(--card))] text-[hsl(var(--primary))] shadow-sm' : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'}`}>
-                          {c === 'US' ? '🇺🇸 USA' : c === 'CA' ? '🇨🇦 Canada' : '🇪🇺 EU'}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <FormInput label="Current Age" type="number" value={params.age} min={1} max={100} onChange={(v) => handleNumChange('age', v, 1, 100)} />
-                  <FormInput label="Years to Project" type="number" value={params.years} min={1} max={100} onChange={(v) => handleNumChange('years', v, 1, 100)} />
-                  <FormInput label="Iterations" type="number" value={params.simulations} min={100} max={1000} onChange={(v) => handleNumChange('simulations', v, 100, 1000)} />
-                </div>
-              </CollapsibleCard>
+        document.getElementById('inp-spend-rule').addEventListener('change', (e) => {
+          activePreset = null;
+          state.spendRule = e.target.value;
+          scheduleUpdate(true);
+        });
 
-              <CollapsibleCard title={`Assets (${curLabel.currency})`} icon={Coins}>
-                <div className="space-y-4">
-                  <CurrencyInput label={curLabel.tfsa} value={params.tfsa} tooltip={curLabel.tfsaTooltip} currency={curLabel.currency} locale={curLabel.locale} onChange={(v) => handleCurrencyChange('tfsa', v)} max={5000000} />
-                  <CurrencyInput label={curLabel.rrsp} value={params.rrsp} tooltip={curLabel.rrspTooltip} currency={curLabel.currency} locale={curLabel.locale} onChange={(v) => handleCurrencyChange('rrsp', v)} max={10000000} />
-                  <CurrencyInput label={curLabel.nonreg} value={params.nonreg} tooltip={curLabel.nonregTooltip} currency={curLabel.currency} locale={curLabel.locale} onChange={(v) => handleCurrencyChange('nonreg', v)} max={10000000} />
-                  <div className="h-px w-full bg-[hsl(var(--border))] my-4" /><CurrencyInput label={`Cash / Fixed (${curLabel.symbol})`} value={params.cash} tooltip="Excluded from equity mix" currency={curLabel.currency} locale={curLabel.locale} onChange={(v) => handleCurrencyChange('cash', v)} max={10000000} />
-                  <div className="pt-2"><Slider label="Equity Mix" value={params.stockAlloc} min={0} max={100} displayValue={`${params.stockAlloc}% Stocks / ${100 - params.stockAlloc}% Bonds`} onChange={(v) => handleNumChange('stockAlloc', v)} /></div>
-                </div>
-              </CollapsibleCard>
+        document.getElementById('inp-withdraw-order').addEventListener('change', (e) => {
+          activePreset = null;
+          state.withdrawalOrder = e.target.value;
+          scheduleUpdate(true);
+        });
 
-              <CollapsibleCard title="Assumptions" icon={Sliders}>
-                <div className="space-y-5">
-                  <div className="grid grid-cols-2 gap-4 relative">
-                    <div className="absolute top-[34px] left-[50%] -translate-x-[50%] z-10 text-[hsl(var(--primary))/50] hidden sm:block"><Link2 className="h-3.5 w-3.5" /></div>
-                    <CurrencyInput label={`Annual Spend (${curLabel.symbol})`} value={params.withdrawalAmount} tooltip="Total spending in today's dollars." currency={curLabel.currency} locale={curLabel.locale} onChange={(v) => handleCurrencyChange('withdrawalAmount', v, totalNow * 0.5)} />
-                    <FormInput label="Rate (%)" type="number" step="0.0001" value={params.withdrawalRate} tooltip="Calculated initial withdrawal rate." onChange={handleRateChange} min={0} max={50} />
-                  </div>
-                  <div className="grid grid-cols-2 gap-4 items-end">
-                    <FormInput label="Inflation (%)" type="number" step="0.1" value={params.inflation} onChange={(v) => handleNumChange('inflation', v, 0, 200)} />
-                    <div className="flex items-center pb-2">
-                      <label className="flex items-center cursor-pointer">
-                        <input type="checkbox" checked={params.flexibleSpending} onChange={(e) => setParams({ ...params, flexibleSpending: e.target.checked })} className="sr-only peer" />
-                        <div className="relative w-9 h-5 bg-[hsl(var(--muted))] rounded-full peer peer-checked:after:translate-x-full after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[hsl(var(--primary))] shadow-sm"></div>
-                        <span className="ms-2 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Flex Spend</span>
-                      </label><Tooltip text="Skip inflation raise in down years" />
-                    </div>
-                  </div>
-                  <div className="h-px w-full bg-[hsl(var(--border))]" />
-                  <div className="grid grid-cols-2 gap-4">
-                    <FormInput label="Stock Return (%)" type="number" step="0.1" value={params.marketReturn} onChange={(v) => handleNumChange('marketReturn', v, 0, 100)} />
-                    <FormInput label="Variance (%)" type="number" step="0.1" value={params.marketVariance} onChange={(v) => handleNumChange('marketVariance', v, 0, 100)} tooltip="Std Dev (12-13% typical)" />
-                    <FormInput label="Fixed Income (%)" type="number" step="0.1" value={params.bondReturn} onChange={(v) => handleNumChange('bondReturn', v, 0, 100)} />
-                    <FormInput label="MER Fee (%)" type="number" step="0.01" value={params.merFee} onChange={(v) => handleNumChange('merFee', v, 0, 50)} />
-                  </div>
-                </div>
-              </CollapsibleCard>
+        document.getElementById('inp-curr-inc-end').addEventListener('input', (e) => {
+          activePreset = null;
+          state.currentIncomeEnd = parseInt(e.target.value, 10);
+          scheduleUpdate(false);
+        });
 
-              <CollapsibleCard title="Future Income" icon={Banknote}>
-                <div className="space-y-6">
-                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-4 items-end">
-                    <div className="sm:col-span-3"><CurrencyInput label={`Income (${curLabel.symbol})`} value={params.currentIncome} tooltip="Active employment or other sources" currency={curLabel.currency} locale={curLabel.locale} onChange={(v) => handleCurrencyChange('currentIncome', v)} max={100000000} /></div>
-                    <div className="sm:col-span-2 pb-1"><Slider label="Until" value={params.currentIncomeEnd} min={currentYear + 1} max={currentYear + params.years} onChange={(v) => handleNumChange('currentIncomeEnd', v)} /></div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-4 items-end">
-                    <div className="sm:col-span-3"><CurrencyInput label={curLabel.govPension} value={params.otherIncome} tooltip={curLabel.govPensionTooltip} currency={curLabel.currency} locale={curLabel.locale} onChange={(v) => handleCurrencyChange('otherIncome', v)} max={1000000} /></div>
-                    <div className="sm:col-span-2 pb-1"><Slider label="Starts" value={params.otherIncomeStart} min={currentYear + 1} max={currentYear + params.years} onChange={(v) => handleNumChange('otherIncomeStart', v)} /></div>
-                  </div>
-                </div>
-              </CollapsibleCard>
+        document.getElementById('inp-gov-start').addEventListener('input', (e) => {
+          activePreset = null;
+          state.otherIncomeStart = parseInt(e.target.value, 10);
+          scheduleUpdate(false);
+        });
 
-              <div className="flex flex-col gap-3 pt-2">
-                <button onClick={handleReRoll} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[image:var(--primary-gradient)] text-[hsl(var(--primary-foreground))] font-bold shadow-lg border-0 hover:opacity-90"><Dices className="h-4 w-4" /> Recalculate (new seed)</button>
-                <div className="grid grid-cols-2 gap-3">
-                  <button onClick={handleShare} className="h-9 w-full flex items-center justify-center gap-2 rounded-lg bg-[hsl(var(--muted))] text-[hsl(var(--foreground))] text-xs font-semibold transition-colors hover:bg-[hsl(var(--border))] hover:text-[hsl(var(--primary))] shadow-sm"><Share2 className="h-3 w-3" /> {shareText}</button>
-                  <button onClick={handleReset} className="h-9 w-full rounded-lg bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] text-xs font-semibold transition-colors hover:bg-[hsl(var(--border))] hover:text-[hsl(var(--primary))] shadow-sm">Reset Defaults</button>
-                </div>
-              </div>
-            </aside>
+        // Real / Nominal toggle
+        document.getElementById('btn-real').addEventListener('click', () => {
+          if (state.realMode) return;
+          state.realMode = true;
+          syncInputsFromState();
+          persistState();
+          renderOutputs();
+        });
+        document.getElementById('btn-nominal').addEventListener('click', () => {
+          if (!state.realMode) return;
+          state.realMode = false;
+          syncInputsFromState();
+          persistState();
+          renderOutputs();
+        });
 
-            <main className="flex-1 bg-[hsl(var(--background))] custom-scrollbar p-4 lg:p-8 lg:overflow-y-auto relative">
-              <div className="mx-auto max-w-6xl space-y-6">
-                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-                  <StatCard title="Total Portfolio" value={formatCurrency(totalNow, curLabel.currency, curLabel.locale)} subtitle="Current value" isGradient={true} highlight={true} />
-                  <StatCard title="Required for 100%" value={formatCurrency(results.target100, curLabel.currency, curLabel.locale)} subtitle="Portfolio needed today" />
-                  <StatCard title="Success Rate" value={`${results.successRate}%`} highlight={results.successRate > 90} />
-                  <StatCard title="Median Balance" value={formatCurrency(results.medianEnd, curLabel.currency, curLabel.locale)} />
-                  <StatCard title="Worst Decile (10th)" value={formatCurrency(results.p10End, curLabel.currency, curLabel.locale)} />
-                  <StatCard title="Best Decile (90th)" value={formatCurrency(results.p90End, curLabel.currency, curLabel.locale)} />
-                </div>
-                
-                <div className="space-y-6">
-                  <CollapsibleCard title="Portfolio Projection" icon={Leaf}>
-                    <div className="mb-4"><p className="text-xs font-medium text-[hsl(var(--muted-foreground))]">{params.simulations} Monte Carlo iterations based on applied volatility</p></div>
-                    <div className="h-[400px] w-full relative"><canvas ref={chartRef}></canvas></div>
-                  </CollapsibleCard>
+        // Chart tabs & overlays
+        document.getElementById('tab-fan').addEventListener('click', () => {
+          activeTab = 'fan';
+          document.getElementById('tab-fan').classList.add('is-active');
+          document.getElementById('tab-fan').setAttribute('aria-selected', 'true');
+          document.getElementById('tab-accounts').classList.remove('is-active');
+          document.getElementById('tab-accounts').setAttribute('aria-selected', 'false');
+          renderChart();
+        });
+        document.getElementById('tab-accounts').addEventListener('click', () => {
+          activeTab = 'accounts';
+          document.getElementById('tab-accounts').classList.add('is-active');
+          document.getElementById('tab-accounts').setAttribute('aria-selected', 'true');
+          document.getElementById('tab-fan').classList.remove('is-active');
+          document.getElementById('tab-fan').setAttribute('aria-selected', 'false');
+          renderChart();
+        });
+        document.getElementById('chk-earliest-fail').addEventListener('change', (e) => {
+          showEarliestFail = e.target.checked;
+          renderChart();
+        });
 
-                  <CollapsibleCard title="Strategy Guidance" icon={ShieldCheck}>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {getAdvice().map((adv, idx) => (
-                        <div key={idx} className={`flex gap-3 p-3 rounded-xl border text-xs leading-relaxed ${adv.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-500' : adv.type === 'danger' ? 'bg-rose-500/10 border-rose-500/20 text-rose-500' : adv.type === 'warning' ? 'bg-amber-500/10 border-amber-500/20 text-amber-500' : 'bg-sky-500/10 border-sky-500/20 text-sky-500'}`}>
-                          <div className="shrink-0 mt-0.5"><Info className="h-3 w-3" /></div>
-                          <div>{adv.text}</div>
-                        </div>
-                      ))}
-                    </div>
-                  </CollapsibleCard>
+        // Show Accounts table toggle
+        document.getElementById('chk-show-accounts').addEventListener('change', (e) => {
+          showAccounts = e.target.checked;
+          document.getElementById('table-container').classList.toggle('show-accounts', showAccounts);
+        });
 
-                  <CollapsibleCard title="Detailed Projection" icon={Sliders}>
-                    <div className="p-0 border border-[hsl(var(--border))] rounded-xl overflow-hidden flex flex-col">
-                      <div className="p-5 border-b border-[hsl(var(--border))] flex flex-col sm:flex-row justify-between sm:items-center gap-3 bg-[hsl(var(--card))]">
-                        <div><p className="text-xs font-medium text-[hsl(var(--muted-foreground))]">Median scenario year-over-year breakdown.</p></div>
-                        <div className="rounded-lg border border-[hsl(var(--primary))/30] bg-[hsl(var(--primary))/10] text-[hsl(var(--primary))] px-3 py-1.5 text-[10px] font-mono font-bold tracking-wider w-fit">{curLabel.tableNominal}</div>
-                      </div>
-                      <div className="max-h-[500px] overflow-auto custom-scrollbar bg-[hsl(var(--background))]">
-                        <table className="w-full text-left text-sm whitespace-nowrap">
-                          <thead className="sticky top-0 bg-[hsl(var(--background))] shadow-sm z-10 font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))] text-xs">
-                            <tr className="border-b border-[hsl(var(--border))]">
-                              <th className="px-5 py-3">Year</th><th className="px-5 py-3">Age</th><th className="px-5 py-3 text-right">Start Bal</th><th className="px-5 py-3 text-right">Withdraw</th><th className="px-5 py-3 text-right">Income</th><th className="px-5 py-3 text-right">Growth</th><th className="px-5 py-3 text-right text-[hsl(var(--primary))]">End Bal</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[hsl(var(--border))] text-[hsl(var(--foreground))]">
-                            {results.medianPathData.map((bal, idx) => {
-                              if (idx === 0) return null;
-                              const agg = results.yearlyAggregates[idx];
-                              if(!agg) return null;
-                              const prevBal = results.medianPathData[idx - 1], withdraw = getMedian(agg.withdrawals), income = getMedian(agg.incomes), growth = getMedian(agg.growths);
-                              return (
-                                <tr key={idx} className="hover:bg-[hsl(var(--muted))/30] transition-colors">
-                                  <td className="px-5 py-3 text-[hsl(var(--muted-foreground))] font-medium">{currentYear + idx}</td>
-                                  <td className="px-5 py-3 text-[hsl(var(--muted-foreground))] font-medium">{params.age + idx}</td>
-                                  <td className="px-5 py-3 text-right font-mono">{formatCurrency(prevBal, curLabel.currency, curLabel.locale)}</td>
-                                  <td className="px-5 py-3 text-right font-mono text-rose-500 font-medium">-{formatCurrency(withdraw, curLabel.currency, curLabel.locale)}</td>
-                                  <td className="px-5 py-3 text-right font-mono text-[hsl(var(--primary))] font-medium">+{formatCurrency(income, curLabel.currency, curLabel.locale)}</td>
-                                  <td className="px-5 py-3 text-right font-mono text-emerald-500 font-medium">{formatCurrency(growth, curLabel.currency, curLabel.locale)}</td>
-                                  <td className="px-5 py-3 text-right font-mono font-bold">{formatCurrency(bal, curLabel.currency, curLabel.locale)}</td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  </CollapsibleCard>
-                </div>
-                <div className="text-center text-xs text-[hsl(var(--muted-foreground))] pb-8 space-y-1"><p>Disclaimer: Educational purposes only. Gaussian distribution used for Monte Carlo.</p><p>Note: Values are exclusive of taxes. Investment fees deducted. Actual tax liability depends on jurisdiction.</p></div>
-              </div>
-            </main>
-          </div>
-        </div>
-      );
-    }
+        // CSV Export
+        document.getElementById('btn-csv').addEventListener('click', exportCSV);
 
-    const root = ReactDOM.createRoot(document.getElementById('root'));
-    root.render(<App />);
+        // Re-roll seed
+        document.getElementById('btn-reroll').addEventListener('click', () => {
+          simSeed = Math.floor(Math.random() * 900000) + 1000;
+          runSimulation();
+        });
+
+        // Share Link (modern Clipboard API with fallback)
+        document.getElementById('btn-share').addEventListener('click', async () => {
+          const encoded = encodeShareState(state);
+          let shareUrl = `https://cor.win/firecalc.html?d=${encoded}`;
+          try {
+            if (window.location.origin !== 'null' && !window.location.protocol.startsWith('blob')) {
+              const url = new URL(window.location.href);
+              url.searchParams.set('d', encoded);
+              shareUrl = url.toString();
+              window.history.replaceState({}, '', url);
+            }
+          } catch (_) {}
+
+          let copied = false;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            try { await navigator.clipboard.writeText(shareUrl); copied = true; } catch (_) {}
+          }
+          if (!copied) {
+            const ta = document.createElement('textarea');
+            ta.value = shareUrl;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); copied = true; } catch (_) {}
+            document.body.removeChild(ta);
+          }
+
+          const lbl = document.getElementById('txt-share');
+          lbl.textContent = copied ? 'Copied!' : 'URL Ready';
+          setTimeout(() => { lbl.textContent = 'Share Link'; }, 2000);
+        });
+
+        // Reset
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          try { localStorage.removeItem('fireCalcData'); } catch (_) {}
+          state = makeDefaults('CA');
+          activePreset = 'standard';
+          simSeed = 42069;
+          try {
+            if (window.location.origin !== 'null' && !window.location.protocol.startsWith('blob')) {
+              const url = new URL(window.location.href);
+              url.search = '';
+              window.history.replaceState({}, '', url);
+            }
+          } catch (_) {}
+          scheduleUpdate(true);
+        });
+
+        // Canvas hover interaction
+        const canvas = document.getElementById('proj-canvas');
+        const updateHover = (clientX) => {
+          const rect = canvas.getBoundingClientRect();
+          const padLeft = 66, padRight = 16;
+          const plotW = Math.max(1, rect.width - padLeft - padRight);
+          const relX = clamp((clientX - rect.left - padLeft) / plotW, 0, 1);
+          const nextIdx = Math.round(relX * state.years);
+          if (nextIdx !== hoverIndex) {
+            hoverIndex = nextIdx;
+            renderChart();
+          }
+        };
+
+        canvas.addEventListener('pointermove', (e) => updateHover(e.clientX));
+        canvas.addEventListener('pointerleave', () => {
+          if (hoverIndex !== -1) {
+            hoverIndex = -1;
+            renderChart();
+          }
+        });
+
+        // Responsive redraw on resize
+        const ro = new ResizeObserver(() => {
+          if (simResults) renderChart();
+        });
+        ro.observe(canvas.parentElement);
+
+        // Subtle cursor-reactive hex illumination (respecting reduced-motion)
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!reducedMotion && window.matchMedia('(pointer: fine)').matches) {
+          let rafId = null;
+          let targetX = window.innerWidth * 0.5;
+          let targetY = window.innerHeight * 0.4;
+          const updatePointer = () => {
+            document.documentElement.style.setProperty('--mx', `${targetX}px`);
+            document.documentElement.style.setProperty('--my', `${targetY}px`);
+            rafId = null;
+          };
+          window.addEventListener('pointermove', (event) => {
+            targetX = event.clientX;
+            targetY = event.clientY;
+            if (rafId === null) rafId = requestAnimationFrame(updatePointer);
+          }, { passive: true });
+        }
+
+        syncInputsFromState();
+        runSimulation();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
   </script>
 </body>
 </html>
