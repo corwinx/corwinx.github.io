@@ -191,28 +191,30 @@
     var analysis = KC.Castle.analyze(state.castle.grid);
     var playerProvs = getPlayerProvinces(state).length;
 
-    // Victory 1: The Anointed Sovereign
-    if (playerProvs >= 5 && analysis.keepTier >= 3 && state.meters.favor >= 70 && !state.papal.excommunicated) {
-      finishGame(
-        state,
-        'victory_anointed',
-        'The Anointed Sovereign',
-        'Commanding ' + playerProvs + ' provinces from your Royal Citadel Keep with Rome’s blessing, the Papal Legate places the blessed diadem upon your brow.',
-        null
-      );
-      return true;
-    }
+    if (!state.endlessMode) {
+      // Victory 1: The Anointed Sovereign
+      if (playerProvs >= 5 && analysis.keepTier >= 3 && state.meters.favor >= 70 && !state.papal.excommunicated) {
+        finishGame(
+          state,
+          'victory_anointed',
+          'The Anointed Sovereign',
+          'Commanding ' + playerProvs + ' provinces from your Royal Citadel Keep with Rome’s blessing, the Papal Legate places the blessed diadem upon your brow.',
+          null
+        );
+        return true;
+      }
 
-    // Victory 2: The Iron Usurper
-    if (playerProvs >= 5 && analysis.keepTier >= 3 && state.papal.everExcommunicated && state.papal.crusadeDefeated) {
-      finishGame(
-        state,
-        'victory_usurper',
-        'The Iron Usurper',
-        'You weathered Papal Excommunication, shattered the Crusade at your gates, and united ' + playerProvs + ' provinces under your Tier III Citadel. Rome reluctantly concedes your independent crown.',
-        null
-      );
-      return true;
+      // Victory 2: The Iron Usurper
+      if (playerProvs >= 5 && analysis.keepTier >= 3 && state.papal.everExcommunicated && state.papal.crusadeDefeated) {
+        finishGame(
+          state,
+          'victory_usurper',
+          'The Iron Usurper',
+          'You weathered Papal Excommunication, shattered the Crusade at your gates, and united ' + playerProvs + ' provinces under your Tier III Citadel. Rome reluctantly concedes your independent crown.',
+          null
+        );
+        return true;
+      }
     }
 
     if (state.godMode) return false;
@@ -756,9 +758,9 @@
         ? 'Conquered ' + prov.name + ' from ' + prov.lordName + ' (' + playerLosses + ' lost).'
         : 'Repulsed at ' + prov.name + ' (' + playerLosses + ' lost).'
     );
+    emit('battle_report', state.lastBattleReport);
     checkEndConditions(state);
     KC.State.saveGame(state);
-    emit('battle_report', state.lastBattleReport);
     emit('state', state);
     return { ok: true, report: state.lastBattleReport };
   }
@@ -1495,12 +1497,24 @@
     return msg;
   }
 
+  function continueEndless() {
+    var state = currentState;
+    if (!state || String(state.status || '').indexOf('victory') !== 0) return false;
+    state.status = 'playing';
+    state.endlessMode = true;
+    KC.State.addChronicle(state, 'milestone', 'Having claimed the crown, ' + state.config.rulerName + ' chose to rule on in Endless Chronicle mode.');
+    KC.State.saveGame(state);
+    emit('state', state);
+    return true;
+  }
+
   KC.Game = {
     getState: function () { return currentState; },
     subscribe: subscribe,
     startNewReign: startNewReign,
     resumeReign: resumeReign,
     loadImportedState: loadImportedState,
+    continueEndless: continueEndless,
     getHouse: getHouse,
     getDiff: getDiff,
     getPlayerProvinces: getPlayerProvinces,

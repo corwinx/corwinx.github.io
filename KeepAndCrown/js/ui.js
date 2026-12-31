@@ -13,6 +13,7 @@
 
   // Battle report multi-beat state
   var battleReportState = null;
+  var pendingGameOver = null;
 
   // Currently displayed immediate petition outcome index (-1 when viewing active petition)
   var outcomePetitionIndex = -1;
@@ -31,6 +32,18 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  function showNoticeToast(msg, isPositive) {
+    var layer = $('delta-layer');
+    if (!layer || !msg) return;
+    var el = document.createElement('div');
+    el.className = 'delta-toast ' + (isPositive ? 'pos' : 'neg');
+    el.textContent = msg;
+    layer.appendChild(el);
+    global.setTimeout(function () {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    }, 2200);
   }
 
   function showToastDeltas(deltas) {
@@ -86,11 +99,20 @@
     if (state && state.activeSiege && state.activeSiege.isDrill) {
       KC.Game.dismissSiege();
     }
+    var wasBattleOpen = $('modal-battle') && !$('modal-battle').classList.contains('hidden');
     var backdrop = $('modal-backdrop');
     backdrop.classList.add('hidden');
     var cards = backdrop.querySelectorAll('.modal-card');
     for (var i = 0; i < cards.length; i++) {
       cards[i].classList.add('hidden');
+    }
+    if (wasBattleOpen) {
+      battleReportState = null;
+      var queued = pendingGameOver || (state && state.status !== 'playing' && state.endResult ? state.endResult : null);
+      if (queued) {
+        pendingGameOver = null;
+        showGameOverModal(queued);
+      }
     }
   }
 
@@ -119,6 +141,7 @@
   function resetUiForReign() {
     typedKey = null; stopTypewriter(); stopRevealFx();
     outcomePetitionIndex = -1;
+    pendingGameOver = null;
     selectedTool = 'wall';
     selectedProvinceId = 1;
     invasionCommitPct = 75;
@@ -155,6 +178,10 @@
     $('title-screen').classList.add('hidden');
     $('game-shell').classList.remove('hidden');
     resetUiForReign();
+    var st = KC.Game.getState();
+    if (st && st.status !== 'playing' && st.endResult) {
+      showGameOverModal(st.endResult);
+    }
   }
 
   function openNewReignModal() {
@@ -258,10 +285,18 @@
     $('badge-map').textContent = state.turnActions.mapUsed ? 'Done' : 'Ready';
 
     var endBtn = $('btn-end-season');
-    var ready = unresolved === 0 && !state.activeSiege && state.status === 'playing';
-    endBtn.disabled = !ready;
-    endBtn.classList.toggle('ready', ready);
-    endBtn.title = ready ? 'Advance to next season' : 'Resolve all Throne Room petitions first';
+    if (state.status !== 'playing') {
+      endBtn.disabled = false;
+      endBtn.classList.add('ready');
+      endBtn.textContent = 'View Verdict';
+      endBtn.title = 'View your reign’s final coronation or verdict';
+    } else {
+      var ready = unresolved === 0 && !state.activeSiege;
+      endBtn.disabled = !ready;
+      endBtn.classList.toggle('ready', ready);
+      endBtn.textContent = 'End Season';
+      endBtn.title = ready ? 'Advance to next season' : 'Resolve all Throne Room petitions first';
+    }
 
     $('btn-mute').textContent = KC.Audio.isMuted() ? '🔇' : '🔊';
     $('btn-hearth').classList.toggle('active', KC.Audio.isHearthOn());
@@ -383,14 +418,17 @@
         });
       }
     } else if (allDone && pet && pet.resolved) {
+      var ended = state.status !== 'playing';
       content.innerHTML = excommNotice +
         '<div class="court-done-card">' +
-          '<h3 class="petition-title">The Hall Falls Quiet</h3>' +
-          '<p class="petition-text">All ' + state.petitions.length + ' petitions for ' + KC.WorldData.SEASONS[state.seasonIndex] + ' ' + state.year + ' have been sealed. Manage your Castle Yard or Realm Map, then click <strong>End Season</strong>.</p>' +
+          '<h3 class="petition-title">' + (ended ? 'Your Reign Has Concluded' : 'The Hall Falls Quiet') + '</h3>' +
+          '<p class="petition-text">' + (ended
+            ? 'Your chronicle reached its culmination in ' + KC.WorldData.SEASONS[state.seasonIndex] + ' ' + state.year + '. Open your final verdict to claim your title—or continue in Endless Chronicle mode.'
+            : 'All ' + state.petitions.length + ' petitions for ' + KC.WorldData.SEASONS[state.seasonIndex] + ' ' + state.year + ' have been sealed. Manage your Castle Yard or Realm Map, then click <strong>End Season</strong>.') + '</p>' +
           '<div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;margin-top:0.7rem;">' +
             '<button type="button" class="btn btn-secondary" id="btn-jump-castle">Inspect Castle Yard</button>' +
             '<button type="button" class="btn btn-secondary" id="btn-jump-map">Survey Realm Map</button>' +
-            '<button type="button" class="btn btn-gold" id="btn-court-end">End Season →</button>' +
+            '<button type="button" class="btn btn-gold" id="btn-court-end">' + (ended ? 'View Final Verdict →' : 'End Season →') + '</button>' +
           '</div>' +
         '</div>';
       $('btn-jump-castle').addEventListener('click', function () { switchTab('castle'); });
@@ -1309,6 +1347,7 @@
 
   function showGameOverModal(res) {
     var state = KC.Game.getState();
+    if (!state || !res) return;
     $('gameover-title').textContent = res.title;
     $('gameover-body').innerHTML =
       '<div style="text-align:center;margin-bottom:0.85rem;">' +
@@ -1324,6 +1363,10 @@
         '<div class="summary-stat"><strong>Central Keep:</strong> Tier ' + res.keepTier + ' (Def ' + res.defense + ')</div>' +
         '<div class="summary-stat"><strong>Run Seed:</strong> ' + esc(state.config.seed) + '</div>' +
       '</div>';
+    var endlessBtn = $('btn-go-endless');
+    if (endlessBtn) {
+      endlessBtn.classList.toggle('hidden', String(res.status || '').indexOf('victory') !== 0);
+    }
     openModal('modal-gameover');
   }
 
@@ -1358,9 +1401,14 @@
     stopTypewriter();
     stopRevealFx();
     KC.Audio.unlock();
+    var cur = KC.Game.getState();
+    if (cur && cur.status !== 'playing' && cur.endResult) {
+      showGameOverModal(cur.endResult);
+      return;
+    }
     var res = KC.Game.endSeason();
     if (!res.ok) {
-      showToastDeltas({});
+      showNoticeToast(res.msg || 'Cannot advance season yet.', false);
       return;
     }
     var st = KC.Game.getState();
@@ -1597,6 +1645,16 @@
     });
 
     // Gameover modal buttons
+    if ($('btn-go-endless')) {
+      $('btn-go-endless').addEventListener('click', function () {
+        if (KC.Game.continueEndless()) {
+          pendingGameOver = null;
+          closeModals();
+          KC.Audio.play('fanfare');
+          showNoticeToast('Endless Chronicle mode begun!', true);
+        }
+      });
+    }
     $('btn-go-hof').addEventListener('click', openHallOfFame);
     $('btn-go-new').addEventListener('click', openNewReignModal);
 
@@ -1666,7 +1724,13 @@
     KC.Game.subscribe(function (evt, payload) {
       if (evt === 'deltas') showToastDeltas(payload);
       else if (evt === 'battle_report') showBattleModal(payload);
-      else if (evt === 'gameover') showGameOverModal(payload);
+      else if (evt === 'gameover') {
+        if ($('modal-battle') && !$('modal-battle').classList.contains('hidden')) {
+          pendingGameOver = payload;
+        } else {
+          showGameOverModal(payload);
+        }
+      }
       else if (evt === 'state') renderAll();
     });
 
