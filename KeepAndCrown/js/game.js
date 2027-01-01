@@ -198,7 +198,7 @@
           state,
           'victory_anointed',
           'The Anointed Sovereign',
-          'Commanding ' + playerProvs + ' provinces from your Royal Citadel Keep with Rome’s blessing, the Papal Legate places the blessed diadem upon your brow.',
+          'Commanding ' + playerProvs + ' provinces from your Royal Citadel Keep with the Pope’s blessing, the Papal Legate places the blessed diadem upon your brow.',
           null
         );
         return true;
@@ -210,7 +210,7 @@
           state,
           'victory_usurper',
           'The Iron Usurper',
-          'You weathered Papal Excommunication, shattered the Crusade at your gates, and united ' + playerProvs + ' provinces under your Tier III Citadel. Rome reluctantly concedes your independent crown.',
+          'You weathered Papal Excommunication, shattered the Crusade at your gates, and united ' + playerProvs + ' provinces under your Tier III Citadel. The Papal State reluctantly concedes your independent crown.',
           null
         );
         return true;
@@ -302,6 +302,66 @@
     if (choice.setFlag) {
       state.flags[choice.setFlag.key] = choice.setFlag.val;
     }
+    if (choice.setFlags && typeof choice.setFlags === 'object') {
+      Object.keys(choice.setFlags).forEach(function (fk) {
+        state.flags[fk] = choice.setFlags[fk];
+      });
+    }
+    if (choice.incFlag && choice.incFlag.key) {
+      var prevFVal = Number(state.flags[choice.incFlag.key]) || 0;
+      state.flags[choice.incFlag.key] = Math.max(0, prevFVal + (choice.incFlag.delta || 1));
+    }
+
+    // Continuity: angering the Hag/Vixen repeatedly causes her to leave permanently
+    if ((pet.role === 'hag' || pet.role === 'vixen') && !state.flags.vixenDeparted && (Number(state.flags.hagAnger) || 0) >= 3 &&
+        pet.id !== 'chain_hag_1c' && pet.id !== 'chain_hag_2_vixen_ally' && pet.id !== 'chain_hag_2_vixen_rival') {
+      state.flags.vixenDeparted = true;
+      pet.outcomeText += ' Driven past her patience by your hostility, she quits your court for good and will trouble your hall no more.';
+      KC.State.addChronicle(state, 'court', 'Having been scorned once too often, the Hag / Lady of Whispers abandoned your realm permanently.');
+    }
+
+    // Dynamic Rival / Diplomat / Bastard Claimant effects
+    if (choice.rivalEffect) {
+      var re = choice.rivalEffect;
+      var rivals = state.provinces.filter(function (p) { return p.owner !== 'player'; });
+      var targetRiv = null;
+      if (re.targetKey && state.flags[re.targetKey] != null) {
+        var cand = state.provinces[state.flags[re.targetKey]];
+        if (cand && cand.owner !== 'player') targetRiv = cand;
+      }
+      if (!targetRiv && rivals.length) targetRiv = rivals[0];
+
+      if (re.mode === 'claimant_siege') {
+        var sonName = (state.courtiers.bastard && state.courtiers.bastard.name) || 'The Bastard Claimant';
+        var hostLabel = targetRiv ? (sonName + ' & ' + targetRiv.lordName) : (sonName + ' & Exiled Barons');
+        var baseStr = targetRiv ? targetRiv.garrison : 55;
+        if (targetRiv) {
+          targetRiv.garrison = Math.min(95, targetRiv.garrison + 10);
+          targetRiv.relation = KC.State.clamp(targetRiv.relation - 30, -100, 100);
+        }
+        var siegeStr = Math.round(baseStr * 1.15 + 16);
+        applied.rivalNote = '⚔ Claimant Siege (' + siegeStr + ' str)';
+        triggerCapitalSiege(state, hostLabel, siegeStr, false, targetRiv ? targetRiv.id : null);
+      } else if (targetRiv) {
+        if (re.mode === 'truce') {
+          var turns = re.turns || 3;
+          targetRiv.truceUntil = Math.max(targetRiv.truceUntil || 0, state.turn + turns);
+          if (re.relationDelta) {
+            targetRiv.relation = KC.State.clamp(targetRiv.relation + re.relationDelta, -100, 100);
+          }
+          applied.rivalNote = 'Truce: ' + targetRiv.name + ' (' + turns + 's)';
+        } else if (re.mode === 'relation') {
+          var rd = re.delta || 0;
+          targetRiv.relation = KC.State.clamp(targetRiv.relation + rd, -100, 100);
+          applied.rivalNote = targetRiv.name + ' Rel ' + (rd > 0 ? '+' : '') + rd;
+        } else if (re.mode === 'garrison') {
+          var gd = re.delta || 0;
+          targetRiv.garrison = Math.max(10, targetRiv.garrison + gd);
+          applied.rivalNote = targetRiv.name + ' Gar ' + (gd > 0 ? '+' : '') + gd;
+        }
+      }
+    }
+
     if (choice.immediateQueue && KC.Scenarios.buildPetitionById) {
       var nextPet = KC.Scenarios.buildPetitionById(state, choice.immediateQueue);
       if (nextPet) {
@@ -315,6 +375,20 @@
         dueTurn: state.turn + delay,
         source: pet.id
       });
+    }
+
+    // Secondary cross-petitioner reactive follow-up (deduplicated)
+    if (choice.queueSecondary && choice.queueSecondary.id) {
+      var secId = choice.queueSecondary.id;
+      var alreadyQueued = state.delayedQueue.some(function (q) { return q.id === secId; });
+      if (!alreadyQueued && state.recentEventIds.indexOf(secId) === -1) {
+        var secDelay = rng.int(choice.queueSecondary.delayMin || 1, choice.queueSecondary.delayMax || 2);
+        state.delayedQueue.push({
+          id: secId,
+          dueTurn: state.turn + secDelay,
+          source: pet.id
+        });
+      }
     }
 
     if (choice.log) {
@@ -568,15 +642,15 @@
       msg = prov.lordName + ' knelt and swore fealty! ' + prov.name + ' joins your crown peacefully!';
       KC.Audio.play('fanfare');
     } else if (actionType === 'denounce') {
-      if (state.resources.gold < 40) return { ok: false, msg: 'Need 40 Gold to dispatch envoys to Rome.' };
+      if (state.resources.gold < 40) return { ok: false, msg: 'Need 40 Gold to dispatch envoys to the Papal State.' };
       applyDeltas(state, { gold: -40 });
       prov.papalFavor = KC.State.clamp(prov.papalFavor - 20, 0, 100);
       prov.relation = KC.State.clamp(prov.relation - 14, -100, 100);
       if (prov.papalFavor <= 30 && !prov.claim) {
         prov.claim = true;
-        msg = 'Rome rebuked ' + prov.lordName + ' and granted you a Papal Claim on ' + prov.name + '!';
+        msg = 'The Pope rebuked ' + prov.lordName + ' and granted you a Papal Claim on ' + prov.name + '!';
       } else {
-        msg = 'Denounced ' + prov.lordName + ' before Rome (their Favor fell to ' + prov.papalFavor + ').';
+        msg = 'Denounced ' + prov.lordName + ' before the Pope (their Favor fell to ' + prov.papalFavor + ').';
       }
       KC.Audio.play('bell');
     } else {
@@ -776,7 +850,7 @@
       var cTithe = getChurchCost(state, 60);
       if (state.resources.gold < cTithe) return { ok: false, msg: 'Need ' + cTithe + ' Gold for a Papal Tithe.' };
       applyDeltas(state, { gold: -cTithe, favor: 11 });
-      msg = 'Sent ' + cTithe + ' Gold tithe to Rome (+11 Papal Favor).';
+      msg = 'Sent ' + cTithe + ' Gold tithe to the Papal State (+11 Papal Favor).';
       KC.Audio.play('coin');
     } else if (actionType === 'monastery') {
       var cMon = getChurchCost(state, 95);
@@ -797,11 +871,11 @@
       state.papal.excommunicated = false;
       state.papal.crusadeEta = 0;
       state.meters.favor = Math.max(state.meters.favor, 34);
-      msg = 'Walked barefoot in penitent wool! Rome lifted your Excommunication and recalled the Crusade.';
+      msg = 'Walked barefoot in penitent wool! The Pope lifted your Excommunication and recalled the Crusade.';
       KC.Audio.play('bell');
     } else if (actionType === 'claim') {
       if (state.papal.excommunicated || state.meters.favor < 45) {
-        return { ok: false, msg: 'Requires Papal Favor >= 45 and good standing with Rome.' };
+        return { ok: false, msg: 'Requires Papal Favor >= 45 and good standing with the Pope.' };
       }
       var prov = state.provinces[targetProvinceId];
       if (!prov || prov.owner === 'player') return { ok: false, msg: 'Choose a rival province for the Claim.' };
@@ -810,7 +884,7 @@
       if (state.resources.gold < cClaim) return { ok: false, msg: 'Need ' + cClaim + ' Gold for Papal chancery fees.' };
       applyDeltas(state, { gold: -cClaim });
       prov.claim = true;
-      msg = 'Rome sealed a Papal Claim on ' + prov.name + '—conquest now carries no Papal penalty!';
+      msg = 'The Pope sealed a Papal Claim on ' + prov.name + '—conquest now carries no Papal penalty!';
       KC.Audio.play('seal');
     } else if (actionType === 'defy') {
       applyDeltas(state, { gold: 90, loyalty: 7, favor: -18 });
@@ -1271,13 +1345,13 @@
       state.papal.everExcommunicated = true;
       state.papal.crusadeEta = rng.int(3, 5);
       state.papal.crusadeStrength = Math.round((85 + playerProvs.length * 14) * diff.aiAggression);
-      summary.warnings.push('EXCOMMUNICATED BY ROME! Each season: -4 Loyalty, -3 Morale, hostile rivals, and a Papal Crusade arrives in ' + state.papal.crusadeEta + ' seasons! Lift it via Beg Absolution (Realm Map → Papal Envoy) or fortify your walls to defeat the Crusade.');
-      KC.State.addChronicle(state, 'church', 'BULL OF EXCOMMUNICATION! Rome summoned a Crusade against your throne!');
+      summary.warnings.push('EXCOMMUNICATED BY THE POPE! Each season: -4 Loyalty, -3 Morale, hostile rivals, and a Papal Crusade arrives in ' + state.papal.crusadeEta + ' seasons! Lift it via Beg Absolution (Realm Map → Papal Envoy) or fortify your walls to defeat the Crusade.');
+      KC.State.addChronicle(state, 'church', 'BULL OF EXCOMMUNICATION! The Pope summoned a Crusade against your throne!');
       KC.Audio.play('bell');
     } else if (state.meters.favor < 30 && !state.papal.warned && !state.papal.excommunicated) {
       state.papal.warned = true;
-      summary.warnings.push('PAPAL WARNING: Your standing with Rome is dangerously low (' + state.meters.favor + ').');
-      KC.State.addChronicle(state, 'church', 'Papal Legate delivered a formal warning from Rome.');
+      summary.warnings.push('PAPAL WARNING: Your standing with the Pope is dangerously low (' + state.meters.favor + ').');
+      KC.State.addChronicle(state, 'church', 'Papal Legate delivered a formal warning from the Papal State.');
       KC.Audio.play('bell');
     } else if (state.meters.favor >= 36) {
       state.papal.warned = false;
@@ -1483,11 +1557,76 @@
         break;
       case 'reveal':
         state.revealIntents = !state.revealIntents;
-        msg = 'Hidden Event Flags & Rival Intents ' + (state.revealIntents ? 'REVEALED' : 'hidden') + '.';
+        msg = 'Hidden Event Flags, Relationships & Rival Intents ' + (state.revealIntents ? 'REVEALED' : 'hidden') + '.';
         break;
       case 'godmode':
         state.godMode = !state.godMode;
         msg = 'God Mode ' + (state.godMode ? 'ENABLED' : 'DISABLED') + '.';
+        break;
+      case 'toggle_vixen_departed':
+        state.flags.vixenDeparted = !state.flags.vixenDeparted;
+        if (!state.flags.vixenDeparted) state.flags.hagAnger = 0;
+        msg = 'Hag/Vixen Departed set to ' + (state.flags.vixenDeparted ? 'YES (gone)' : 'NO (active, anger reset)') + '.';
+        break;
+      case 'toggle_vixen_unmasked':
+        state.flags.vixen_unmasked = !state.flags.vixen_unmasked;
+        msg = 'Vixen Unmasked set to ' + (state.flags.vixen_unmasked ? 'YES' : 'NO') + '.';
+        break;
+      case 'inc_hag_anger':
+        state.flags.hagAnger = (Number(state.flags.hagAnger) || 0) + 1;
+        if (state.flags.hagAnger >= 3) state.flags.vixenDeparted = true;
+        msg = 'Hag/Vixen Anger raised to ' + state.flags.hagAnger + (state.flags.vixenDeparted ? ' (Departed!)' : '') + '.';
+        break;
+      case 'reset_hag_anger':
+        state.flags.hagAnger = 0;
+        state.flags.vixenDeparted = false;
+        msg = 'Hag/Vixen Anger reset to 0 & Departed cleared.';
+        break;
+      case 'set_bastard_loyal':
+        state.flags.bastard_loyal = true;
+        state.flags.bastardDefected = false;
+        state.flags.bastard_status = 'acknowledged';
+        state.flags.bastardAnger = 0;
+        msg = 'Bastard Son set to Acknowledged & Loyal (Anger 0).';
+        break;
+      case 'toggle_bastard_defected':
+        state.flags.bastardDefected = !state.flags.bastardDefected;
+        if (state.flags.bastardDefected) {
+          state.flags.bastard_loyal = false;
+          state.flags.bastard_status = 'defected';
+        } else {
+          state.flags.bastardAnger = 0;
+          state.flags.bastard_status = state.flags.bastard_loyal ? 'acknowledged' : 'unknown';
+        }
+        msg = 'Bastard Son Defected set to ' + (state.flags.bastardDefected ? 'YES (enemy)' : 'NO (active)') + '.';
+        break;
+      case 'summon_vixen_reveal':
+        state.flags.vixenDeparted = false;
+        var vPet = KC.Scenarios.buildPetitionById(state, 'chain_hag_2_vixen_ally');
+        if (vPet) {
+          state.petitions.push(vPet);
+          state.activePetitionIndex = state.petitions.length - 1;
+          msg = 'Summoned Stage IV Hag -> Vixen Reveal petition to Throne Room!';
+        }
+        break;
+      case 'summon_bastard':
+        state.flags.bastardDefected = false;
+        var bId = state.flags.bastard_loyal ? 'bastard_border_ambush' : (state.flags.chain_started_bastard_son ? 'chain_bastard_2' : 'chain_bastard_1');
+        var bPet = KC.Scenarios.buildPetitionById(state, bId);
+        if (bPet) {
+          state.petitions.push(bPet);
+          state.activePetitionIndex = state.petitions.length - 1;
+          msg = 'Summoned Bastard Son petition (' + bId + ') to Throne Room!';
+        }
+        break;
+      case 'summon_diplomat':
+        var dId = state.provinces.some(function (p) { return p.owner !== 'player'; }) ? 'diplomat_border_ultimatum' : 'diplomat_papal_nuncio';
+        var dPet = KC.Scenarios.buildPetitionById(state, dId);
+        if (dPet) {
+          state.petitions.push(dPet);
+          state.activePetitionIndex = state.petitions.length - 1;
+          msg = 'Summoned Diplomat petition to Throne Room!';
+        }
         break;
     }
 

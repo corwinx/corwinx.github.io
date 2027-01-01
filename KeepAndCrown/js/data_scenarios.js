@@ -242,7 +242,7 @@
           reaction: 'bad',
           effects: { favor: -16, loyalty: 9, gold: 30 },
           memory: { role: 'bishop', key: 'violatedChurch', val: true },
-          log: 'Broke sanctuary to hang the bailiff’s killer; Rome took dark note.'
+          log: 'Broke sanctuary to hang the bailiff’s killer; the Papal State took dark note.'
         },
         {
           label: 'Starve Him Out at the Churchyard Gate',
@@ -259,7 +259,7 @@
       title: 'Legate Demands Peter’s Pence',
       text: function (state, courtier) {
         var extra = courtier.memory.violatedChurch
-          ? ' He reminds you coldly that Rome has not forgotten your past impiety.'
+          ? ' He reminds you coldly that the Pope has not forgotten your past impiety.'
           : '';
         return 'A Roman collector arrives with sealed parchment demanding an extraordinary hearth-tax to fund the Pope’s Italian wars.' + extra;
       },
@@ -284,7 +284,7 @@
           reaction: 'bad',
           effects: { favor: -14, loyalty: 6, morale: 4 },
           memory: { role: 'bishop', key: 'violatedChurch', val: true },
-          log: 'Refused Rome’s extraordinary tax.'
+          log: 'Refused the Papal State’s extraordinary tax.'
         }
       ]
     },
@@ -535,7 +535,7 @@
           hints: ['+8 Loyalty', '-6 Favor', '-1 Manpower'],
           reaction: 'warn',
           effects: { loyalty: 8, favor: -6, manpower: -1 },
-          log: 'Allowed judicial combat; Rome frowned on shedding Christian blood.'
+          log: 'Allowed judicial combat; the Pope frowned on shedding Christian blood.'
         },
         {
           label: 'Forbid Bloodshed & Fine Both Houses',
@@ -764,7 +764,7 @@
       role: 'peasant',
       title: 'Troubadours from Aquitaine',
       seasons: ['Spring', 'Summer', 'Autumn'],
-      text: 'Lute-players, jugglers, and a sharp-tongued chronicler ask shelter in your great hall, promising ballads that will echo from York to Rome.',
+      text: 'Lute-players, jugglers, and a sharp-tongued chronicler ask shelter in your great hall, promising ballads that will echo from York to the Papal State.',
       choices: [
         {
           label: 'Feast Them & Commission a Song of Your House',
@@ -892,7 +892,7 @@
           hints: ['-50 Gold', '+9 Favor', '+5 Loyalty'],
           reaction: 'good',
           effects: { gold: -50, favor: 9, loyalty: 5 },
-          log: 'Commissioned an illuminated chronicle for Rome and court.'
+          log: 'Commissioned an illuminated chronicle for the Papal State and court.'
         },
         {
           label: 'Decline—Stone Speaks Louder Than Ink',
@@ -1304,7 +1304,7 @@
       role: 'bishop',
       chain: 'wandering_reliquary',
       stage: 2,
-      title: 'Rome Questions the Reliquary (II)',
+      title: 'The Papal State Questions the Reliquary (II)',
       text: 'Pilgrims have poured silver into your chapel, yet a sharp-eyed papal auditor claims the knucklebone belongs to a sheep!',
       choices: [
         {
@@ -1316,7 +1316,7 @@
           log: 'Quietly paid the papal auditor to seal a certificate of authenticity.'
         },
         {
-          label: 'Humbly Surrender the Forgery to Rome',
+          label: 'Humbly Surrender the Forgery to the Papal State',
           hints: ['+10 Favor', '-5 Morale', '?Chain Continues'],
           reaction: 'good',
           effects: { favor: 10, morale: -5 },
@@ -1331,14 +1331,14 @@
       chain: 'wandering_reliquary',
       stage: 3,
       title: 'The Scandal of the Mutton Bone (III)',
-      text: 'The drunken pardoner was caught selling three identical "bones of Saint Jude" in Flanders! Rome is incandescent over your chapel’s mockery.',
+      text: 'The drunken pardoner was caught selling three identical "bones of Saint Jude" in Flanders! The Papal State is incandescent over your chapel’s mockery.',
       choices: [
         {
           label: 'Pay Public Penance',
           hints: ['-70 Gold', '-14 Favor', '-6 Morale'],
           reaction: 'bad',
           effects: { gold: -70, favor: -14, morale: -6 },
-          log: 'The fake relic scandal damaged your standing with Rome.'
+          log: 'The fake relic scandal damaged your standing with the Pope.'
         }
       ]
     },
@@ -1355,7 +1355,7 @@
           hints: ['+14 Favor', '+8 Morale', '+40 Gold'],
           reaction: 'good',
           effects: { favor: 14, morale: 8, gold: 40 },
-          log: 'Rome rewarded your integrity with a true blessing (+14 Favor).'
+          log: 'The Pope rewarded your integrity with a true blessing (+14 Favor).'
         }
       ]
     },
@@ -1791,10 +1791,10 @@
       chain: 'ashwick_preacher',
       stage: 2,
       title: 'Papal Inquisitor at the Gate (II)',
-      text: 'News of Ashwick reached Rome. A Dominican inquisitor arrives demanding you silence the preacher at once or face Papal censure.',
+      text: 'News of Ashwick reached the Papal State. A Dominican inquisitor arrives demanding you silence the preacher at once or face Papal censure.',
       choices: [
         {
-          label: 'Bow to Rome & Banish the Preacher',
+          label: 'Bow to the Pope & Banish the Preacher',
           hints: ['+10 Favor', '-7 Morale', '-30 Gold', '?Chain Continues'],
           reaction: 'neutral',
           effects: { favor: 10, morale: -7, gold: -30 },
@@ -1834,14 +1834,14 @@
       chain: 'ashwick_preacher',
       stage: 3,
       title: 'A Papal Blessing of Orthodoxy (III)',
-      text: 'Rome sends a letter praising your zeal against heresy, accompanied by a modest church subsidy.',
+      text: 'The Pope sends a letter praising your zeal against heresy, accompanied by a modest church subsidy.',
       choices: [
         {
           label: 'Accept the Curia’s Gift',
           hints: ['+12 Favor', '+65 Gold'],
           reaction: 'good',
           effects: { favor: 12, gold: 65 },
-          log: 'Rome rewarded your orthodoxy with blessing and silver.'
+          log: 'The Papal State rewarded your orthodoxy with blessing and silver.'
         }
       ]
     },
@@ -2096,6 +2096,7 @@
       chain: 'hag_vixen',
       stage: 1,
       minTurn: 6,
+      forbidFlag: 'vixenDeparted',
       title: 'The Bent Crone of the Postern Gate (I)',
       text: 'A hunched old wise-woman in damp grey wool slips past your bailiffs clutching dried nightshade and a bundle of wax-sealed letters. Yet beneath her tattered hood, her eyes are startlingly emerald-bright and unclouded by age—and as she leans closer, a faint scent of costly rosewater cuts clean through the ditch-mud. "Your barons whisper sweeter secrets to their mistresses than to their confessor," she rasps. "I ask no copper coin—only a private passage and a blank writ of safe-conduct. Favors and secrets outlast silver, Your Grace."',
       choices: [
@@ -2112,11 +2113,12 @@
         },
         {
           label: 'Seize Her Letters & Cast the Old Witch Into the Ditch',
-          hints: ['+45 Gold', '+7 Favor', '-5 Loyalty', '?Branching Chain'],
+          hints: ['+45 Gold', '+7 Favor', '-5 Loyalty', '?Angers Her'],
           reaction: 'bad',
           effects: { gold: 45, favor: 7, loyalty: -5 },
           memory: { role: 'hag', key: 'scorned', val: true },
           setFlag: { key: 'hag_stance', val: 'scorned' },
+          incFlag: { key: 'hagAnger', delta: 1 },
           queue: { id: 'chain_hag_1b', delayMin: 1, delayMax: 2 },
           outcome: 'Your guards wrench the wax-sealed bundle from her grip and haul her through the postern mud. Cracking the seals yields 45 Gold in quiet baronial fines—and every parchment reeks of expensive Florentine rosewater rather than ditch-herbs.',
           log: 'Confiscated the hag’s blackmail letters and had the watch throw her from the gate.'
@@ -2138,6 +2140,7 @@
       role: 'hag',
       chain: 'hag_vixen',
       stage: 2,
+      forbidFlag: 'vixenDeparted',
       title: 'A Silver Laugh in the Shadows (II)',
       text: function (state) {
         var opening = state.flags.hag_stance === 'scorned'
@@ -2170,10 +2173,11 @@
         },
         {
           label: 'Have the Bailiffs Whip the Impostor From the Ward',
-          hints: ['+8 Favor', '-6 Loyalty', '?Mystery Deepens'],
+          hints: ['+8 Favor', '-6 Loyalty', '?Angers Her'],
           reaction: 'bad',
           effects: { favor: 8, loyalty: -6 },
           setFlag: { key: 'hag_stance', val: 'scorned' },
+          incFlag: { key: 'hagAnger', delta: 1 },
           queue: { id: 'chain_hag_1c', delayMin: 1, delayMax: 2 },
           outcome: 'Your bailiffs rush forward with oak staves, yet the hunched figure vaults the low courtyard balustrade like a tumbler and vanishes into the orchard—leaving the Bishop praising your vigilance while your guards stare in awe.',
           log: 'Ordered the strange crone whipped from the courtyard; your bailiff swore she vaulted the postern wall like a dancer.'
@@ -2185,6 +2189,7 @@
       role: 'hag',
       chain: 'hag_vixen',
       stage: 3,
+      forbidFlag: 'vixenDeparted',
       title: 'Three Knocks at Dusk (III)',
       text: function (state) {
         var note = state.flags.hag_suspected === 'challenged'
@@ -2209,6 +2214,7 @@
           reaction: 'bad',
           effects: { favor: 7, loyalty: -5 },
           setFlag: { key: 'hag_stance', val: 'scorned' },
+          incFlag: { key: 'hagAnger', delta: 1 },
           immediateQueue: 'chain_hag_2_vixen_rival',
           outcome: 'Steel whispers from scabbards as your captains rush the dais—yet instead of fleeing, the hunched crone drops her ashwood staff with a ringing clatter and halts dead in the torchlight.',
           log: 'Called the watch to unmask the crone on the spot in the torchlit hall.'
@@ -2230,6 +2236,7 @@
       role: 'vixen',
       chain: 'hag_vixen',
       stage: 4,
+      forbidFlag: 'vixenDeparted',
       dramaticReveal: 'hag_to_vixen',
       preludeTitle: 'Compline in the Candlelit Hall',
       preludeText: 'The great hall empties as the Compline bells fade into the rain. Beside the crackling hearth stands the stooped grey crone one final time—until her crooked spine straightens with sudden grace, slender pale hands rise to the wooden clasp of her ragged cowl, and her raspy whisper melts into silk: "You have weighed the crone thrice, Your Grace. Now look upon whom you truly invited into your hall..."',
@@ -2244,32 +2251,35 @@
       choices: [
         {
           label: 'Make Her Your Secret Mistress of Whispers',
-          hints: ['-50 Gold', '+10 Loyalty', '-8 Favor', '?Chain Continues'],
+          hints: ['-50 Gold', '+10 Loyalty', '-8 Favor', '?Bishop Will Notice'],
           reaction: 'warn',
           effects: { gold: -50, loyalty: 10, favor: -8 },
           memory: { role: 'vixen', key: 'spymaster', val: true },
           setFlag: { key: 'vixen_pact', val: 'spymaster' },
           queue: { id: 'chain_hag_3_spymaster', delayMin: 2, delayMax: 3 },
+          queueSecondary: { id: 'cross_bishop_vixen_warn', delayMin: 1, delayMax: 2 },
           outcome: 'She tucks your silver retainer neatly into her bodice and seals the pact with a velvet curtsey. Before dawn, two wavering barons hastily send fresh pledges of fealty—while the Bishop’s spies mutter darkly of your midnight guest.',
           log: 'Took the unmasked vixen into your privy confidence as Mistress of Whispers.'
         },
         {
           label: 'Wring Coin From the Barons Using Her Blackmail',
-          hints: ['+140 Gold', '-10 Loyalty', '-6 Favor', '?Chain Continues'],
+          hints: ['+140 Gold', '-10 Loyalty', '-6 Favor', '?Nobles Will React'],
           reaction: 'warn',
           effects: { gold: 140, loyalty: -10, favor: -6 },
           setFlag: { key: 'vixen_pact', val: 'extort' },
           queue: { id: 'chain_hag_3_trap', delayMin: 2, delayMax: 3 },
+          queueSecondary: { id: 'cross_noble_vixen_gossip', delayMin: 1, delayMax: 2 },
           outcome: 'Before the wax cools on her blackmail packets, three pale-faced nobles rush heavy chests of silver to your treasury—glaring murderously at your throne as they depart.',
           log: 'Used the vixen’s blackmail packets to bleed silver from terrified barons.'
         },
         {
           label: 'Burn the Letters & Expel the Temptress',
-          hints: ['+12 Favor', '+6 Morale', '-5 Loyalty', '?Chain Continues'],
+          hints: ['+12 Favor', '+6 Morale', '-5 Loyalty', '?Drives Her Away'],
           reaction: 'good',
           effects: { favor: 12, morale: 6, loyalty: -5 },
           setFlag: { key: 'vixen_pact', val: 'expelled' },
-          queue: { id: 'chain_hag_3_vengeance', delayMin: 2, delayMax: 3 },
+          incFlag: { key: 'hagAnger', delta: 2 },
+          queue: { id: 'chain_hag_3_vengeance', delayMin: 1, delayMax: 2 },
           outcome: 'You hurl her perfumed sheaf into the hearth fire. She watches the flames with cool amusement, blows a mocking kiss from the doorway, and slips into the rain—leaving the clergy singing your praises.',
           log: 'Burned the seductive temptress’s blackmail letters and barred her from court.'
         }
@@ -2280,6 +2290,7 @@
       role: 'vixen',
       chain: 'hag_vixen',
       stage: 4,
+      forbidFlag: 'vixenDeparted',
       dramaticReveal: 'hag_to_vixen',
       preludeTitle: 'Steel Drawn in the Torchlight',
       preludeText: 'Your captains fan out with naked swords around the stooped grey figure, yet she does not flinch. Instead she lets her ashwood staff clatter across the flagstones, straightens into sudden unmistakable poise, and lifts smooth white fingers to the clasp of her hood: "Put up your iron, boys—and you, Your Grace, look closer at whom you tried to cast into the mud..."',
@@ -2291,22 +2302,24 @@
       choices: [
         {
           label: 'Buy Her Allegiance With a Seat at Court & Favor',
-          hints: ['-65 Gold', '+7 Loyalty', '-6 Favor', '?Chain Continues'],
+          hints: ['-65 Gold', '+7 Loyalty', '-6 Favor', '?Bishop Will Notice'],
           reaction: 'warn',
           effects: { gold: -65, loyalty: 7, favor: -6 },
           memory: { role: 'vixen', key: 'spymaster', val: true },
           setFlag: { key: 'vixen_pact', val: 'spymaster' },
           queue: { id: 'chain_hag_3_spymaster', delayMin: 2, delayMax: 3 },
+          queueSecondary: { id: 'cross_bishop_vixen_warn', delayMin: 1, delayMax: 2 },
           outcome: 'You wave your stunned guards back and toss her a velvet purse. She smiles like a cat in cream, slips the sealed letters back into her bodice, and takes a seat among your councillors as if she had ruled the hall for years.',
           log: 'Turned the scorned vixen from blackmailer to court whisper-broker.'
         },
         {
           label: 'Order Your Captains to Seize Her Anyway!',
-          hints: ['+9 Favor', '-10 Loyalty', '-4 Manpower', '?Chain Continues'],
+          hints: ['+9 Favor', '-10 Loyalty', '-4 Manpower', '?Drives Her Away'],
           reaction: 'bad',
           effects: { favor: 9, loyalty: -10, manpower: -4 },
           setFlag: { key: 'vixen_pact', val: 'arrested' },
-          queue: { id: 'chain_hag_3_vengeance', delayMin: 2, delayMax: 3 },
+          incFlag: { key: 'hagAnger', delta: 2 },
+          queue: { id: 'chain_hag_3_vengeance', delayMin: 1, delayMax: 2 },
           outcome: 'Your guards hesitate a heartbeat too long—bewitched by her emerald gaze—and she flings spiced ash into the torches, vanishing up the servant stair while four humiliated watchmen desert before morning.',
           log: 'Ordered the vixen seized in the hall; she vanished through a servant stair while bewitched guards hesitated.'
         },
@@ -2317,6 +2330,7 @@
           effects: { gold: 55, loyalty: 8, favor: -8 },
           setFlag: { key: 'vixen_pact', val: 'redirected' },
           queue: { id: 'chain_hag_3_trap', delayMin: 2, delayMax: 3 },
+          queueSecondary: { id: 'cross_noble_vixen_gossip', delayMin: 1, delayMax: 2 },
           outcome: 'You trade her two rival barons’ customs ciphers on the spot. Her eyes sparkle with ruthless delight—she pockets the ciphers, drops 55 Gold in seized hush-coin on your table, and glides into the night.',
           log: 'Traded rival border secrets with the vixen to keep her knives aimed outward.'
         }
@@ -2327,6 +2341,7 @@
       role: 'vixen',
       chain: 'hag_vixen',
       stage: 5,
+      forbidFlag: 'vixenDeparted',
       title: 'The Velvet Noose (V)',
       text: function (state, courtier) {
         return courtier.name + ' lays three crimson-sealed packets across your oak desk: rival garrison maps, diverted merchant tolls, and a prelate’s indiscreet vow. Her eyes gleam in the hearthlight. "Half the borderland nobility dances on my thread now, Your Grace. Grant me a tax-free charter over the riverside manor, and every secret in seven provinces stays yours."';
@@ -2343,11 +2358,13 @@
         },
         {
           label: 'Take the Packets & Betray Her to the Bishop’s Court',
-          hints: ['+85 Gold', '+15 Favor', '-12 Loyalty', '-5 Morale'],
+          hints: ['+85 Gold', '+15 Favor', '-12 Loyalty', '-5 Morale', '?She Leaves Forever'],
           reaction: 'bad',
           effects: { gold: 85, favor: 15, loyalty: -12, morale: -5 },
-          outcome: 'You pocket her intelligence and summon the Bishop’s bailiffs—yet by dawn her iron fetters lie unlocked on the cellar floor with a single rose petal resting inside.',
-          log: 'Seized the vixen’s intelligence and denounced her to the Church—though she slipped her irons before dawn.'
+          setFlags: { vixenDeparted: true, vixen_pact: 'betrayed' },
+          incFlag: { key: 'hagAnger', delta: 3 },
+          outcome: 'You pocket her intelligence and summon the Bishop’s bailiffs—yet by dawn her iron fetters lie unlocked on the cellar floor with a single crushed rose petal and a note: "Play your game alone, Your Grace." She never returns to your court.',
+          log: 'Betrayed the vixen to the Church; she slipped her irons before dawn and abandoned your court forever.'
         }
       ]
     },
@@ -2356,9 +2373,10 @@
       role: 'vixen',
       chain: 'hag_vixen',
       stage: 5,
+      forbidFlag: 'vixenDeparted',
       title: 'The Ledger Turns on Its Master (V)',
       text: function (state, courtier) {
-        return courtier.name + ' swirls spiced claret in your own silver cup, dangling a ribbon-tied sheaf of your private orders. "Did you think a hunter never notes the hand holding her leash? Your steward talks freely in the dark, darling. Pay my quiet retainer—or Rome reads every line before Vespers."';
+        return courtier.name + ' swirls spiced claret in your own silver cup, dangling a ribbon-tied sheaf of your private orders. "Did you think a hunter never notes the hand holding her leash? Your steward talks freely in the dark, darling. Pay my quiet retainer—or the Pope reads every line before Vespers."';
       },
       choices: [
         {
@@ -2367,15 +2385,17 @@
           reaction: 'warn',
           effects: { gold: -110, loyalty: 8, favor: 4 },
           outcome: 'You count out 110 Gold in cold silence. She feeds the incriminating sheets into the candle flame one by one, kisses the rim of your silver cup, and departs satisfied.',
-          log: 'Paid 110 Gold to silence the vixen’s blackmail before it reached Rome.'
+          log: 'Paid 110 Gold to silence the vixen’s blackmail before it reached the Papal State.'
         },
         {
-          label: 'Call Her Bluff & Endure the Scandal',
-          hints: ['-14 Favor', '-10 Loyalty', '+45 Gold'],
+          label: 'Call Her Bluff & Drive Her From Your Lands',
+          hints: ['-14 Favor', '-10 Loyalty', '+45 Gold', '?She Leaves Forever'],
           reaction: 'bad',
           effects: { favor: -14, loyalty: -10, gold: 45 },
-          outcome: 'You refuse a single penny. By Vespers, venomous copies are nailed to the cathedral door—rattling both your barons and the Papal legate, though you seize 45 Gold she left stashed in her lodgings.',
-          log: 'Refused the vixen’s blackmail; venomous letters rattled both barons and Rome.'
+          setFlags: { vixenDeparted: true, vixen_pact: 'broken' },
+          incFlag: { key: 'hagAnger', delta: 2 },
+          outcome: 'You refuse a single penny. By Vespers, venomous copies are nailed to the cathedral door—rattling both your barons and the Papal legate, though you seize 45 Gold from her lodgings as she rides across the border for good.',
+          log: 'Refused the vixen’s blackmail; venomous letters rattled barons and the Papal State as she vanished from your realm forever.'
         }
       ]
     },
@@ -2386,35 +2406,38 @@
       stage: 5,
       title: 'Perfumed Ashes on the Throne (V)',
       text: function (state, courtier) {
-        return 'A crimson silk ribbon lies pinned to your oak throne by a silver hairpin, scented with nightshade and rosewater. ' + courtier.name + ' is gone like hearth-smoke—yet half your barons received scandalous rumors overnight and the Bishop demands an inquiry into "unholy revels" at your court.';
+        return 'A crimson silk ribbon lies pinned to your oak throne by a silver hairpin, scented with nightshade and rosewater. ' + courtier.name + ' has quit your realm for good—yet half your barons received scandalous rumors overnight and the Bishop demands an inquiry into "unholy revels" at your court.';
       },
       choices: [
         {
           label: 'Quell the Rumors With Penance & Quiet Coin',
-          hints: ['-55 Gold', '-5 Favor', '-4 Loyalty'],
+          hints: ['-55 Gold', '-5 Favor', '-4 Loyalty', 'Vixen Departs'],
           reaction: 'warn',
           effects: { gold: -55, favor: -5, loyalty: -4 },
-          outcome: 'Candles, alms, and discreet purses hush the loudest gossips before sunset, containing the damage to a bruised treasury and stiffened clergy.',
-          log: 'Spent coin and penance to smother the scorned vixen’s parting scandal.'
+          setFlags: { vixenDeparted: true },
+          outcome: 'Candles, alms, and discreet purses hush the loudest gossips before sunset. The Lady of Whispers has taken her trade to distant courts and troubles your hall no more.',
+          log: 'Spent coin and penance to smother the scorned vixen’s parting scandal; she left your realm for good.'
         },
         {
           label: 'Laugh Off the Gossip & Double the Watch',
-          hints: ['-10 Favor', '+8 Manpower', '+4 Loyalty'],
+          hints: ['-10 Favor', '+8 Manpower', '+4 Loyalty', 'Vixen Departs'],
           reaction: 'neutral',
           effects: { favor: -10, manpower: 8, loyalty: 4 },
-          outcome: 'You toss her ribbon into the hearth with a dry laugh and muster eight fresh men-at-arms; your barons respect your nerve even as the Bishop frowns.',
-          log: 'Weathered the vixen’s parting sting with steel nerves and tighter sentries.'
+          setFlags: { vixenDeparted: true },
+          outcome: 'You toss her ribbon into the hearth with a dry laugh and muster eight fresh men-at-arms. She will trouble your hall no more.',
+          log: 'Weathered the vixen’s parting sting with steel nerves; she departed your court permanently.'
         }
       ]
     },
 
     // =========================================================================
-    // 5 RECURRING VIXEN SCHEMES (active after Hag unmasks: requiresFlag vixen_unmasked)
+    // 5 RECURRING VIXEN SCHEMES (active after Hag unmasks & while !vixenDeparted)
     // =========================================================================
     {
       id: 'vixen_midnight_solar',
       role: 'vixen',
       requiresFlag: 'vixen_unmasked',
+      forbidFlag: 'vixenDeparted',
       title: 'Midnight Wine in the Solar',
       text: function (state, courtier) {
         return 'Long after your councillors retire, ' + courtier.name + ' slips unannounced into your candlelit solar in laced crimson silk, perfume of cloves and rosewater trailing behind her. She pours two goblets of spiced hippocras, leans daringly close across your oak table, and dangles a rival marshal’s brass cipher-key from a ribbon at her throat. "A lonely crown weighs heavy at midnight, Your Grace. Share my cup and my chamber until dawn—and wake to every border password in the march."';
@@ -2425,6 +2448,7 @@
           hints: ['+90 Gold', '+10 Manpower', '+8 Loyalty', '-10 Favor', 'Weakens Rival'],
           reaction: 'warn',
           effects: { gold: 90, manpower: 10, loyalty: 8, favor: -10, weakenRival: 10 },
+          queueSecondary: { id: 'cross_bishop_vixen_warn', delayMin: 1, delayMax: 2 },
           outcome: 'The candles burn down to wax pools in a breathless, clove-scented night. At dawn she is already gone—leaving the brass cipher-key on your pillow and a rival’s border patrol completely exposed, while scandalized monks whisper in the cloister.',
           log: 'Spent a scandalous candlelit night with the Lady of Whispers; woke with rival ciphers while tongues wagged in the cloister.'
         },
@@ -2438,10 +2462,11 @@
         },
         {
           label: 'Send Her From the Solar & Bolt the Door',
-          hints: ['+11 Favor', '+4 Morale', '-4 Loyalty'],
+          hints: ['+11 Favor', '+4 Morale', '-4 Loyalty', '?Angers Her'],
           reaction: 'good',
           effects: { favor: 11, morale: 4, loyalty: -4 },
-          outcome: 'You throw the oak door wide and bid her leave. Word of your iron virtue reaches the Bishop by morning mass, earning warm praise from the pulpit.',
+          incFlag: { key: 'hagAnger', delta: 1 },
+          outcome: 'You throw the oak door wide and bid her leave. Her emerald eyes flash coldly before she sweeps down the corridor—and word of your iron virtue reaches the Bishop by morning mass.',
           log: 'Turned the temptress from your solar; the Bishop praised your monastic restraint.'
         }
       ]
@@ -2450,9 +2475,10 @@
       id: 'vixen_abbot_verses',
       role: 'vixen',
       requiresFlag: 'vixen_unmasked',
+      forbidFlag: 'vixenDeparted',
       title: 'The Abbot’s Indiscreet Verses',
       text: function (state, courtier) {
-        return courtier.name + ' fans herself with a ribboned parchment written in shaky Latin hexameters. "The proud visiting Abbot wrote forty lines praising my eyes—and signed his abbey seal at the bottom! Shall we ransom his blushes for gold, or hand the scroll quietly to Rome’s legate to prove your pious vigilance?"';
+        return courtier.name + ' fans herself with a ribboned parchment written in shaky Latin hexameters. "The proud visiting Abbot wrote forty lines praising my eyes—and signed his abbey seal at the bottom! Shall we ransom his blushes for gold, or hand the scroll quietly to the Pope’s legate to prove your pious vigilance?"';
       },
       choices: [
         {
@@ -2464,12 +2490,12 @@
           log: 'Quietly ransomed the Abbot’s scandalous love-verses for 130 Gold.'
         },
         {
-          label: 'Forward Them Discreetly to Rome as Pious Evidence',
+          label: 'Forward Them Discreetly to the Papal State as Pious Evidence',
           hints: ['+14 Favor', '+4 Loyalty'],
           reaction: 'good',
           effects: { favor: 14, loyalty: 4 },
-          outcome: 'The Papal legate turns crimson reading the verses and immediately commends your zeal for monastic discipline in a sealed dispatch to Rome.',
-          log: 'Delivered proof of monastic scandal to Rome; the Curia commended your zeal.'
+          outcome: 'The Papal legate turns crimson reading the verses and immediately commends your zeal for monastic discipline in a sealed dispatch to the Papal State.',
+          log: 'Delivered proof of monastic scandal to the Papal State; the Curia commended your zeal.'
         },
         {
           label: 'Burn the Scroll & Spare the Old Fool',
@@ -2485,6 +2511,7 @@
       id: 'vixen_captain_map',
       role: 'vixen',
       requiresFlag: 'vixen_unmasked',
+      forbidFlag: 'vixenDeparted',
       title: 'The Captain’s Bedchamber Map',
       text: function (state, courtier) {
         return 'Fresh from a weekend across the river border, ' + courtier.name + ' shakes rain from her dark curls and unfolds a charcoal sketch of a rival fortress’s night-watch rotations. "Their captain drinks Burgundy until midnight and talks even looser in silk sheets. Say the word and his postern watch will be fast asleep when your banners march."';
@@ -2512,6 +2539,7 @@
       id: 'vixen_velvet_masquerade',
       role: 'vixen',
       requiresFlag: 'vixen_unmasked',
+      forbidFlag: 'vixenDeparted',
       title: 'The Masquerade of Velvet Masks',
       text: function (state, courtier) {
         return courtier.name + ' proposes a whispered midnight masquerade in your great hall—silk dominoes, spiced wine, and dim alcoves. "Let your restless barons believe they are unseen, Your Grace. By cockcrow I will hold enough whispered indiscretions to keep every noble house kneeling for a year."';
@@ -2522,6 +2550,7 @@
           hints: ['-45 Gold', '-15 Food', '+14 Loyalty', '-8 Favor'],
           reaction: 'warn',
           effects: { gold: -45, food: -15, loyalty: 14, favor: -8 },
+          queueSecondary: { id: 'cross_noble_vixen_gossip', delayMin: 1, delayMax: 2 },
           outcome: 'Masked nobles drink deep and speak far too freely in the alcoves. By cockcrow she hands you a leather notebook that keeps half the baronage bowing low.',
           log: 'The vixen’s velvet masquerade left half the baronage bound by quiet secrets.'
         },
@@ -2539,6 +2568,7 @@
       id: 'vixen_banker_affair',
       role: 'vixen',
       requiresFlag: 'vixen_unmasked',
+      forbidFlag: 'vixenDeparted',
       title: 'The Florentine’s Silk Entanglement',
       text: function (state, courtier) {
         return courtier.name + ' taps a gilded ledger with a manicured fingernail. "The Italian guild factor has been keeping a married countess in silk—on his master’s silver. One whisper from me and he will either shave your royal debts or slip a pouch of florins straight into your chest."';
@@ -2737,7 +2767,7 @@
           hints: ['-40 Gold', '-12 Timber', '+14 Favor', '+4 Morale'],
           reaction: 'good',
           effects: { gold: -40, timber: -12, favor: 14, morale: 4 },
-          log: 'Endowed the cathedral scriptorium; Rome noted your devotion.'
+          log: 'Endowed the cathedral scriptorium; the Pope noted your devotion.'
         },
         {
           label: 'Donate Timber Only',
@@ -3041,6 +3071,937 @@
           log: 'Gained secret river-crossing charts across rival marches.'
         }
       ]
+    },
+
+    // =========================================================================
+    // CHAIN 10: THE BASTARD SON (3-stage late-game arc, minTurn >= 8)
+    // =========================================================================
+    {
+      id: 'chain_bastard_1',
+      role: 'bastard',
+      chain: 'bastard_son',
+      stage: 1,
+      minTurn: 8,
+      forbidFlag: 'bastardDefected',
+      title: 'The Sellsword With Familiar Eyes (I)',
+      text: function (state, courtier) {
+        return 'A weathered young sellsword in his early twenties steps forward in travel-stained green wool to deliver a captured border scout’s dispatch. You do not know his name—' + courtier.name + '—yet his resolute hazel eyes and sharp jaw feel uncomfortably familiar. As he bows, a gleaming aged-gold ring slips briefly from beneath his tunic collar on a leather cord. "I ask only a place in your outer watch, Your Grace," he says quietly. "My mother taught me to read beside the mill-stream at Ashford. She said your word never rusts."';
+      },
+      choices: [
+        {
+          label: 'Take the Young Man Into Your Household Watch',
+          hints: ['-30 Gold', '+8 Manpower', '+4 Morale', '?Ashford Memory'],
+          reaction: 'good',
+          effects: { gold: -30, manpower: 8, morale: 4 },
+          setFlag: { key: 'bastard_stance', val: 'welcomed' },
+          queue: { id: 'chain_bastard_2', delayMin: 1, delayMax: 2 },
+          outcome: 'You enroll him in the inner watch and issue fresh mail. Your Captain remarks before dusk that the lad handles a broadsword with natural, almost noble poise—yet he still says nothing more of Ashford.',
+          log: 'Enrolled the unfamiliar young sellsword from Ashford into your household watch.'
+        },
+        {
+          label: 'Pay Him Plain Silver & Ask No Questions of Ashford',
+          hints: ['-20 Gold', '+4 Loyalty', '?Ashford Memory'],
+          reaction: 'neutral',
+          effects: { gold: -20, loyalty: 4 },
+          setFlag: { key: 'bastard_stance', val: 'cautious' },
+          queue: { id: 'chain_bastard_2', delayMin: 1, delayMax: 2 },
+          outcome: 'He takes your silver coin without flinching, eyes lingering on your signet hand a heartbeat too long before he turns into the courtyard rain.',
+          log: 'Rewarded the strange young sellsword with silver and kept your distance.'
+        },
+        {
+          label: 'Dismiss the Presumptuous Vagabond From Your Hall',
+          hints: ['+4 Favor', '-3 Morale', '?Pushes Him Away'],
+          reaction: 'bad',
+          effects: { favor: 4, morale: -3 },
+          setFlag: { key: 'bastard_stance', val: 'cold' },
+          incFlag: { key: 'bastardAnger', delta: 1 },
+          queue: { id: 'chain_bastard_2', delayMin: 1, delayMax: 2 },
+          outcome: 'His jaw tightens at your cold dismissal. He touches the hidden gold ring beneath his collar, bows with bitter dignity, and strides out through the gatehouse.',
+          log: 'Turned away the unfamiliar young sellsword who spoke of Ashford Mill.'
+        }
+      ]
+    },
+    {
+      id: 'chain_bastard_2',
+      role: 'bastard',
+      chain: 'bastard_son',
+      stage: 2,
+      forbidFlag: 'bastardDefected',
+      title: 'The Signet From Ashford Mill (II)',
+      text: function (state, courtier) {
+        var tone = state.flags.bastard_stance === 'cold'
+          ? 'He slips past your clerks after Vespers, jaw set in bruised pride.'
+          : 'He requests a private word by the hearth after your councillors depart.';
+        return tone + ' Slowly, ' + courtier.name + ' lifts the leather cord over his head and lays a worn royal signet ring upon your oak table—the very band you gave in secret to Lady Aveline of Ashford twenty winters ago, during a reckless summer before you wore the crown. "My mother kept your secret until fever took her last winter," he says evenly. "If court gossips and the Papal State learn of your affair with a betrothed lady, tongues will wag—yet I am your blood. Will you own me, keep me quietly at your side, or cast me into the ditch?"';
+      },
+      choices: [
+        {
+          label: 'Acknowledge Him Openly as Your Royal Bastard & Commander',
+          hints: ['+16 Manpower', '+10 Morale', '-10 Favor', '-6 Loyalty', '?Court & Church React'],
+          reaction: 'good',
+          effects: { manpower: 16, morale: 10, favor: -10, loyalty: -6 },
+          setFlags: { bastard_status: 'acknowledged', bastard_loyal: true },
+          queue: { id: 'chain_bastard_3_loyal', delayMin: 2, delayMax: 3 },
+          queueSecondary: { id: 'cross_bishop_bastard_scandal', delayMin: 1, delayMax: 2 },
+          outcome: 'You place your hand upon his shoulder before the stunned household watch and name him your son. The soldiers erupt in cheers for their new young captain—while the Bishop turns pale and the highborn barons begin muttering behind their gloves.',
+          log: 'Openly acknowledged your bastard son as a royal commander; troops cheered while churchmen and barons murmured.'
+        },
+        {
+          label: 'Endow Him Quietly With a Private Command — Keep the Affair Hushed',
+          hints: ['-75 Gold', '+12 Manpower', '+5 Loyalty', '-3 Favor', '?Barons May Whisper'],
+          reaction: 'warn',
+          effects: { gold: -75, manpower: 12, loyalty: 5, favor: -3 },
+          setFlags: { bastard_status: 'secret', bastard_loyal: true },
+          queue: { id: 'chain_bastard_3_loyal', delayMin: 2, delayMax: 3 },
+          queueSecondary: { id: 'cross_noble_bastard_whispers', delayMin: 1, delayMax: 2 },
+          outcome: 'He weighs your quiet offer, nods solemnly, and slips the signet back beneath his wool. "A shadow beside your throne is better than no father at all," he says—and takes command of your border outriders before dawn.',
+          log: 'Quietly endowed your secret bastard son with gold and a discreet border command.'
+        },
+        {
+          label: 'Deny His Mother, Seize the Ring & Banish Him From the Realm',
+          hints: ['+8 Favor', '+4 Loyalty', '-6 Morale', '?He Will Turn to Your Enemies'],
+          reaction: 'bad',
+          effects: { favor: 8, loyalty: 4, morale: -6 },
+          setFlags: { bastard_status: 'rejected', bastard_loyal: false },
+          incFlag: { key: 'bastardAnger', delta: 2 },
+          queue: { id: 'chain_bastard_3_claimant', delayMin: 1, delayMax: 2 },
+          outcome: 'You call him a brazen impostor and order the watch to march him across the river. At the bridge he looks back once with eyes like cold flint: "If you have no son, Your Grace, perhaps your rivals will recognize royal blood."',
+          log: 'Denied your bastard son and banished him across the border; he departed swearing bitter vengeance.'
+        }
+      ]
+    },
+    {
+      id: 'chain_bastard_3_loyal',
+      role: 'bastard',
+      chain: 'bastard_son',
+      stage: 3,
+      forbidFlag: 'bastardDefected',
+      title: 'Blood Proven on the Battlements (III)',
+      text: function (state, courtier) {
+        var intro = state.flags.bastard_status === 'acknowledged'
+          ? courtier.name + ' strides in from the ramparts in polished half-plate, hailed warmly by your garrison.'
+          : courtier.name + ' reports quietly from the outer curtain, mud-spattered from patrolling the marches.';
+        return intro + ' "Our border watch is sharp, Father, and the young knights from three shires want to train under my banner. Grant me timber for practice butts and silver for steel caps, and I will forge a royal vanguard no rival dares test."';
+      },
+      choices: [
+        {
+          label: 'Fund His Royal Vanguard & Raise His Banner',
+          hints: ['-60 Gold', '-18 Timber', '+18 Manpower', '+10 Morale', '+8 Loyalty'],
+          reaction: 'good',
+          effects: { gold: -60, timber: -18, manpower: 18, morale: 10, loyalty: 8 },
+          setFlags: { bastard_champion: true },
+          outcome: 'Crossbow bolts crack against straw butts from dawn till dusk. Eighteen eager young men-at-arms swear into your garrison beneath your son’s hawk-and-crown pennon.',
+          log: 'Funded your bastard son’s royal vanguard; garrison morale and strength surged.'
+        },
+        {
+          label: 'Keep Him Strictly on Garrison Patrol — No Personal Banner',
+          hints: ['+8 Manpower', '+4 Loyalty', '?Cools His Zeal'],
+          reaction: 'neutral',
+          effects: { manpower: 8, loyalty: 4 },
+          incFlag: { key: 'bastardAnger', delta: 1 },
+          outcome: 'He salutes stiffly and returns to the outer battlements without complaint—though the warmth fades from his eyes.',
+          log: 'Kept your bastard son on quiet garrison duties without his own banner.'
+        },
+        {
+          label: 'Strip His Command to Appease Jealous Barons',
+          hints: ['+10 Loyalty', '+8 Favor', '-10 Morale', '?Drives Him to Your Enemies'],
+          reaction: 'bad',
+          effects: { loyalty: 10, favor: 8, morale: -10 },
+          setFlags: { bastard_loyal: false, bastard_status: 'rejected' },
+          incFlag: { key: 'bastardAnger', delta: 2 },
+          queue: { id: 'chain_bastard_3_claimant', delayMin: 1, delayMax: 2 },
+          outcome: 'You take back his commission before the court. By midnight his quarters stand empty—and his horse tracks lead straight toward rival territory.',
+          log: 'Stripped your bastard son of command to appease jealous lords; he rode into rival lands by night.'
+        }
+      ]
+    },
+    {
+      id: 'chain_bastard_3_claimant',
+      role: 'bastard',
+      chain: 'bastard_son',
+      stage: 3,
+      forbidFlag: 'bastardDefected',
+      title: 'The Claimant’s Banner at Your Gates (III)',
+      text: function (state, courtier) {
+        var riv = getScenarioRival(state, 'bastard_rival_id');
+        var rText = riv
+          ? riv.lordName + ' of ' + riv.name
+          : 'a coalition of exiled border barons';
+        return 'Horn blasts shatter the morning mist! Your scorned son ' + courtier.name + ' has ridden straight into the court of ' + rText + ', presenting sworn Ashford witnesses and proof of your affair. Seeing a golden weapon against your crown, ' + rText + ' has proclaimed him the "rightful neglected heir", swelled their banners with malcontent knights, and marched a Claimant Army toward your keep!';
+      },
+      choices: [
+        {
+          label: 'Man the Battlements — Break His Claimant Army at Your Walls!',
+          hints: ['-6 Loyalty', '⚔ Immediate Claimant Siege', 'Son Defects Forever'],
+          reaction: 'bad',
+          effects: { loyalty: -6 },
+          setFlags: { bastardDefected: true, bastard_loyal: false, bastard_status: 'defected' },
+          rivalEffect: { mode: 'claimant_siege', targetKey: 'bastard_rival_id' },
+          outcome: 'War horns answer from your towers as banners bearing your own quartered sigil march onto the field behind enemy battering rams. Your castle defenses must answer your scorned blood right now!',
+          log: 'Your scorned bastard son allied with a rival lord and marched a Claimant Army against your castle walls!'
+        },
+        {
+          label: 'Pour Gold & Papal Bribes to Discredit His Claim Before He Attacks',
+          hints: ['-145 Gold', '-10 Loyalty', '+6 Favor', 'Rival Strengthened (+14 Gar)', 'Son Defects Forever'],
+          reaction: 'warn',
+          effects: { gold: -145, loyalty: -10, favor: 6 },
+          setFlags: { bastardDefected: true, bastard_loyal: false, bastard_status: 'defected' },
+          rivalEffect: { mode: 'garrison', delta: 14, targetKey: 'bastard_rival_id' },
+          outcome: 'Frantic chests of silver and swift clerical affidavits halt the immediate march—yet your son remains permanently at your enemy’s right hand, swelling their border garrison with defiant knights.',
+          log: 'Paid 145 Gold to stall your bastard son’s rival-backed claimant march; he defected to your enemies permanently.'
+        }
+      ]
+    },
+
+    // 3 RECURRING LOYAL BASTARD SON PETITIONS (active when bastard_loyal && !bastardDefected)
+    {
+      id: 'bastard_drill_vanguard',
+      role: 'bastard',
+      requiresFlag: 'bastard_loyal',
+      forbidFlag: 'bastardDefected',
+      title: 'Pike-and-Bow Drills in the Bailey',
+      text: function (state, courtier) {
+        return courtier.name + ' wipes sweat from his brow after drilling the wall-archers. "Half the shire levies draw too high when rams near the moat. Give me 35 Gold for bodkin arrowheads and extra beef rations, and our curtain walls will bristle like hedgehogs."';
+      },
+      choices: [
+        {
+          label: 'Supply Bodkin Arrows & Extra Rations',
+          hints: ['-35 Gold', '-15 Food', '+12 Manpower', '+8 Morale'],
+          reaction: 'good',
+          effects: { gold: -35, food: -15, manpower: 12, morale: 8 },
+          outcome: 'By sundown the watchmen are punching bodkins straight through oak planks at eighty paces, cheering your son’s name along the ramparts.',
+          log: 'Your bastard son drilled the garrison into a sharp archer corps.'
+        },
+        {
+          label: 'Keep the Coin — Let Them Drill With Practice Ash',
+          hints: ['+4 Manpower', '+3 Loyalty'],
+          reaction: 'neutral',
+          effects: { manpower: 4, loyalty: 3 },
+          outcome: 'He nods without argument and drills the watch steadily with blunted ash shafts.',
+          log: 'Kept garrison drills modest under your bastard son’s eye.'
+        }
+      ]
+    },
+    {
+      id: 'bastard_border_ambush',
+      role: 'bastard',
+      requiresFlag: 'bastard_loyal',
+      forbidFlag: 'bastardDefected',
+      requiresRival: true,
+      title: 'A Daring Night Raid Across the Ford',
+      text: function (state, courtier) {
+        var riv = getScenarioRival(state, 'bastard_rival_id');
+        var rName = riv ? (riv.lordName + '’s supply column near ' + riv.name) : 'a rival supply column';
+        return courtier.name + ' spreads a charcoal sketch across your table. "My outriders spotted ' + rName + ' camped in a hollow with lax sentries. Let me take twenty riders across the ford tonight—we’ll burn their baggage, scatter their watch, and be back before Matins."';
+      },
+      choices: [
+        {
+          label: 'Authorize Your Son’s Night Raid',
+          hints: ['+85 Gold', '+45 Food', 'Weakens Rival (-14 Gar)', '-4 Favor'],
+          reaction: 'good',
+          effects: { gold: 85, food: 45, weakenRival: 14, favor: -4 },
+          outcome: 'Before dawn he rides back through your gatehouse grinning through soot, leading four captured grain wagons and a chest of enemy payroll silver!',
+          log: 'Your bastard son led a brilliant night raid, seizing rival grain and payroll.'
+        },
+        {
+          label: 'Forbid the Risk — Keep Him Safe Inside the Keep',
+          hints: ['+5 Morale', '+4 Favor'],
+          reaction: 'neutral',
+          effects: { morale: 5, favor: 4 },
+          outcome: 'He lets out a quiet breath, touched despite himself that you would not risk his neck in the dark.',
+          log: 'Held your bastard son back from a risky night raid.'
+        }
+      ]
+    },
+    {
+      id: 'bastard_knightly_joust',
+      role: 'bastard',
+      requiresFlag: 'bastard_loyal',
+      forbidFlag: 'bastardDefected',
+      title: 'A Sneering Baron at the Lists',
+      text: function (state, courtier) {
+        return 'At the seasonal tilt-yard, a haughty highborn knight sneered loudly at ' + courtier.name + '’s mother before the stands. Your son stands taut with bruised pride, gripping his lance. "Give me leave to unhorse him in fair joust, Father—not in blood, only in broken ash."';
+      },
+      choices: [
+        {
+          label: 'Let Him Ride the Lists & Defend His Mother’s Name',
+          hints: ['+10 Morale', '+6 Manpower', '-4 Loyalty'],
+          reaction: 'good',
+          effects: { morale: 10, manpower: 6, loyalty: -4 },
+          outcome: 'On the second pass your son shatters his lance squarely on the baron’s helm, sending the arrogant lord sprawling into the sawdust as the common folk roar!',
+          log: 'Your bastard son unhorsed a mocking baron at the lists to roaring cheers.'
+        },
+        {
+          label: 'Quiet the Quarrel & Fine the Insulting Baron',
+          hints: ['+55 Gold', '+6 Loyalty', '+4 Favor'],
+          reaction: 'good',
+          effects: { gold: 55, loyalty: 6, favor: 4 },
+          outcome: 'Your stern gavel forces the red-faced baron to pay a 55 Gold breach-of-peace fine, keeping order in the court while honoring your son.',
+          log: 'Fined a mocking baron 55 Gold to protect court peace and your son’s honor.'
+        }
+      ]
+    },
+
+    // =========================================================================
+    // NEW PETITIONER: THE DIPLOMAT (4 Dynamic Map Rival Envoys + 2 Foreign/Papal)
+    // =========================================================================
+    {
+      id: 'diplomat_trade_truce',
+      role: 'diplomat',
+      minTurn: 3,
+      requiresRival: true,
+      title: 'A Border Truce & Timber Compact',
+      text: function (state, courtier) {
+        var riv = getScenarioRival(state, 'diplomat_rival_id');
+        var lord = riv ? (riv.lordName + ' of ' + riv.name) : 'a neighboring march lord';
+        return courtier.name + ' unrolls a wax-sealed parchment bearing the arms of ' + lord + '. "My liege has no wish to bleed both our marches this year, Your Grace. Sign a three-season border truce and open the river toll-gates, and wagons of timber and silver shall roll cleanly between our keeps."';
+      },
+      choices: [
+        {
+          label: 'Seal the 3-Season Truce & Open Border Trade',
+          hints: ['+75 Gold', '+22 Timber', '+16 Rival Relation', '3-Season Truce'],
+          reaction: 'good',
+          effects: { gold: 75, timber: 22 },
+          rivalEffect: { mode: 'truce', turns: 3, relationDelta: 16, targetKey: 'diplomat_rival_id' },
+          outcome: 'Wax seals meet upon the oak table. Within the week, timber barges glide down the border river under white truce-pennants, swelling your stores and quieting the march.',
+          log: 'Signed a three-season truce and timber compact with a neighboring rival’s diplomat.'
+        },
+        {
+          label: 'Demand a Heavy Toll Fee Before Signing',
+          hints: ['+120 Gold', '-10 Rival Relation', '+4 Loyalty'],
+          reaction: 'warn',
+          effects: { gold: 120, loyalty: 4 },
+          rivalEffect: { mode: 'relation', delta: -10, targetKey: 'diplomat_rival_id' },
+          outcome: 'The envoy’s smile turns frosty as he counts out 120 Gold in toll-silver, departing without signing a lasting truce.',
+          log: 'Extracted 120 Gold in border tolls from a rival diplomat without granting a truce.'
+        },
+        {
+          label: 'Reject Parley — Keep Your Swords Sharp for Conquest',
+          hints: ['+8 Manpower', '+5 Loyalty', '-14 Rival Relation'],
+          reaction: 'neutral',
+          effects: { manpower: 8, loyalty: 5 },
+          rivalEffect: { mode: 'relation', delta: -14, targetKey: 'diplomat_rival_id' },
+          outcome: 'You return the scroll unsealed. Your war-eager knights cheer as the diplomat rides swiftly back across the border.',
+          log: 'Rejected a rival diplomat’s truce offer to keep conquest open.'
+        }
+      ]
+    },
+    {
+      id: 'diplomat_border_ultimatum',
+      role: 'diplomat',
+      minTurn: 4,
+      requiresRival: true,
+      title: 'An Ultimatum From Across the March',
+      text: function (state, courtier) {
+        var riv = getScenarioRival(state, 'diplomat_rival_id');
+        var lord = riv ? (riv.lordName + ' of ' + riv.name) : 'a rival border lord';
+        return courtier.name + ' bows with icy formality on behalf of ' + lord + '. "My master’s banners are already mustered along the river ridge. Send 95 Gold as traditional march-tribute before sunset, and you shall enjoy peace for three seasons—refuse, and our outriders will test your curtain walls!"';
+      },
+      choices: [
+        {
+          label: 'Defy the Threat — "Tell Your Master to Meet Our Arrows!"',
+          hints: ['+9 Loyalty', '+6 Morale', '-20 Rival Relation', '?Captain Alerts Watch'],
+          reaction: 'good',
+          effects: { loyalty: 9, morale: 6 },
+          rivalEffect: { mode: 'relation', delta: -20, targetKey: 'diplomat_rival_id' },
+          queueSecondary: { id: 'cross_captain_diplomat_alert', delayMin: 1, delayMax: 1 },
+          outcome: 'Your hall erupts in iron-gauntleted applause. The envoy snaps his scroll shut and gallops back toward the ridge while your Captain rushes to inspect the battlements.',
+          log: 'Defied a rival diplomat’s tribute ultimatum; your court rallied behind your resolve.'
+        },
+        {
+          label: 'Pay 95 Gold to Buy Peace & 3-Season Truce',
+          hints: ['-95 Gold', '-6 Loyalty', '+18 Rival Relation', '3-Season Truce'],
+          reaction: 'warn',
+          effects: { gold: -95, loyalty: -6 },
+          rivalEffect: { mode: 'truce', turns: 3, relationDelta: 18, targetKey: 'diplomat_rival_id' },
+          outcome: 'Your barons scowl as silver chests leave the gate, yet enemy banners withdraw peacefully from the ridge for three full seasons.',
+          log: 'Paid 95 Gold tribute through a foreign diplomat to secure a three-season truce.'
+        },
+        {
+          label: 'Offer Surplus Grain Instead of Gold',
+          hints: ['-70 Food', '+10 Rival Relation', '2-Season Truce'],
+          reaction: 'neutral',
+          effects: { food: -70 },
+          rivalEffect: { mode: 'truce', turns: 2, relationDelta: 10, targetKey: 'diplomat_rival_id' },
+          outcome: 'The shrewd envoy accepts seventy sacks of barley to feed his master’s horses, sealing a two-season pause along the march.',
+          log: 'Appeased a threatening rival diplomat with 70 Food for a two-season truce.'
+        }
+      ]
+    },
+    {
+      id: 'diplomat_alliance_offer',
+      role: 'diplomat',
+      minTurn: 4,
+      requiresRival: true,
+      title: 'A Whispered Pact Against Mutual Foes',
+      text: function (state, courtier) {
+        var riv = getScenarioRival(state, 'diplomat_rival_id');
+        var lord = riv ? (riv.lordName + ' of ' + riv.name) : 'a rival house';
+        return courtier.name + ' leans in beneath the tapestries with a coded letter from ' + lord + '. "Neither of us profits while third-party raiders fatten on the marches. Pledge a quiet pact today: we share border intelligence to weaken another rival’s watch, and leave each other’s hamlets untouched."';
+      },
+      choices: [
+        {
+          label: 'Accept the Secret Border Pact',
+          hints: ['-35 Gold', 'Weakens Rival (-14 Gar)', '+16 Rival Relation', '3-Season Truce'],
+          reaction: 'good',
+          effects: { gold: -35, weakenRival: 14 },
+          rivalEffect: { mode: 'truce', turns: 3, relationDelta: 16, targetKey: 'diplomat_rival_id' },
+          outcome: 'Maps and patrol ciphers change hands by candlelight; joint outriders cripple a neighboring garrison while peace settles over your shared border.',
+          log: 'Struck a secret intelligence pact through a rival diplomat, weakening a third border garrison.'
+        },
+        {
+          label: 'Expose the Double-Dealing to the Papal State & Barons',
+          hints: ['+10 Favor', '+7 Loyalty', '-16 Rival Relation'],
+          reaction: 'good',
+          effects: { favor: 10, loyalty: 7 },
+          rivalEffect: { mode: 'relation', delta: -16, targetKey: 'diplomat_rival_id' },
+          outcome: 'You read the secret letter aloud before the court and Papal clerks; your integrity shines even as the envoy storms from the hall.',
+          log: 'Publicly exposed a rival diplomat’s backroom scheme, winning Papal and noble praise.'
+        }
+      ]
+    },
+    {
+      id: 'diplomat_prisoner_ransom',
+      role: 'diplomat',
+      minTurn: 3,
+      requiresRival: true,
+      title: 'Ransom of Captured March Knights',
+      text: function (state, courtier) {
+        var riv = getScenarioRival(state, 'diplomat_rival_id');
+        var lord = riv ? (riv.lordName + ' of ' + riv.name) : 'a bordering lord';
+        return courtier.name + ' arrives under white flag from ' + lord + ' with a parchment roll of fourteen border skirmishers captured in fog along the river. "Sixty Gold returns every man hale with his mail—or they winter in my master’s dungeon."';
+      },
+      choices: [
+        {
+          label: 'Pay 60 Gold to Ransom Your Men Home',
+          hints: ['-60 Gold', '+14 Manpower', '+8 Morale', '+10 Rival Relation'],
+          reaction: 'good',
+          effects: { gold: -60, manpower: 14, morale: 8 },
+          rivalEffect: { mode: 'relation', delta: 10, targetKey: 'diplomat_rival_id' },
+          outcome: 'Fourteen battered, grateful soldiers march back through your gatehouse to cheering wives and comrades.',
+          log: 'Ransomed fourteen captured march soldiers through a rival diplomat.'
+        },
+        {
+          label: 'Seize Border Tolls & Threaten Reprisals Until Released',
+          hints: ['+45 Gold', '+6 Manpower', '-15 Rival Relation', '+4 Loyalty'],
+          reaction: 'warn',
+          effects: { gold: 45, manpower: 6, loyalty: 4 },
+          rivalEffect: { mode: 'relation', delta: -15, targetKey: 'diplomat_rival_id' },
+          outcome: 'Your hard-eyed threat forces the rival to release half the captives immediately and leaves 45 Gold of seized toll-goods in your hands, though border fury rises.',
+          log: 'Used stern border reprisals against a rival diplomat to recover half your captives.'
+        }
+      ]
+    },
+    {
+      id: 'diplomat_overseas_mercenaries',
+      role: 'diplomat',
+      minTurn: 3,
+      title: 'Envoy of the Count of Flanders',
+      text: function (state, courtier) {
+        return 'Bearing the black-lion tabard of Flanders, ' + courtier.name + ' presents a sealed overseas charter. "Flemish towns hunger for borderland grain after storms flooded our polders. Ship us 80 Food, and the Count shall send seasoned crossbowmen and dressed stone from Ghent—or bright gold florins."';
+      },
+      choices: [
+        {
+          label: 'Trade Grain for Flemish Crossbowmen & Stone',
+          hints: ['-80 Food', '+16 Manpower', '+34 Stone', '+5 Loyalty'],
+          reaction: 'good',
+          effects: { food: -80, manpower: 16, stone: 34, loyalty: 5 },
+          outcome: 'Flemish cogs unload sixteen disciplined pavise crossbowmen and thirty-four heavy blocks of dressed Ghent stone at the river quay.',
+          log: 'Traded grain with the Flemish diplomat for seasoned crossbowmen and cut stone.'
+        },
+        {
+          label: 'Sell the Grain for 140 Gold Florins',
+          hints: ['-80 Food', '+140 Gold', '+4 Morale'],
+          reaction: 'good',
+          effects: { food: -80, gold: 140, morale: 4 },
+          outcome: 'Heavy Flemish florins clink into your strongbox before the tide turns.',
+          log: 'Sold 80 Food to the Count of Flanders’s envoy for 140 Gold.'
+        },
+        {
+          label: 'Keep Your Granaries Sealed for Your Own People',
+          hints: ['+6 Morale'],
+          reaction: 'neutral',
+          effects: { morale: 6 },
+          outcome: 'Townsfolk cheer as you keep every bushel stacked safely inside your granaries.',
+          log: 'Declined the Flemish grain envoy to guard domestic food stores.'
+        }
+      ]
+    },
+    {
+      id: 'diplomat_papal_nuncio',
+      role: 'diplomat',
+      minTurn: 4,
+      title: 'Nuncio of the Papal State',
+      text: function (state, courtier) {
+        return 'Clad in scarlet-trimmed cobalt, ' + courtier.name + ' arrives directly from the Papal State with a gold-bullated parchment. "His Holiness seeks noble patrons to endow a coastal pilgrims’ hospice—yet discreet secular charters are also quietly available to generous sovereigns."';
+      },
+      choices: [
+        {
+          label: 'Endow the Pilgrims’ Hospice With Gold & Stone',
+          hints: ['-75 Gold', '-18 Stone', '+18 Favor', '+6 Morale'],
+          reaction: 'good',
+          effects: { gold: -75, stone: -18, favor: 18, morale: 6 },
+          outcome: 'The Nuncio blesses your banners before the entire court and dispatches glowing praise straight to the Pope.',
+          log: 'Endowed a Papal State pilgrims’ hospice, earning high favor with the Pope.'
+        },
+        {
+          label: 'Negotiate a Secular Church-Toll Rebate Instead',
+          hints: ['+125 Gold', '-10 Favor', '+5 Loyalty'],
+          reaction: 'warn',
+          effects: { gold: 125, favor: -10, loyalty: 5 },
+          outcome: 'After tense haggling behind closed doors, you retain 125 Gold in church-road tolls while the Nuncio departs with a tight-lipped frown.',
+          log: 'Kept 125 Gold in church tolls despite the Papal State Nuncio’s displeasure.'
+        }
+      ]
+    },
+
+    // =========================================================================
+    // 5 CROSS-PETITIONER REACTIVE PETITIONS (triggered by dealings with other courtiers)
+    // =========================================================================
+    {
+      id: 'cross_bishop_vixen_warn',
+      role: 'bishop',
+      stage: 2,
+      forbidFlag: 'vixenDeparted',
+      title: 'The Bishop Warns of the Scarlet Temptress',
+      text: function (state, courtier) {
+        var vName = (state.courtiers.vixen && state.courtiers.vixen.name) || 'the Lady of Whispers';
+        return courtier.name + ' shuts the solar doors with trembling hands. "Your Grace, every monk in the diocese whispers of ' + vName + ' gliding in and out of your hall in oxblood velvet! Men say she once walked your gate in beggar’s wool and traffics in blackmail and sin. Cast her out today before the Pope hears of this rot—or answer for the scandal!"';
+      },
+      choices: [
+        {
+          label: 'Heed the Bishop — Banish Her From Your Court Forever',
+          hints: ['+14 Favor', '+6 Morale', '-6 Loyalty', 'Vixen Departs Forever'],
+          reaction: 'good',
+          effects: { favor: 14, morale: 6, loyalty: -6 },
+          setFlags: { vixenDeparted: true, vixen_pact: 'banished_by_church' },
+          incFlag: { key: 'hagAnger', delta: 3 },
+          outcome: 'Your bailiffs bar the postern against her permanently. That night a single perfumed note slips under your door: "Enjoy the Bishop’s sermons, darling." She never troubles your hall again—while the clergy praise your virtue.',
+          log: 'Heeded the Bishop’s warning and banished the Lady of Whispers permanently from your court.'
+        },
+        {
+          label: 'Defend Her Counsel — "She Serves the Crown, Not the Cloister"',
+          hints: ['+9 Loyalty', '+55 Gold', '-10 Favor'],
+          reaction: 'warn',
+          effects: { loyalty: 9, gold: 55, favor: -10 },
+          outcome: 'The Bishop’s face darkens as he withdraws in stiff silence, while the Lady of Whispers quietly delivers 55 Gold in fresh baronial leverage that very evening.',
+          log: 'Defended the Lady of Whispers against the Bishop’s warning, straining ties with the Pope.'
+        },
+        {
+          label: 'Donate 65 Gold for Masses to Quiet the Clergy’s Tongues',
+          hints: ['-65 Gold', '+6 Favor', '+3 Loyalty'],
+          reaction: 'neutral',
+          effects: { gold: -65, favor: 6, loyalty: 3 },
+          outcome: 'Choir candles and fresh alms soothe the chapterhouse for now, letting you keep both your secrets and peace with the diocese.',
+          log: 'Quietly paid 65 Gold in alms to calm the Bishop’s alarm over the Lady of Whispers.'
+        }
+      ]
+    },
+    {
+      id: 'cross_noble_vixen_gossip',
+      role: 'noble',
+      stage: 2,
+      forbidFlag: 'vixenDeparted',
+      title: 'Barons Protest the Whisper-Broker',
+      text: function (state, courtier) {
+        var vName = (state.courtiers.vixen && state.courtiers.vixen.name) || 'that velvet spy';
+        return courtier.name + ' slams a mailed gauntlet onto your council rail. "Half the shire lords swear ' + vName + ' is rummaging through their private bedchambers with your blessing! Do you rule by feudal charter, Your Grace, or by a courtesan’s blackmail?"';
+      },
+      choices: [
+        {
+          label: 'Promise to Curb Her Spies & Throw a Barons’ Hunt',
+          hints: ['-45 Gold', '+12 Loyalty', '+4 Morale'],
+          reaction: 'good',
+          effects: { gold: -45, loyalty: 12, morale: 4 },
+          outcome: 'Stag-hounds, spiced wine, and a royal promise of feudal courtesy win back the grumbling houses.',
+          log: 'Pacified angry barons with a royal hunt after gossip over the Lady of Whispers.'
+        },
+        {
+          label: 'Remind Them That Honest Barons Fear No Whispers',
+          hints: ['+60 Gold', '-8 Loyalty', '+4 Favor'],
+          reaction: 'warn',
+          effects: { gold: 60, loyalty: -8, favor: 4 },
+          outcome: 'Two suddenly nervous lords pay their overdue scutage on the spot, though the baronage leaves muttering darkly.',
+          log: 'Faced down baronial protests over court whispers and collected overdue scutage.'
+        }
+      ]
+    },
+    {
+      id: 'cross_bishop_bastard_scandal',
+      role: 'bishop',
+      stage: 2,
+      title: 'Penance for the Ashford Affair',
+      text: function (state, courtier) {
+        var bName = (state.courtiers.bastard && state.courtiers.bastard.name) || 'your bastard son';
+        return courtier.name + ' unfolds a stern parchment from the cathedral chapter. "Acknowledging ' + bName + ' before the entire court has brought your youthful affair at Ashford into full daylight, Your Grace. Endow an abbey chantry in public penance, or word of this scandal will travel straight to the Pope!"';
+      },
+      choices: [
+        {
+          label: 'Endow the Penance Chantry to Clear Your Name',
+          hints: ['-75 Gold', '+15 Favor', '+4 Morale'],
+          reaction: 'good',
+          effects: { gold: -75, favor: 15, morale: 4 },
+          outcome: 'Bells toll across the parish as your endowment quiets clerical gossip and restores warm standing with the Papal State.',
+          log: 'Endowed a chantry in penance for the Ashford affair, restoring Papal Favor.'
+        },
+        {
+          label: 'Refuse — "My Son’s Blood Needs No Apology"',
+          hints: ['+10 Manpower', '+8 Morale', '-10 Favor'],
+          reaction: 'warn',
+          effects: { manpower: 10, morale: 8, favor: -10 },
+          outcome: 'Your bold defiance wins roaring loyalty from the garrison and townsfolk alike, though the Bishop dispatches a frosty report to the Pope.',
+          log: 'Refused church penance over your acknowledged bastard son; commoners cheered while clergy frowned.'
+        }
+      ]
+    },
+    {
+      id: 'cross_noble_bastard_whispers',
+      role: 'noble',
+      stage: 2,
+      title: 'Whispers Over the Secret Heir',
+      text: function (state, courtier) {
+        var bName = (state.courtiers.bastard && state.courtiers.bastard.name) || 'the young sellsword';
+        return courtier.name + ' draws you aside after council. "Every banneret sees how swiftly ' + bName + ' rose from nowhere—and how much he wears your own brow. Confirm our baronial inheritance charters so the houses know no baseborn favorite will steal their lands."';
+      },
+      choices: [
+        {
+          label: 'Reaffirm Baronial Charters to Steady the Realm',
+          hints: ['-40 Gold', '+12 Loyalty', '+4 Favor'],
+          reaction: 'good',
+          effects: { gold: -40, loyalty: 12, favor: 4 },
+          outcome: 'Fresh royal seals calm the noble houses without costing your son his place at your side.',
+          log: 'Reaffirmed baronial charters to quiet noble jealousy over your bastard son.'
+        },
+        {
+          label: 'Remind Them the Crown Elevates Whom It Pleases',
+          hints: ['+8 Manpower', '-7 Loyalty', '+6 Morale'],
+          reaction: 'warn',
+          effects: { manpower: 8, loyalty: -7, morale: 6 },
+          outcome: 'Lowborn squires and watchmen cheer your merit-minded rule while several older earls cool toward your throne.',
+          log: 'Asserted royal authority to elevate your bastard son despite noble grumbling.'
+        }
+      ]
+    },
+    {
+      id: 'cross_captain_diplomat_alert',
+      role: 'captain',
+      stage: 2,
+      title: 'Scouts Spotted After the Envoy’s Threat',
+      text: function (state, courtier) {
+        var riv = getScenarioRival(state, 'diplomat_rival_id');
+        var rName = riv ? (riv.lordName + '’s outriders from ' + riv.name) : 'hostile border outriders';
+        return courtier.name + ' hastens down from the gatehouse turret. "Since you defied that foreign envoy, ' + rName + ' have been probing our ditches after sunset! Give me timber for boiling-pitch cauldrons and double watch-pay, and we’ll send them scurrying."';
+      },
+      choices: [
+        {
+          label: 'Arm the Battlements & Double Watch Pay',
+          hints: ['-35 Gold', '-15 Timber', '+12 Manpower', '+18 Build Progress'],
+          reaction: 'good',
+          effects: { gold: -35, timber: -15, manpower: 12, masonryBoost: 18 },
+          outcome: 'Pitch cauldrons smoke along the parapets and twelve fresh watchmen man the wall-walk; enemy scouts vanish back across the ridge.',
+          log: 'Captain fortified the battlements after defying a rival diplomat’s ultimatum.'
+        },
+        {
+          label: 'Launch a Preemptive Counter-Sweep Across the Ridge',
+          hints: ['-25 Gold', 'Weakens Rival (-12 Gar)', '+6 Loyalty'],
+          reaction: 'good',
+          effects: { gold: -25, weakenRival: 12, loyalty: 6 },
+          outcome: 'Your Captain’s cavalry catches the enemy scouting camp asleep at dawn, scattering twelve border troopers!',
+          log: 'Captain swept rival outriders off the border ridge after an envoy’s threat.'
+        }
+      ]
+    },
+
+    // =========================================================================
+    // 12 MORE STANDALONE SCENARIOS ACROSS ALL EXISTING CHARACTERS
+    // =========================================================================
+    {
+      id: 'peasant_flooded_millpond',
+      role: 'peasant',
+      title: 'The Burst Millpond Sluice',
+      text: 'Spring thaw burst the oak sluice-gate of the royal watermill, flooding two barley crofts while halting the grindstones. The miller begs timber and silver before the grain rots.',
+      choices: [
+        {
+          label: 'Repair the Sluice & Compensate the Crofters',
+          hints: ['-25 Gold', '-14 Timber', '+55 Food', '+8 Morale'],
+          reaction: 'good',
+          effects: { gold: -25, timber: -14, food: 55, morale: 8 },
+          outcome: 'Carpenters drive fresh oak pilings before sunset; the grindstones rumble back to life and grateful villagers fill your granary.',
+          log: 'Repaired the burst millpond sluice and compensated flooded crofters.'
+        },
+        {
+          label: 'Order Villagers to Mend It by Hand-Labor',
+          hints: ['+35 Food', '-7 Morale'],
+          reaction: 'bad',
+          effects: { food: 35, morale: -7 },
+          outcome: 'Mud-soaked tenants haul stones till midnight to plug the weir, saving the flour while grumbling bitterly.',
+          log: 'Ordered peasants to mend the burst millpond sluice without pay.'
+        }
+      ]
+    },
+    {
+      id: 'peasant_poacher_stag',
+      role: 'peasant',
+      title: 'The Poacher’s Winter Stag',
+      text: 'Foresters dragged a starving woodcutter into the bailey beside a slain royal hart. His wife weeps that three children would have perished without venison.',
+      choices: [
+        {
+          label: 'Spare Him & Enlist His Bow in Your Watch',
+          hints: ['+4 Manpower', '+25 Food', '+9 Morale', '-4 Loyalty'],
+          reaction: 'good',
+          effects: { manpower: 4, food: 25, morale: 9, loyalty: -4 },
+          outcome: 'The dead-eye woodsman swears fealty on the spot and shares half the venison with the garrison kitchen.',
+          log: 'Pardoned a starving poacher and recruited his bow into your castle watch.'
+        },
+        {
+          label: 'Enforce Forest Law & Confiscate the Stag',
+          hints: ['+30 Food', '+7 Loyalty', '-8 Morale'],
+          reaction: 'warn',
+          effects: { food: 30, loyalty: 7, morale: -8 },
+          outcome: 'The barons nod approvingly at your defense of royal forest law while the village falls hushed.',
+          log: 'Upheld royal forest law against a stag poacher.'
+        }
+      ]
+    },
+    {
+      id: 'noble_hunting_hawk',
+      role: 'noble',
+      title: 'The Stolen Gyrfalcon',
+      text: 'Two rival barons are nearly drawing swords in your hall over a prized white gyrfalcon that flew from one estate’s mews into the other’s dovecote.',
+      choices: [
+        {
+          label: 'Buy the Falcon for the Royal Mews & Compensate Both',
+          hints: ['-40 Gold', '+11 Loyalty', '+4 Morale'],
+          reaction: 'good',
+          effects: { gold: -40, loyalty: 11, morale: 4 },
+          outcome: 'Both hot-headed lords sheath their blades satisfied, and the snow-white hawk becomes the pride of your court.',
+          log: 'Settled a baronial feud by purchasing a prized white gyrfalcon for the crown.'
+        },
+        {
+          label: 'Fine Both Hotheads for Brawling in Your Presence',
+          hints: ['+70 Gold', '-6 Loyalty'],
+          reaction: 'warn',
+          effects: { gold: 70, loyalty: -6 },
+          outcome: 'Seventy Gold in court fines clinks into your coffer while both barons leave glaring.',
+          log: 'Fined two feuding barons 70 Gold for brawling over a hawk.'
+        }
+      ]
+    },
+    {
+      id: 'noble_orphan_wardship',
+      role: 'noble',
+      title: 'Wardship of the Briarwood Heiress',
+      text: 'An elderly knight died without sons, leaving a rich timber manor and a young ward. Two houses bid generously for her wardship—or you may hold the manor under honest crown stewardship.',
+      choices: [
+        {
+          label: 'Hold Honest Crown Stewardship & Harvest Fallen Timber',
+          hints: ['+35 Gold', '+28 Timber', '+7 Loyalty', '+5 Favor'],
+          reaction: 'good',
+          effects: { gold: 35, timber: 28, loyalty: 7, favor: 5 },
+          outcome: 'Your honest stewardship earns warm applause from both the Church and the shire knights while supplying 28 Timber.',
+          log: 'Held the Briarwood wardship honorably under crown stewardship.'
+        },
+        {
+          label: 'Auction the Wardship to the Highest Noble Bidder',
+          hints: ['+135 Gold', '-6 Favor', '-5 Morale'],
+          reaction: 'warn',
+          effects: { gold: 135, favor: -6, morale: -5 },
+          outcome: 'A wealthy earl pays 135 Gold on the nail, though priests mutter against trafficking in orphans.',
+          log: 'Auctioned the Briarwood wardship for 135 Gold.'
+        }
+      ]
+    },
+    {
+      id: 'bishop_bell_founder',
+      role: 'bishop',
+      title: 'Casting the Great Abbey Bell',
+      text: 'A master bronze-founder has arrived to cast a deep-toned bell for the parish spire, audible across three valleys—and useful as an alarm bell if raiders cross the ford.',
+      choices: [
+        {
+          label: 'Sponsor the Bronze Bell & Watch-Belfry',
+          hints: ['-55 Gold', '+12 Favor', '+7 Morale', '+4 Loyalty'],
+          reaction: 'good',
+          effects: { gold: -55, favor: 12, morale: 7, loyalty: 4 },
+          outcome: 'When the molten bronze cools and tolls for the first time, villagers weep with joy and your watch gains an unmistakable raid alarm.',
+          log: 'Sponsored a great bronze bell for the parish spire and raid alarm.'
+        },
+        {
+          label: 'Ask the Founder to Cast Iron Bolts & Portcullis Chains Instead',
+          hints: ['-35 Gold', '+18 Build Progress', '+8 Manpower', '-5 Favor'],
+          reaction: 'neutral',
+          effects: { gold: -35, masonryBoost: 18, manpower: 8, favor: -5 },
+          outcome: 'Your gatehouse gains heavy forged chains and iron-shod bolts, though the Bishop sighs for his silent spire.',
+          log: 'Redirected the visiting bronze-founder to forge gatehouse chains and bolts.'
+        }
+      ]
+    },
+    {
+      id: 'bishop_white_pilgrims',
+      role: 'bishop',
+      title: 'Pilgrims of the White Cross',
+      text: 'Three hundred barefoot pilgrims bound for a coastal shrine ask permission to camp beside your outer bailey and draw bread from your ovens for two nights.',
+      choices: [
+        {
+          label: 'Feed the Pilgrims & Provide Escort Guards',
+          hints: ['-45 Food', '+14 Favor', '+8 Morale'],
+          reaction: 'good',
+          effects: { food: -45, favor: 14, morale: 8 },
+          outcome: 'Hymns echo under the stars; the pilgrims spread tales of your royal charity all the way to the Papal State.',
+          log: 'Sheltered and fed three hundred pilgrims beside your castle walls.'
+        },
+        {
+          label: 'Charge a Bridge Penny & Sell Them Market Bread',
+          hints: ['+80 Gold', '-4 Favor'],
+          reaction: 'neutral',
+          effects: { gold: 80, favor: -4 },
+          outcome: 'Your toll-clerks gather 80 Gold in copper pennies while town bakers sell out every loaf.',
+          log: 'Collected bridge tolls and market silver from passing pilgrims.'
+        }
+      ]
+    },
+    {
+      id: 'merchant_lubeck_cog',
+      role: 'merchant',
+      title: 'The Amber Cog From Lübeck',
+      text: 'A broad-beamed Hanseatic cog carrying Baltic amber, salted herring, and seasoned pine spars has anchored in the estuary—willing to trade at steep discount before autumn gales.',
+      choices: [
+        {
+          label: 'Buy Salted Herring & Baltic Timber Spars',
+          hints: ['-65 Gold', '+85 Food', '+32 Timber'],
+          reaction: 'good',
+          effects: { gold: -65, food: 85, timber: 32 },
+          outcome: 'Barrels of salt herring pack your cellar and tall Baltic spars stack neatly beside the masons’ yard.',
+          log: 'Purchased salt herring and Baltic timber from a Lübeck merchant cog.'
+        },
+        {
+          label: 'Buy Carved Amber Beads for Noble Gifts',
+          hints: ['-45 Gold', '+11 Loyalty', '+6 Favor'],
+          reaction: 'good',
+          effects: { gold: -45, loyalty: 11, favor: 6 },
+          outcome: 'Honey-gold amber rosaries and brooches delight both your barons and the cathedral clergy.',
+          log: 'Gifted Baltic amber from Lübeck to barons and prelates.'
+        }
+      ]
+    },
+    {
+      id: 'merchant_counterfeit_groats',
+      role: 'merchant',
+      title: 'Lead-Core Groats in the Market',
+      text: 'Your money-changers caught a silver-clipped pouch of counterfeit lead groats circulating through the market stalls. Panic threatens to stall next week’s fair.',
+      choices: [
+        {
+          label: 'Guarantee Honest Coin & Seize the Forger’s Die',
+          hints: ['-35 Gold', '+9 Morale', '+8 Loyalty', '+4 Favor'],
+          reaction: 'good',
+          effects: { gold: -35, morale: 9, loyalty: 8, favor: 4 },
+          outcome: 'Your bailiffs smash the hidden basement mint before dusk and redeem honest merchants’ silver, restoring booming trade.',
+          log: 'Smashed a counterfeit mint and backed honest royal silver.'
+        },
+        {
+          label: 'Confiscate All Suspect Purses Into the Treasury',
+          hints: ['+95 Gold', '-10 Morale', '-5 Loyalty'],
+          reaction: 'bad',
+          effects: { gold: 95, morale: -10, loyalty: -5 },
+          outcome: 'Your taxmen sweep up 95 Gold worth of silver alongside the bad lead, leaving furious market-folk muttering.',
+          log: 'Swept suspect market purses into the royal treasury.'
+        }
+      ]
+    },
+    {
+      id: 'mason_secret_mortar',
+      role: 'mason',
+      title: 'Volcanic Ash Mortar From Naples',
+      text: 'A traveling Italian mason offers two casks of red pozzolana ash that sets rock-hard even in damp moats—doubling the speed of current stone footings.',
+      choices: [
+        {
+          label: 'Buy the Pozzolana Casks & Mix Fresh Mortar',
+          hints: ['-50 Gold', '+20 Stone', '+28 Build Progress'],
+          reaction: 'good',
+          effects: { gold: -50, stone: 20, masonryBoost: 28 },
+          outcome: 'Your builders marvel as the red mortar locks cut blocks together like solid bedrock, surging construction forward!',
+          log: 'Bought Italian pozzolana ash mortar, dramatically accelerating castle masonry.'
+        },
+        {
+          label: 'Stick to Local Lime & Hire Extra Quarrymen Instead',
+          hints: ['-25 Gold', '+32 Stone'],
+          reaction: 'good',
+          effects: { gold: -25, stone: 32 },
+          outcome: 'Fresh sleds of pale limestone pile high in the castle yard.',
+          log: 'Spent 25 Gold hiring extra local quarrymen for limestone.'
+        }
+      ]
+    },
+    {
+      id: 'mason_cracked_buttress',
+      role: 'mason',
+      title: 'Frost-Heave Under the North Footing',
+      text: 'Heavy rains exposed a shifting clay seam beneath a stone buttress. Fixing it promptly takes timber shoring and cut blocks, or we can patch it cheaply with rubble.',
+      choices: [
+        {
+          label: 'Shore Properly With Oak & Dressed Ashlar',
+          hints: ['-14 Stone', '-12 Timber', '+22 Build Progress', '+5 Loyalty'],
+          reaction: 'good',
+          effects: { stone: -14, timber: -12, masonryBoost: 22, loyalty: 5 },
+          outcome: 'Deep oak pilings lock the footing solid—your Master Mason beams with pride at your workmanship.',
+          log: 'Properly shored up a shifting clay seam under the castle footings.'
+        },
+        {
+          label: 'Fill the Seam With Loose Quarry Rubble',
+          hints: ['+25 Gold', '-4 Morale'],
+          reaction: 'warn',
+          effects: { gold: 25, morale: -4 },
+          outcome: 'A quick rubble fill saves materials for now, though the Master Mason shakes his head over the shortcut.',
+          log: 'Patched a shifting castle footing cheaply with loose rubble.'
+        }
+      ]
+    },
+    {
+      id: 'captain_deserter_confession',
+      role: 'captain',
+      title: 'The Enemy Deserter at the Postern',
+      text: 'A shivering sergeant wearing a rival lord’s torn surcoat surrendered at dawn, offering to reveal his former captain’s weak gate-bolts in exchange for sanctuary and coin.',
+      choices: [
+        {
+          label: 'Grant Sanctuary & Reward His Intelligence',
+          hints: ['-30 Gold', '+6 Manpower', 'Weakens Rival (-14 Gar)'],
+          reaction: 'good',
+          effects: { gold: -30, manpower: 6, weakenRival: 14 },
+          outcome: 'His sketches prove dead accurate—six fellow runaways follow him into your service while the rival watch scrambles to replace compromised locks.',
+          log: 'Welcomed a rival deserter whose intelligence weakened an enemy garrison.'
+        },
+        {
+          label: 'Return Him Bound to His Lord as a Gesture of Honor',
+          hints: ['+8 Favor', '+8 Loyalty'],
+          reaction: 'good',
+          effects: { favor: 8, loyalty: 8 },
+          outcome: 'Chivalric heralds across the march praise your strict knightly honor.',
+          log: 'Returned a rival deserter in a display of feudal chivalry.'
+        }
+      ]
+    },
+    {
+      id: 'captain_fire_arrows',
+      role: 'captain',
+      title: 'Tow-and-Pitch Fire Arrows',
+      text: 'Your fletcher devised iron-caged fire arrows soaked in pine resin and sulfur—terrifying against enemy siege rams and wooden mantlets.',
+      choices: [
+        {
+          label: 'Stock Every Tower Quiver With Fire Arrows',
+          hints: ['-30 Gold', '-14 Timber', '+10 Manpower', '+6 Morale'],
+          reaction: 'good',
+          effects: { gold: -30, timber: -14, manpower: 10, morale: 6 },
+          outcome: 'Flaming arcs light the dusk practice field as cheering archers stack resin-tipped sheaves in every corner tower.',
+          log: 'Equipped your castle towers with iron-caged fire arrows.'
+        },
+        {
+          label: 'Keep Plain Steel Arrows — Too Much Risk of Roof Fires',
+          hints: ['+20 Timber', '+4 Loyalty'],
+          reaction: 'neutral',
+          effects: { timber: 20, loyalty: 4 },
+          outcome: 'Your cautious ruling spares dry granary thatch and adds 20 Timber to the yard.',
+          log: 'Declined fire arrows to protect dry castle roofs.'
+        }
+      ]
     }
   ];
 
@@ -3290,11 +4251,42 @@
     BY_ID[ev.id] = ev;
   });
 
+  function getLivingRivals(state) {
+    if (!state || !Array.isArray(state.provinces)) return [];
+    return state.provinces.filter(function (p) { return p.owner !== 'player'; });
+  }
+
+  function getScenarioRival(state, flagKey) {
+    var rivals = getLivingRivals(state);
+    if (!rivals.length) return null;
+    if (flagKey && state.flags && state.flags[flagKey] != null) {
+      var existing = state.provinces[state.flags[flagKey]];
+      if (existing && existing.owner !== 'player') return existing;
+    }
+    var chosen = rivals[0];
+    if (flagKey && state.flags) state.flags[flagKey] = chosen.id;
+    return chosen;
+  }
+
+  function assignRivalForEvent(state, ev, rng) {
+    var rivals = getLivingRivals(state);
+    if (!rivals.length) return;
+    if (ev.role === 'diplomat' && ev.requiresRival) {
+      var pick = rng ? rng.pick(rivals) : rivals[0];
+      state.flags.diplomat_rival_id = pick.id;
+    } else if (ev.id === 'chain_bastard_3_claimant' || (ev.role === 'bastard' && ev.requiresRival)) {
+      var bPick = rng ? rng.pick(rivals) : rivals[0];
+      state.flags.bastard_rival_id = bPick.id;
+    }
+  }
+
   function isDrawableRandomly(ev, state) {
     // Only stage 1 (or standalone events without stage > 1) are drawn randomly
     if (ev.stage && ev.stage > 1) return false;
     if (ev.minTurn && state.turn < ev.minTurn) return false;
     if (ev.requiresFlag && !state.flags[ev.requiresFlag]) return false;
+    if (ev.forbidFlag && state.flags[ev.forbidFlag]) return false;
+    if (ev.requiresRival && !getLivingRivals(state).length) return false;
     if (ev.folklore && !state.config.folkloreMode) return false;
     if (ev.seasons && ev.seasons.indexOf(KC.WorldData.SEASONS[state.seasonIndex]) === -1) return false;
     // Prevent repeating recent events or repeating a chain
@@ -3308,12 +4300,16 @@
     var selected = [];
     var usedIds = {};
 
-    // 1. Pop due delayed chain events first (up to 2 per season)
+    // 1. Pop due delayed chain events first (up to 2 per season), respecting forbidFlag exits
     var remainingQueue = [];
     for (var i = 0; i < state.delayedQueue.length; i++) {
       var item = state.delayedQueue[i];
-      if (item.dueTurn <= state.turn && selected.length < count && BY_ID[item.id] && !usedIds[item.id]) {
-        selected.push(BY_ID[item.id]);
+      var qEv = BY_ID[item.id];
+      if (!qEv) continue;
+      // Drop queued events for departed/defected petitioners permanently
+      if (qEv.forbidFlag && state.flags[qEv.forbidFlag]) continue;
+      if (item.dueTurn <= state.turn && selected.length < count && !usedIds[item.id]) {
+        selected.push(qEv);
         usedIds[item.id] = true;
       } else {
         remainingQueue.push(item);
@@ -3336,6 +4332,8 @@
         if (ev.stage && ev.stage > 1) return false;
         if (ev.minTurn && state.turn < ev.minTurn) return false;
         if (ev.requiresFlag && !state.flags[ev.requiresFlag]) return false;
+        if (ev.forbidFlag && state.flags[ev.forbidFlag]) return false;
+        if (ev.requiresRival && !getLivingRivals(state).length) return false;
         if (ev.folklore && !state.config.folkloreMode) return false;
         if (ev.chain && state.flags['chain_started_' + ev.chain]) return false;
         return !usedIds[ev.id];
@@ -3344,20 +4342,46 @@
 
     var shuffled = rng.shuffle(candidates);
 
-    // Give the late-game Hag chain a reliable mid-reign arrival once Turn 6+ is reached (guaranteed by Turn 9)
-    if (state.turn >= 6 && !state.flags['chain_started_hag_vixen'] && BY_ID.chain_hag_1 && !usedIds.chain_hag_1 && selected.length < count) {
+    // Late-game Hag chain: Turn 6+ (guaranteed by Turn 9 unless departed)
+    if (state.turn >= 6 && !state.flags['chain_started_hag_vixen'] && !state.flags.vixenDeparted && BY_ID.chain_hag_1 && !usedIds.chain_hag_1 && selected.length < count) {
       if (state.turn >= 9 || rng.chance(0.45)) {
         selected.push(BY_ID.chain_hag_1);
         usedIds.chain_hag_1 = true;
       }
     }
 
-    // Once unmasked, let the Vixen return periodically (~26% chance per season) with a fresh scheme
-    if (state.flags.vixen_unmasked && selected.length < count && rng.chance(0.26)) {
+    // Late-game Bastard Son chain: Turn 8+ (guaranteed by Turn 11 unless defected)
+    if (state.turn >= 8 && !state.flags['chain_started_bastard_son'] && !state.flags.bastardDefected && BY_ID.chain_bastard_1 && !usedIds.chain_bastard_1 && selected.length < count) {
+      if (state.turn >= 11 || rng.chance(0.42)) {
+        selected.push(BY_ID.chain_bastard_1);
+        usedIds.chain_bastard_1 = true;
+      }
+    }
+
+    // Once unmasked and NOT departed, let the Vixen return periodically (~24% chance per season)
+    if (state.flags.vixen_unmasked && !state.flags.vixenDeparted && selected.length < count && rng.chance(0.24)) {
       var vixenCands = shuffled.filter(function (e) { return e.role === 'vixen' && !usedIds[e.id]; });
       if (vixenCands.length) {
         selected.push(vixenCands[0]);
         usedIds[vixenCands[0].id] = true;
+      }
+    }
+
+    // Loyal Bastard Son recurring petitions (~22% chance per season while loyal & not defected)
+    if (state.flags.bastard_loyal && !state.flags.bastardDefected && selected.length < count && rng.chance(0.22)) {
+      var bastardCands = shuffled.filter(function (e) { return e.role === 'bastard' && !usedIds[e.id]; });
+      if (bastardCands.length) {
+        selected.push(bastardCands[0]);
+        usedIds[bastardCands[0].id] = true;
+      }
+    }
+
+    // Foreign / Rival Diplomat periodic arrival (~26% chance per season from Turn 3+)
+    if (state.turn >= 3 && selected.length < count && rng.chance(0.26)) {
+      var dipCands = shuffled.filter(function (e) { return e.role === 'diplomat' && !usedIds[e.id]; });
+      if (dipCands.length) {
+        selected.push(dipCands[0]);
+        usedIds[dipCands[0].id] = true;
       }
     }
 
@@ -3378,8 +4402,9 @@
       }
     }
 
-    // Track recent event IDs (last 20), started chains, and vixen unmasking flag
+    // Track recent event IDs (last 20), started chains, rival targets, and vixen unmasking flag
     selected.forEach(function (ev) {
+      assignRivalForEvent(state, ev, rng);
       state.recentEventIds.push(ev.id);
       if (ev.chain) {
         state.flags['chain_started_' + ev.chain] = true;
@@ -3402,6 +4427,17 @@
     var hagCourtier = state.courtiers.hag || courtier;
     var body = typeof ev.text === 'function' ? ev.text(state, courtier) : ev.text;
     var prelude = typeof ev.preludeText === 'function' ? ev.preludeText(state, hagCourtier) : (ev.preludeText || null);
+
+    var speakerTitle = courtier.title;
+    if (ev.role === 'bastard') {
+      if (state.flags.bastard_status === 'acknowledged') speakerTitle = 'Acknowledged Royal Son';
+      else if (state.flags.bastard_status === 'secret') speakerTitle = 'Secret Royal Son';
+      else if (state.flags.bastard_status === 'rejected' || ev.id === 'chain_bastard_3_claimant') speakerTitle = 'Scorned Claimant';
+    } else if (ev.role === 'diplomat' && ev.requiresRival) {
+      var dipRiv = getScenarioRival(state, 'diplomat_rival_id');
+      if (dipRiv) speakerTitle = 'Envoy of ' + dipRiv.name;
+    }
+
     return {
       id: ev.id,
       role: ev.role,
@@ -3410,7 +4446,7 @@
       chain: ev.chain || null,
       stage: ev.stage || 1,
       speakerName: courtier.name,
-      speakerTitle: courtier.title,
+      speakerTitle: speakerTitle,
       portrait: courtier.portrait,
       dramaticReveal: ev.dramaticReveal || null,
       preludeTitle: ev.preludeTitle || null,
@@ -3430,6 +4466,7 @@
   function buildPetitionById(state, id) {
     var ev = BY_ID[id];
     if (!ev) return null;
+    assignRivalForEvent(state, ev, null);
     state.recentEventIds.push(ev.id);
     if (ev.chain) {
       state.flags['chain_started_' + ev.chain] = true;

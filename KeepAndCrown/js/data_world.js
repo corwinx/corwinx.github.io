@@ -141,7 +141,7 @@
       name: 'Abbey Land',
       icon: 'cross',
       badge: 'Abbey Land',
-      desc: 'Church-chartered vales: grants Gold & Papal Favor, but angers Rome if seized without a Claim.',
+      desc: 'Church-chartered vales: grants Gold & Papal Favor, but angers the Pope if seized without a Claim.',
       yields: { gold: 34, food: 18, stone: 4, timber: 6, favor: 3 },
       autumnFoodBonus: 30,
       churchProtected: true
@@ -196,7 +196,7 @@
 
   var PERSONALITIES = {
     Aggressive: { raidBias: 1.45, truceBias: 0.7, denounceBias: 0.85, desc: 'Hungers for border plunder and quick sieges.' },
-    Pious:      { raidBias: 0.75, truceBias: 1.1, denounceBias: 1.5,  desc: 'Close to Rome; swift to denounce sinners.' },
+    Pious:      { raidBias: 0.75, truceBias: 1.1, denounceBias: 1.5,  desc: 'Close to the Papal State; swift to denounce sinners.' },
     Cautious:   { raidBias: 0.65, truceBias: 1.35, denounceBias: 0.9, desc: 'Fortifies first; strikes only at clear weakness.' },
     Deceitful:  { raidBias: 1.1,  truceBias: 1.0, denounceBias: 1.25, desc: 'Smiles at parley while bribing your sentries.' },
     Ambitious:  { raidBias: 1.25, truceBias: 0.85, denounceBias: 1.15, desc: 'Targets rivals and crownlands alike to unite the realm.' }
@@ -220,7 +220,9 @@
     captain:  ['Captain Baldwin', 'Sergeant Rolf', 'Marshal Guy', 'Captain Miles', 'Warden Piers'],
     stranger: ['Sister Hildegard', 'The Grey Palmer', 'Old Mother Morwen', 'Brother Silvanus', 'The Lantern-Bearer'],
     hag:      ['Old Gammer Veyra', 'Old Mother Sybil', 'Crone Margery', 'Goody Maren'],
-    vixen:    ['Lady Mireille', 'Mistress Vespera', 'Lady Isolde', 'Mistress Carmilla']
+    vixen:    ['Lady Mireille', 'Mistress Vespera', 'Lady Isolde', 'Mistress Carmilla'],
+    bastard:  ['Rowan FitzRoy', 'Alden of the Mill', 'Gareth FitzRoy', 'Hal of Briarwood'],
+    diplomat: ['Herald Reynard', 'Envoy Guillaume', 'Lord Envoy Amaury', 'Herald Thibaut']
   };
 
   var COURTIER_ROLES = {
@@ -232,7 +234,9 @@
     captain:  'Captain of the Guard',
     stranger: 'Mysterious Petitioner',
     hag:      'The Hag of the Causeway',
-    vixen:    'Lady of Whispers'
+    vixen:    'Lady of Whispers',
+    bastard:  'Young Sellsword',
+    diplomat: 'Foreign Envoy'
   };
 
   var PORTRAIT_PATHS = {
@@ -244,7 +248,9 @@
     captain:  './assets/portrait_captain.png',
     stranger: './assets/portrait_stranger.png',
     hag:      './assets/portrait_hag.png',
-    vixen:    './assets/portrait_vixen.png'
+    vixen:    './assets/portrait_vixen.png',
+    bastard:  './assets/portrait_bastard.png',
+    diplomat: './assets/portrait_diplomat.png'
   };
 
   function generateWorld(rng, difficultyId) {

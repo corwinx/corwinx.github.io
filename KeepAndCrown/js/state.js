@@ -188,6 +188,24 @@
           memory: {}
         };
       }
+      if (!raw.courtiers.bastard) {
+        raw.courtiers.bastard = {
+          role: 'bastard',
+          title: 'Young Sellsword',
+          name: 'Rowan FitzRoy',
+          portrait: './assets/portrait_bastard.png',
+          memory: {}
+        };
+      }
+      if (!raw.courtiers.diplomat) {
+        raw.courtiers.diplomat = {
+          role: 'diplomat',
+          title: 'Foreign Envoy',
+          name: 'Herald Reynard',
+          portrait: './assets/portrait_diplomat.png',
+          memory: {}
+        };
+      }
     }
     return raw;
   }
@@ -264,7 +282,7 @@
 
     var epithet = 'the Steadfast';
     if (outcomeType === 'victory_usurper') {
-      epithet = 'Hammer of Rome';
+      epithet = 'Defier of the Papal State';
     } else if (outcomeType === 'victory_anointed') {
       if (state.meters.favor >= 85) epithet = 'the Anointed';
       else if (state.stats.tilesBuilt >= 16) epithet = 'the Master Builder';

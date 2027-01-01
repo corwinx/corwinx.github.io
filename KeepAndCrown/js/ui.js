@@ -18,6 +18,21 @@
   // Currently displayed immediate petition outcome index (-1 when viewing active petition)
   var outcomePetitionIndex = -1;
 
+  // Desktop vs Mobile / Touch detection (hides keyboard shortcuts on touch/mobile)
+  var isTouchDevice = false;
+  function syncTouchClass() {
+    var coarse = !!(global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
+    var narrow = global.innerWidth <= 820;
+    var touchCapable = ('ontouchstart' in global) || (navigator.maxTouchPoints && navigator.maxTouchPoints > 0);
+    isTouchDevice = coarse || (touchCapable && narrow) || global.innerWidth <= 640;
+    if (document.body) {
+      document.body.classList.toggle('is-touch', isTouchDevice);
+    }
+  }
+  function kbd(str) {
+    return isTouchDevice ? '' : str;
+  }
+
   // Secret access trackers
   var keyBuffer = '';
   var SECRET_WORDS = ['gold', 'quicksilver'];
@@ -46,24 +61,84 @@
     }, 2200);
   }
 
+  function pulseHudChip(targetEl, isPos) {
+    if (!targetEl) return;
+    var cls = isPos ? 'hud-chip-pulse-pos' : 'hud-chip-pulse-neg';
+    targetEl.classList.remove('hud-chip-pulse-pos', 'hud-chip-pulse-neg');
+    void targetEl.offsetWidth;
+    targetEl.classList.add(cls);
+    global.setTimeout(function () {
+      targetEl.classList.remove(cls);
+    }, 520);
+  }
+
   function showToastDeltas(deltas) {
     var layer = $('delta-layer');
     if (!layer || !deltas) return;
     var labels = {
       gold: 'Gold', food: 'Food', stone: 'Stone', timber: 'Timber',
       manpower: 'Manpower', morale: 'Morale', loyalty: 'Loyalty',
-      favor: 'Papal Favor', masonryBoost: 'Masonry'
+      favor: 'Pope', masonryBoost: 'Masonry'
     };
-    Object.keys(deltas).forEach(function (k) {
+    var keys = Object.keys(deltas).filter(function (k) { return deltas[k] && labels[k]; });
+    var reduce = !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    // Spawn origin near active petition card (or viewport upper-center)
+    var card = $('active-petition-card');
+    var baseX = global.innerWidth * 0.5;
+    var baseY = Math.min(global.innerHeight * 0.44, 340);
+    if (card) {
+      var cr = card.getBoundingClientRect();
+      if (cr.width > 0 && cr.height > 0) {
+        baseX = cr.left + cr.width * 0.5;
+        baseY = cr.top + Math.min(cr.height * 0.4, 140);
+      }
+    }
+
+    keys.forEach(function (k, idx) {
       var val = deltas[k];
-      if (!val || !labels[k]) return;
-      var el = document.createElement('div');
-      el.className = 'delta-toast ' + (val > 0 ? 'pos' : 'neg');
-      el.textContent = (val > 0 ? '+' : '') + val + ' ' + labels[k];
-      layer.appendChild(el);
-      global.setTimeout(function () {
-        if (el.parentNode) el.parentNode.removeChild(el);
-      }, 1600);
+      var isPos = val > 0;
+      var text = (isPos ? '+' : '') + val + ' ' + labels[k];
+      var targetChip = document.querySelector('[data-hud-target="' + k + '"]');
+      var rect = targetChip ? targetChip.getBoundingClientRect() : null;
+
+      if (targetChip && rect && rect.width > 0 && rect.height > 0 && !reduce) {
+        var el = document.createElement('div');
+        el.className = 'delta-fly ' + (isPos ? 'pos' : 'neg');
+        el.textContent = text;
+        var spread = (idx - (keys.length - 1) / 2);
+        var startX = Math.max(70, Math.min(global.innerWidth - 70, baseX + spread * 96));
+        var startY = Math.max(96, baseY + (idx % 2) * 28);
+        var endX = rect.left + rect.width * 0.5;
+        var endY = rect.top + rect.height * 0.5;
+
+        el.style.left = startX + 'px';
+        el.style.top = startY + 'px';
+        document.body.appendChild(el);
+
+        global.setTimeout(function () {
+          el.style.transform = 'translate(-50%, -50%) translate3d(' + Math.round(endX - startX) + 'px, ' + Math.round(endY - startY) + 'px, 0) scale(0.84)';
+          el.style.opacity = '0.96';
+        }, 30 + idx * 110);
+
+        global.setTimeout(function () {
+          pulseHudChip(targetChip, isPos);
+          el.style.opacity = '0';
+        }, 790 + idx * 70);
+
+        global.setTimeout(function () {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 1050 + idx * 70);
+      } else {
+        if (targetChip) pulseHudChip(targetChip, isPos);
+        var fallback = document.createElement('div');
+        fallback.className = 'delta-toast ' + (isPos ? 'pos' : 'neg');
+        fallback.textContent = text;
+        layer.appendChild(fallback);
+        global.setTimeout(function () {
+          if (fallback.parentNode) fallback.parentNode.removeChild(fallback);
+        }, 1600);
+      }
     });
   }
 
@@ -99,6 +174,7 @@
     if (state && state.activeSiege && state.activeSiege.isDrill) {
       KC.Game.dismissSiege();
     }
+    stopSiegeCanvas();
     var wasBattleOpen = $('modal-battle') && !$('modal-battle').classList.contains('hidden');
     var backdrop = $('modal-backdrop');
     backdrop.classList.add('hidden');
@@ -139,7 +215,7 @@
   }
 
   function resetUiForReign() {
-    typedKey = null; stopTypewriter(); stopRevealFx();
+    typedKey = null; stopTypewriter(); stopRevealFx(); stopSiegeCanvas();
     outcomePetitionIndex = -1;
     pendingGameOver = null;
     selectedTool = 'wall';
@@ -148,7 +224,7 @@
     battleReportState = null;
     syncTabDom('court');
     if ($('castle-preview-bar')) {
-      $('castle-preview-bar').textContent = 'Select a structure on the right to see what it does, then click any grass tile to build.';
+      $('castle-preview-bar').textContent = 'Select a structure from the build palette to see what it does, then select any grass tile to build.';
     }
     var state = KC.Game.getState();
     if (state) {
@@ -307,7 +383,7 @@
       vt.innerHTML =
         '<div class="v-row ' + (playerProvs >= 5 ? 'done' : '') + '"><span>Provinces Held</span><strong>' + playerProvs + ' / 5</strong></div>' +
         '<div class="v-row ' + (analysis.keepTier >= 3 ? 'done' : '') + '"><span>Central Keep Tier</span><strong>Tier ' + analysis.keepTier + ' / 3</strong></div>' +
-        '<div class="v-row ' + (state.meters.favor >= 70 && !state.papal.excommunicated ? 'done' : '') + '"><span>Anointed Path (Rome)</span><strong>' + state.meters.favor + ' / 70</strong></div>' +
+        '<div class="v-row ' + (state.meters.favor >= 70 && !state.papal.excommunicated ? 'done' : '') + '"><span>Anointed Path (Pope)</span><strong>' + state.meters.favor + ' / 70</strong></div>' +
         '<div class="v-row ' + (state.papal.crusadeDefeated ? 'done' : '') + '"><span>Usurper Path (Crusade)</span><strong>' + (state.papal.crusadeDefeated ? 'Defeated' : (state.papal.excommunicated ? 'Active' : 'Dormant')) + '</strong></div>' +
         (state.debt.principal > 0 ? '<div class="v-row" style="color:#f5a38e"><span>Crown Debt</span><strong>' + state.debt.principal + 'g</strong></div>' : '');
     }
@@ -368,7 +444,7 @@
     var content = $('court-content');
     var excommNotice = state.papal.excommunicated
       ? '<div class="warning-box" style="margin:0 0 0.65rem;background:rgba(130,22,26,0.92);color:#ffebd2;border-left-color:#f0cf72;">' +
-          '<strong>✝ EXCOMMUNICATED BY ROME:</strong> You lose <strong>-4 Noble Loyalty</strong> &amp; <strong>-3 Peasant Morale</strong> every season, rivals grow hostile, and ' +
+          '<strong>✝ EXCOMMUNICATED BY THE POPE:</strong> You lose <strong>-4 Noble Loyalty</strong> &amp; <strong>-3 Peasant Morale</strong> every season, rivals grow hostile, and ' +
           (state.papal.crusadeDefeated
             ? 'the Papal Crusade has been defeated (Iron Usurper path unlocked!).'
             : 'a <strong>Papal Crusade arrives in ' + Math.max(0, state.papal.crusadeEta) + ' season(s)</strong>.') +
@@ -381,8 +457,8 @@
       var oAura = (outcomePet.dramaticReveal === 'hag_to_vixen' && outcomePet.revealDone) ? ' vixen-aura' : '';
       var deltaChipsHtml = formatOutcomeDeltasHtml(outcomePet.appliedDeltas);
       var contLabel = outcomePet.hasImmediateNext
-        ? '✦ Continue to Immediate Scene → (Space)'
-        : (allDone ? 'Finish Petitions → (Space)' : 'Next Petition → (Space)');
+        ? '✦ Continue to Immediate Scene →' + kbd(' (Space)')
+        : (allDone ? 'Finish Petitions →' + kbd(' (Space)') : 'Next Petition →' + kbd(' (Space)'));
       var oText = outcomePet.outcomeText || 'Your decree is sealed.';
 
       content.innerHTML = excommNotice +
@@ -443,7 +519,7 @@
           var cls = 'hint-chip';
           if (h.indexOf('+') === 0) cls += ' pos';
           else if (h.indexOf('-') === 0) cls += ' neg';
-          else if (h.indexOf('?') === 0 || h.indexOf('✦') === 0) cls += ' myst';
+          else if (h.indexOf('?') === 0 || h.indexOf('✦') === 0 || h.indexOf('⚔') === 0) cls += ' myst';
           return '<span class="' + cls + '">' + esc(h) + '</span>';
         }).join('');
         var chosenCls = pet.resolved && pet.chosenIndex === ci ? ' chosen' : '';
@@ -473,7 +549,7 @@
       var actionHtml = pendingReveal
         ? '<div class="reveal-action-wrap">' +
             '<button type="button" class="btn btn-reveal-drama" id="btn-trigger-reveal">' + esc(pet.revealBtnLabel || '✦ Watch the Hood Fall...') + '</button>' +
-            '<span class="reveal-hint">Click or press Space to unveil</span>' +
+            '<span class="reveal-hint">' + (isTouchDevice ? 'Tap to unveil' : 'Click or press Space to unveil') + '</span>' +
           '</div>'
         : '<div class="choices-list">' + choicesHtml + '</div>';
 
@@ -527,14 +603,22 @@
     var rCost = KC.Game.getRecruitCost(state);
     $('btn-recruit-court').textContent = 'Recruit +10 Levy (' + rCost + 'g)';
 
-    // Secret intel reveal strip
+    // Secret intel reveal strip (includes Petitioner Relationships & Exit Flags!)
     var intel = $('intel-strip');
     if (state.revealIntents) {
       intel.classList.remove('hidden');
-      var qList = state.delayedQueue.map(function (q) { return q.id + ' (Turn ' + q.dueTurn + ')'; }).join(', ') || 'None';
+      var f = state.flags || {};
+      var qList = state.delayedQueue.map(function (q) { return q.id + ' (T' + q.dueTurn + ')'; }).join(', ') || 'None';
       var rList = state.provinces.filter(function (p) { return p.owner !== 'player'; })
         .map(function (p) { return p.name + ': ' + p.personality + ' (Rel ' + p.relation + ', Gar ' + p.garrison + ')'; }).join(' | ');
-      intel.innerHTML = '<strong>[FORBIDDEN SIGHT]</strong> Queued Chains: ' + esc(qList) + '<br>Rival Intents: ' + esc(rList);
+      var hagInfo = 'Hag/Vixen [Anger: ' + (f.hagAnger || 0) + '/3 · Unmasked: ' + (f.vixen_unmasked ? 'YES' : 'NO') +
+        ' · Departed: ' + (f.vixenDeparted ? 'YES' : 'NO') + (f.vixen_pact ? ' · Pact: ' + f.vixen_pact : '') + ']';
+      var sonInfo = 'Bastard Son [Status: ' + (f.bastard_status || 'unknown') + ' · Loyal: ' + (f.bastard_loyal ? 'YES' : 'NO') +
+        ' · Anger: ' + (f.bastardAnger || 0) + ' · Defected: ' + (f.bastardDefected ? 'YES' : 'NO') + ']';
+      intel.innerHTML =
+        '<strong>[FORBIDDEN SIGHT]</strong> ' + esc(hagInfo) + ' · ' + esc(sonInfo) +
+        '<br><strong>Queued Chains:</strong> ' + esc(qList) +
+        '<br><strong>Rival Intents:</strong> ' + esc(rList);
     } else {
       intel.classList.add('hidden');
     }
@@ -556,6 +640,10 @@
     });
     if (applied.rivalWeakened) {
       chips.push('<span class="outcome-chip pos">⚔ ' + esc(applied.rivalWeakened) + '</span>');
+    }
+    if (applied.rivalNote) {
+      var rnCls = applied.rivalNote.indexOf('-') !== -1 || applied.rivalNote.indexOf('Siege') !== -1 ? 'neg' : 'pos';
+      chips.push('<span class="outcome-chip ' + rnCls + '">' + esc(applied.rivalNote) + '</span>');
     }
     return chips.join('');
   }
@@ -582,7 +670,7 @@
 
   function portraitSrc(path) {
     if (!path) return './assets/portrait_peasant.png';
-    if (path.indexOf('portrait_vixen.png') !== -1 && path.indexOf('?') === -1) return path + '?v=4';
+    if (path.indexOf('portrait_vixen.png') !== -1 && path.indexOf('?') === -1) return path + '?v=6';
     return path;
   }
 
@@ -1013,7 +1101,7 @@
     box.innerHTML =
       '<h3 class="panel-heading">' + esc(prov.name) + ' (' + esc(sp.badge) + ')</h3>' +
       '<p style="margin:0 0 0.3rem;"><strong>' + esc(prov.lordName) + '</strong> · <em>' + esc(prov.personality) + '</em></p>' +
-      '<p class="muted-text">Garrison: <strong>' + prov.garrison + '</strong> · Relations: <strong>' + prov.relation + '</strong> · Rome Favor: <strong>' + prov.papalFavor + '</strong>' +
+      '<p class="muted-text">Garrison: <strong>' + prov.garrison + '</strong> · Relations: <strong>' + prov.relation + '</strong> · Papal Favor: <strong>' + prov.papalFavor + '</strong>' +
       (prov.truceUntil > state.turn ? ' · Truce (' + (prov.truceUntil - state.turn) + 't)' : '') + '</p>' +
       '<p class="muted-text">' + esc(sp.desc) + '</p>' +
 
@@ -1088,7 +1176,7 @@
           : (state.papal.crusadeEta > 0
               ? 'a <strong>Papal Crusade arrives in ' + state.papal.crusadeEta + ' season(s)</strong>.'
               : 'a Papal Crusade looms!')) +
-        ' Click <strong>Beg Absolution</strong> below to reconcile with Rome, or defeat the Crusade at your walls!' +
+        ' Click <strong>Beg Absolution</strong> below to reconcile with the Pope, or defeat the Crusade at your walls!' +
       '</div>';
     } else if (state.papal.warned) {
       papalStatusBox = '<div class="warning-box" style="margin:0.35rem 0 0.5rem;">' +
@@ -1107,7 +1195,7 @@
         '<button type="button" class="btn btn-sm btn-gold" data-papal="claim"' + (dis || (!claimValid ? ' disabled' : '')) + '>Claim ' + (selProv && selProv.owner !== 'player' ? esc(selProv.name) : 'Rival') + ' (' + KC.Game.getChurchCost(state, 75) + 'g)</button>' +
         (state.papal.excommunicated
           ? '<button type="button" class="btn btn-sm btn-primary" data-papal="absolution"' + dis + '>Beg Absolution (' + KC.Game.getChurchCost(state, 180) + 'g/20s)</button>'
-          : '<button type="button" class="btn btn-sm btn-primary" data-papal="defy"' + dis + '>Defy Rome (+90g/-18F)</button>') +
+          : '<button type="button" class="btn btn-sm btn-primary" data-papal="defy"' + dis + '>Defy Pope (+90g/-18F)</button>') +
       '</div>' +
       '<p id="papal-feedback" class="field-help"></p>';
 
@@ -1203,9 +1291,9 @@
     $('battle-body').innerHTML = html;
     var btn = $('btn-battle-next');
     if (battleReportState.visibleBeats < r.beats.length) {
-      btn.textContent = 'Next Beat (' + battleReportState.visibleBeats + '/' + r.beats.length + ')';
+      btn.textContent = 'Next Beat (' + battleReportState.visibleBeats + '/' + r.beats.length + ')' + kbd(' (Space)');
     } else {
-      btn.textContent = r.won ? 'Claim Victory (Space)' : 'Withdraw (Space)';
+      btn.textContent = (r.won ? 'Claim Victory' : 'Withdraw') + kbd(' (Space)');
     }
   }
 
@@ -1223,75 +1311,725 @@
     }
   }
 
-  function buildSiegeMiniGridHtml(state, siege, analysis) {
-    var grid = state.castle.grid;
-    var plan = siege.plan || KC.Castle.computeSiegePlan(grid, siege.isCrusade);
-    var pathMap = {};
-    var enemyMap = {};
-    var impactMap = {};
-    var towerFireMap = {};
-    var gateSallyMap = {};
+  // ================= LIVE ANIMATED CANVAS CASTLE SIEGE =================
+  var siegeTileImgCache = {};
+  var siegeAnim = {
+    rafId: null,
+    key: null,
+    lastBeat: 0,
+    lastOrder: null,
+    lastResolved: false,
+    canvas: null,
+    ctx: null,
+    stateRef: null,
+    siegeRef: null,
+    plan: null,
+    keepTier: 1,
+    units: [],
+    defenders: [],
+    projectiles: [],
+    particles: [],
+    corpses: [],
+    fires: [],
+    lastTs: 0,
+    elapsed: 0,
+    towerCooldown: 0.4,
+    ramSoundCooldown: 0
+  };
 
-    var progressFrac = siege.resolved
-      ? (siege.outcome === 'lost' ? 1.0 : 0.45)
-      : Math.min(1.0, (siege.beat / siege.maxBeats));
+  function getSiegeTileImg(src) {
+    if (!siegeTileImgCache[src]) {
+      var im = new Image();
+      im.src = src;
+      siegeTileImgCache[src] = im;
+    }
+    return siegeTileImgCache[src];
+  }
 
-    plan.columns.forEach(function (col) {
-      var stopIdx = col.blockedAt ? Math.max(0, col.blockedAt.pathIndex - 1) : Math.max(0, col.path.length - 2);
-      var curIdx = Math.min(stopIdx, Math.max(0, Math.round(stopIdx * progressFrac)));
-      for (var i = 0; i <= curIdx && i < col.path.length; i++) {
-        pathMap[col.path[i].r + ',' + col.path[i].c] = true;
+  function stopSiegeCanvas() {
+    if (siegeAnim.rafId) {
+      cancelAnimationFrame(siegeAnim.rafId);
+      siegeAnim.rafId = null;
+    }
+  }
+
+  function tileCenterPx(r, c) {
+    return { x: c * 32 + 16, y: r * 32 + 16 };
+  }
+
+  function makeSiegeUnit(kind, colIdx, path, stopIdx, spreadX, spreadY, delaySec, isCrusade) {
+    var start = tileCenterPx(path[0].r, path[0].c);
+    var jitterX = spreadX || 0;
+    var jitterY = spreadY || 0;
+    var maxHp = kind === 'ram' ? 120 : (kind === 'knight' ? 56 : (kind === 'soldier' ? 32 : 24));
+    var speed = kind === 'ram' ? 18 : (kind === 'knight' ? 34 : (kind === 'archer' ? 28 : 26));
+    var targetIdx = kind === 'archer' ? Math.max(0, stopIdx - 2) : stopIdx;
+    return {
+      kind: kind,
+      colIdx: colIdx,
+      path: path,
+      waypoint: 0,
+      targetIdx: targetIdx,
+      x: start.x + jitterX,
+      y: start.y + jitterY,
+      ox: jitterX,
+      oy: jitterY,
+      hp: maxHp,
+      maxHp: maxHp,
+      speed: speed,
+      delay: delaySec,
+      alive: true,
+      routing: false,
+      hitFlash: 0,
+      fireCd: 0.8 + Math.random() * 1.4,
+      animPhase: Math.random() * 6.28,
+      crusade: !!isCrusade
+    };
+  }
+
+  function initSiegeUnits(plan, siege) {
+    var units = [];
+    var isCrusade = !!siege.isCrusade;
+    plan.columns.forEach(function (col, ci) {
+      var path = col.path && col.path.length ? col.path : [{ r: 0, c: 4 }, { r: 4, c: 4 }];
+      var stopIdx = col.blockedAt ? Math.max(0, col.blockedAt.pathIndex - 1) : Math.max(0, path.length - 1);
+      // 1 Battering Ram
+      units.push(makeSiegeUnit('ram', ci, path, stopIdx, 0, 0, 0.35, isCrusade));
+      // 3 Armored Knights
+      for (var k = 0; k < 3; k++) {
+        units.push(makeSiegeUnit('knight', ci, path, stopIdx, (k - 1) * 7, ((k % 2) - 0.5) * 6, 0.1 + k * 0.28, isCrusade));
       }
-      if (col.path[curIdx] && (!siege.resolved || siege.outcome === 'lost')) {
-        enemyMap[col.path[curIdx].r + ',' + col.path[curIdx].c] = true;
+      // 7 Foot Soldiers
+      for (var s = 0; s < 7; s++) {
+        var sx = ((s % 3) - 1) * 8 + (Math.random() - 0.5) * 3;
+        var sy = (Math.floor(s / 3) - 1) * 7 + (Math.random() - 0.5) * 3;
+        units.push(makeSiegeUnit('soldier', ci, path, stopIdx, sx, sy, 0.2 + s * 0.22, isCrusade));
       }
-      if (col.blockedAt) {
-        impactMap[col.blockedAt.r + ',' + col.blockedAt.c] = true;
+      // 4 Archers
+      for (var a = 0; a < 4; a++) {
+        var ax = (a - 1.5) * 7;
+        var ay = ((a % 2) ? 6 : -6);
+        units.push(makeSiegeUnit('archer', ci, path, stopIdx, ax, ay, 0.45 + a * 0.25, isCrusade));
       }
     });
+    return units;
+  }
 
-    if (siege.lastOrder === 'pitch' || siege.beat >= 2) {
-      plan.activeTowers.forEach(function (t) { towerFireMap[t.r + ',' + t.c] = true; });
+  function spawnSiegeParticles(x, y, color, count, speed) {
+    for (var i = 0; i < count; i++) {
+      var ang = Math.random() * Math.PI * 2;
+      var spd = (speed || 35) * (0.4 + Math.random() * 0.8);
+      siegeAnim.particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.3 + Math.random() * 0.35,
+        maxLife: 0.65,
+        color: color,
+        size: Math.random() < 0.5 ? 2 : 3
+      });
     }
-    if (siege.lastOrder === 'sally') {
-      plan.activeGates.forEach(function (g) { gateSallyMap[g.r + ',' + g.c] = true; });
-    }
+  }
 
-    var tiles = '';
-    for (var r = 0; r < KC.Castle.GRID_SIZE; r++) {
-      for (var c = 0; c < KC.Castle.GRID_SIZE; c++) {
-        var key = r + ',' + c;
-        var cls = 'sm-tile';
-        if (pathMap[key]) cls += ' sm-path';
-        if (enemyMap[key]) cls += ' sm-enemy';
-        if (impactMap[key]) cls += ' sm-impact';
-        if (towerFireMap[key]) cls += ' sm-tower-fire';
-        if (gateSallyMap[key]) cls += ' sm-gate-sally';
-        var bg = getTileSpritePath(grid, r, c);
-        tiles += '<div class="' + cls + '" style="background-image:url(\'' + bg + '\')"></div>';
+  function fellSiegeUnit(u) {
+    if (!u.alive) return;
+    u.alive = false;
+    u.hp = 0;
+    spawnSiegeParticles(u.x, u.y, '#d63636', 7, 42);
+    spawnSiegeParticles(u.x, u.y, '#ffd770', 3, 28);
+    siegeAnim.corpses.push({
+      x: u.x,
+      y: u.y,
+      kind: u.kind,
+      crusade: u.crusade,
+      flip: Math.random() < 0.5 ? 1 : -1
+    });
+  }
+
+  function spawnSallyDefenders(plan, count) {
+    var gates = plan.activeGates.length ? plan.activeGates : [{ r: 4, c: 4 }, { r: 5, c: 5 }];
+    for (var i = 0; i < count; i++) {
+      var g = gates[i % gates.length];
+      var pos = tileCenterPx(g.r, g.c);
+      siegeAnim.defenders.push({
+        x: pos.x + (Math.random() - 0.5) * 8,
+        y: pos.y + (Math.random() - 0.5) * 8,
+        homeX: pos.x,
+        homeY: pos.y,
+        life: 4.5 + Math.random() * 1.5,
+        speed: 44,
+        phase: Math.random() * 6.28,
+        returning: false
+      });
+    }
+  }
+
+  function triggerSiegeBeatBurst(siege, plan) {
+    var living = siegeAnim.units.filter(function (u) { return u.alive; });
+    if (!living.length) return;
+
+    // Sync living army count down toward siege.strength / siege.initialStrength
+    var ratio = siege.resolved && siege.outcome === 'won'
+      ? 0.14
+      : Math.max(0.18, siege.strength / Math.max(1, siege.initialStrength));
+    var desiredAlive = Math.max(0, Math.round(siegeAnim.units.length * ratio));
+    var toFell = Math.max(0, living.length - desiredAlive);
+    // Prioritize felling soldiers/archers before knights/rams
+    var killOrder = living.slice().sort(function (a, b) {
+      var w = { soldier: 1, archer: 2, knight: 3, ram: 4 };
+      return (w[a.kind] || 2) - (w[b.kind] || 2);
+    });
+
+    var order = siege.lastOrder || 'hold';
+    var shooters = plan.activeTowers.length ? plan.activeTowers : [{ r: 4, c: 4 }, { r: 5, c: 5 }];
+
+    if (order === 'pitch') {
+      // Launch blazing pitch fireballs from towers & contact walls
+      var sources = plan.activeTowers.concat(plan.contactTiles || []);
+      if (!sources.length) sources = [{ r: 4, c: 4 }, { r: 5, c: 5 }];
+      for (var p = 0; p < Math.min(8, living.length); p++) {
+        var src = tileCenterPx(sources[p % sources.length].r, sources[p % sources.length].c);
+        var tgt = living[p % living.length];
+        siegeAnim.projectiles.push({
+          kind: 'pitch',
+          sx: src.x, sy: src.y,
+          tx: tgt.x, ty: tgt.y,
+          t: 0, dur: 0.45 + Math.random() * 0.25,
+          targetUnit: tgt,
+          dmg: 28
+        });
+      }
+      // Persistent fire patches at contact tiles
+      (plan.contactTiles || []).forEach(function (ct) {
+        var cp = tileCenterPx(ct.r, ct.c);
+        siegeAnim.fires.push({ x: cp.x + (Math.random() - 0.5) * 10, y: cp.y + (Math.random() - 0.5) * 10, life: 5.0 });
+      });
+    } else if (order === 'sally') {
+      spawnSallyDefenders(plan, plan.activeGates.length ? 7 : 4);
+    } else {
+      // Heavy defensive arrow volley
+      for (var v = 0; v < Math.min(12, living.length); v++) {
+        var ts = tileCenterPx(shooters[v % shooters.length].r, shooters[v % shooters.length].c);
+        var tu = living[v % living.length];
+        siegeAnim.projectiles.push({
+          kind: 'arrow',
+          sx: ts.x, sy: ts.y,
+          tx: tu.x, ty: tu.y,
+          t: 0, dur: 0.32 + Math.random() * 0.2,
+          targetUnit: tu,
+          dmg: 18
+        });
       }
     }
-    tiles += '<img src="./assets/tiles/keep_' + analysis.keepTier + '.png" alt="Keep" class="keep-overlay pixel-art">';
-    return '<div class="siege-mini-wrap">' +
-      '<div class="siege-mini-grid">' + tiles + '</div>' +
-      '<div class="siege-mini-legend">' +
-        '<span>⚔ Enemy Rams</span>' +
-        '<span>🟧 Wall Under Fire</span>' +
-        (plan.activeTowers.length ? '<span>🟨 ' + plan.activeTowers.length + ' Tower(s)</span>' : '') +
-        (plan.exposedColumns > 0 ? '<span style="color:#ff8f7a">⚠ ' + plan.exposedColumns + ' Open Gap(s)!</span>' : '<span style="color:#9ce070">✓ Walls Sealed</span>') +
-      '</div>' +
-    '</div>';
+
+    for (var f = 0; f < toFell && f < killOrder.length; f++) {
+      var victim = killOrder[f];
+      // Fire a lethal arrow toward the victim or drop them shortly
+      var sh = tileCenterPx(shooters[f % shooters.length].r, shooters[f % shooters.length].c);
+      siegeAnim.projectiles.push({
+        kind: order === 'pitch' ? 'pitch' : 'arrow',
+        sx: sh.x, sy: sh.y,
+        tx: victim.x, ty: victim.y,
+        t: 0, dur: 0.24 + f * 0.05,
+        targetUnit: victim,
+        dmg: 999
+      });
+    }
+
+    if (siege.resolved) {
+      if (siege.outcome === 'won') {
+        siegeAnim.units.forEach(function (u) {
+          if (u.alive) u.routing = true;
+        });
+        spawnSiegeParticles(160, 160, '#ffe37a', 26, 55);
+      } else if (siege.outcome === 'lost') {
+        // Surviving enemies surge straight to Keep
+        siegeAnim.units.forEach(function (u) {
+          if (u.alive) u.targetIdx = u.path.length - 1;
+        });
+        siegeAnim.fires.push({ x: 154, y: 156, life: 99 }, { x: 168, y: 164, life: 99 });
+      }
+    }
+  }
+
+  function updateSiegeSim(dt) {
+    siegeAnim.elapsed += dt;
+    var plan = siegeAnim.plan;
+    var grid = siegeAnim.stateRef ? siegeAnim.stateRef.castle.grid : null;
+    if (!plan || !grid) return;
+
+    var siege = siegeAnim.siegeRef;
+    var beatProgress = siege && siege.resolved
+      ? (siege.outcome === 'lost' ? 1.0 : 0.7)
+      : Math.min(1.0, ((siege ? siege.beat : 1) + 0.35) / Math.max(1, (siege ? siege.maxBeats : 3)));
+
+    // 1. Update attacking units
+    for (var i = 0; i < siegeAnim.units.length; i++) {
+      var u = siegeAnim.units[i];
+      if (!u.alive) continue;
+      if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt);
+      if (u.delay > 0) { u.delay -= dt; continue; }
+      u.animPhase += dt * (u.kind === 'ram' ? 4 : 9);
+
+      var maxAllowedIdx = u.routing
+        ? 0
+        : Math.min(u.targetIdx, Math.max(0, Math.round(u.targetIdx * beatProgress) + (u.kind === 'archer' ? 0 : 1)));
+      if (maxAllowedIdx > u.targetIdx) maxAllowedIdx = u.targetIdx;
+
+      var curTileR = Math.max(0, Math.min(9, Math.floor(u.y / 32)));
+      var curTileC = Math.max(0, Math.min(9, Math.floor(u.x / 32)));
+      var curCell = grid[curTileR][curTileC];
+      var inMoat = curCell && curCell.type === 'moat' && !curCell.underConstruction;
+      if (inMoat && Math.random() < dt * 2.5) {
+        spawnSiegeParticles(u.x, u.y + 3, '#9ad7f5', 2, 16);
+      }
+      var spd = u.speed * (inMoat ? 0.52 : 1.0) * (u.routing ? 1.45 : 1.0);
+
+      var destPt = tileCenterPx(u.path[u.waypoint].r, u.path[u.waypoint].c);
+      var dx = (destPt.x + u.ox) - u.x;
+      var dy = (destPt.y + u.oy) - u.y;
+      var dist = Math.hypot(dx, dy);
+
+      if (dist > 2.2) {
+        u.x += (dx / dist) * Math.min(dist, spd * dt);
+        u.y += (dy / dist) * Math.min(dist, spd * dt);
+      } else {
+        if (u.routing) {
+          if (u.waypoint > 0) u.waypoint--;
+          else {
+            // Exited off-map
+            u.x += (u.x < 160 ? -spd : spd) * dt;
+            u.y += (u.y < 160 ? -spd : spd) * dt;
+          }
+        } else if (u.waypoint < maxAllowedIdx) {
+          u.waypoint++;
+        } else {
+          // Engaged at wall / keep / firing position
+          u.fireCd -= dt;
+          if (u.fireCd <= 0) {
+            if (u.kind === 'archer') {
+              u.fireCd = 1.4 + Math.random() * 1.1;
+              var col = plan.columns[u.colIdx];
+              var aim = col && col.blockedAt ? tileCenterPx(col.blockedAt.r, col.blockedAt.c) : { x: 160, y: 160 };
+              siegeAnim.projectiles.push({
+                kind: 'enemy_arrow',
+                sx: u.x, sy: u.y,
+                tx: aim.x + (Math.random() - 0.5) * 14,
+                ty: aim.y + (Math.random() - 0.5) * 14,
+                t: 0, dur: 0.42,
+                targetUnit: null, dmg: 0
+              });
+            } else if (u.kind === 'ram') {
+              u.fireCd = 1.25;
+              var col2 = plan.columns[u.colIdx];
+              var hitPos = col2 && col2.blockedAt ? tileCenterPx(col2.blockedAt.r, col2.blockedAt.c) : { x: 160, y: 160 };
+              spawnSiegeParticles((u.x + hitPos.x) * 0.5, (u.y + hitPos.y) * 0.5, '#e8c47a', 5, 30);
+            } else {
+              // Soldier/Knight melee clash spark at wall
+              u.fireCd = 0.9 + Math.random() * 0.8;
+              spawnSiegeParticles(u.x, u.y - 3, '#fff0b3', 2, 22);
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Continuous defensive tower & keep arrow fire while siege active
+    siegeAnim.towerCooldown -= dt;
+    if (siegeAnim.towerCooldown <= 0 && !(siege && siege.resolved && siege.outcome === 'lost')) {
+      siegeAnim.towerCooldown = Math.max(0.28, 0.72 - plan.activeTowers.length * 0.08);
+      var targets = siegeAnim.units.filter(function (u) { return u.alive && u.delay <= 0 && !u.routing; });
+      if (targets.length) {
+        var towers = plan.activeTowers.length ? plan.activeTowers : [{ r: 4, c: 4 }, { r: 5, c: 5 }];
+        var tTile = towers[Math.floor(Math.random() * towers.length)];
+        var origin = tileCenterPx(tTile.r, tTile.c);
+        var chosen = targets[Math.floor(Math.random() * targets.length)];
+        // Ambient arrows chip HP; only fell unit if living count exceeds target floor
+        var livingNow = targets.length;
+        var minKeep = siege && siege.resolved && siege.outcome === 'won'
+          ? 0
+          : Math.max(4, Math.round(siegeAnim.units.length * (siege.strength / Math.max(1, siege.initialStrength)) * 0.82));
+        siegeAnim.projectiles.push({
+          kind: 'arrow',
+          sx: origin.x, sy: origin.y,
+          tx: chosen.x, ty: chosen.y,
+          t: 0, dur: 0.34,
+          targetUnit: chosen,
+          dmg: livingNow > minKeep ? 14 : 4,
+          nonLethal: livingNow <= minKeep
+        });
+      }
+    }
+
+    // 3. Sallying defenders
+    for (var d = siegeAnim.defenders.length - 1; d >= 0; d--) {
+      var def = siegeAnim.defenders[d];
+      def.life -= dt;
+      def.phase += dt * 11;
+      if (def.life <= 0) {
+        siegeAnim.defenders.splice(d, 1);
+        continue;
+      }
+      var nearest = null;
+      var bestD = 9999;
+      if (def.life > 1.2) {
+        for (var ui = 0; ui < siegeAnim.units.length; ui++) {
+          var eu = siegeAnim.units[ui];
+          if (!eu.alive || eu.routing) continue;
+          var dd = Math.hypot(eu.x - def.x, eu.y - def.y);
+          if (dd < bestD) { bestD = dd; nearest = eu; }
+        }
+      }
+      var tx = nearest ? nearest.x : def.homeX;
+      var ty = nearest ? nearest.y : def.homeY;
+      var ddx = tx - def.x;
+      var ddy = ty - def.y;
+      var ddist = Math.hypot(ddx, ddy);
+      if (ddist > 4) {
+        def.x += (ddx / ddist) * Math.min(ddist, def.speed * dt);
+        def.y += (ddy / ddist) * Math.min(ddist, def.speed * dt);
+      } else if (nearest) {
+        spawnSiegeParticles((def.x + nearest.x) * 0.5, (def.y + nearest.y) * 0.5, '#fff4b8', 4, 34);
+        nearest.hitFlash = 0.25;
+        nearest.hp -= 40 * dt;
+        if (nearest.hp <= 0) fellSiegeUnit(nearest);
+      }
+    }
+
+    // 4. Projectiles
+    for (var p = siegeAnim.projectiles.length - 1; p >= 0; p--) {
+      var pr = siegeAnim.projectiles[p];
+      pr.t += dt / pr.dur;
+      if (pr.t >= 1) {
+        if (pr.kind === 'pitch') {
+          spawnSiegeParticles(pr.tx, pr.ty, '#ff8826', 10, 48);
+          spawnSiegeParticles(pr.tx, pr.ty, '#ffe26a', 6, 30);
+          siegeAnim.fires.push({ x: pr.tx, y: pr.ty, life: 2.8 });
+        } else {
+          spawnSiegeParticles(pr.tx, pr.ty, pr.kind === 'arrow' ? '#ffe580' : '#ff9070', 3, 24);
+        }
+        if (pr.targetUnit && pr.targetUnit.alive) {
+          pr.targetUnit.hitFlash = 0.22;
+          pr.targetUnit.hp -= pr.dmg;
+          if (pr.targetUnit.hp <= 0 && !pr.nonLethal) {
+            fellSiegeUnit(pr.targetUnit);
+          } else if (pr.targetUnit.hp <= 2 && pr.nonLethal) {
+            pr.targetUnit.hp = 6;
+          }
+        }
+        siegeAnim.projectiles.splice(p, 1);
+      }
+    }
+
+    // 5. Particles & Fire patches
+    for (var k = siegeAnim.particles.length - 1; k >= 0; k--) {
+      var pt = siegeAnim.particles[k];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) siegeAnim.particles.splice(k, 1);
+    }
+    for (var fi = siegeAnim.fires.length - 1; fi >= 0; fi--) {
+      siegeAnim.fires[fi].life -= dt;
+      if (siegeAnim.fires[fi].life <= 0) siegeAnim.fires.splice(fi, 1);
+    }
+  }
+
+  function drawPixelUnit(ctx, u) {
+    var x = Math.round(u.x);
+    var y = Math.round(u.y + Math.sin(u.animPhase) * (u.kind === 'ram' ? 0.5 : 1.1));
+    var flash = u.hitFlash > 0;
+    var tunic = flash ? '#ffffff' : (u.crusade ? '#e8e0cc' : '#a82228');
+    var trim = flash ? '#ffffff' : (u.crusade ? '#c42424' : '#e0b24a');
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.fillRect(x - 4, y + 3, 8, 3);
+
+    if (u.kind === 'ram') {
+      // Wheeled wooden siege ram
+      ctx.fillStyle = '#3b2514';
+      ctx.fillRect(x - 9, y - 5, 18, 9);
+      ctx.fillStyle = '#754c28';
+      ctx.fillRect(x - 8, y - 4, 16, 7);
+      ctx.fillStyle = '#9c6c3b';
+      ctx.fillRect(x - 8, y - 4, 16, 2);
+      // Iron ram head
+      ctx.fillStyle = '#cfd6e0';
+      ctx.fillRect(x - 3, y - 7, 6, 3);
+      // Wheels
+      ctx.fillStyle = '#1d140e';
+      ctx.fillRect(x - 10, y - 3, 2, 3);
+      ctx.fillRect(x + 8, y - 3, 2, 3);
+      ctx.fillRect(x - 10, y + 2, 2, 3);
+      ctx.fillRect(x + 8, y + 2, 2, 3);
+      return;
+    }
+
+    if (u.kind === 'knight') {
+      // Armored Knight with plume, plate & kite shield
+      ctx.fillStyle = flash ? '#ffffff' : '#9aa4b2'; // plate legs & body
+      ctx.fillRect(x - 3, y - 3, 6, 6);
+      ctx.fillStyle = tunic; // surcoat
+      ctx.fillRect(x - 2, y - 2, 4, 4);
+      ctx.fillStyle = flash ? '#ffffff' : '#d8e0ea'; // helm
+      ctx.fillRect(x - 2, y - 6, 4, 3);
+      ctx.fillStyle = '#e03636'; // plume
+      ctx.fillRect(x - 1, y - 8, 3, 2);
+      ctx.fillStyle = trim; // shield
+      ctx.fillRect(x - 5, y - 3, 3, 5);
+      ctx.fillStyle = '#e6eef5'; // lance/sword
+      ctx.fillRect(x + 3, y - 7, 1, 8);
+      return;
+    }
+
+    if (u.kind === 'archer') {
+      // Hooded Archer with curved bow
+      ctx.fillStyle = flash ? '#ffffff' : '#3a4a2c'; // cloak
+      ctx.fillRect(x - 2, y - 2, 4, 5);
+      ctx.fillStyle = tunic; // hood
+      ctx.fillRect(x - 2, y - 5, 4, 3);
+      ctx.fillStyle = '#f2c9a0'; // face
+      ctx.fillRect(x - 1, y - 4, 2, 2);
+      ctx.fillStyle = '#c89b54'; // bow
+      ctx.fillRect(x + 2, y - 5, 1, 6);
+      ctx.fillRect(x + 3, y - 4, 1, 4);
+      return;
+    }
+
+    // Foot Soldier (kettle helm, tunic, shield, spear)
+    ctx.fillStyle = tunic;
+    ctx.fillRect(x - 2, y - 2, 4, 5);
+    ctx.fillStyle = flash ? '#ffffff' : '#8e96a3'; // kettle helm
+    ctx.fillRect(x - 3, y - 5, 6, 2);
+    ctx.fillStyle = '#f0c79e'; // face
+    ctx.fillRect(x - 1, y - 3, 2, 1);
+    ctx.fillStyle = trim; // buckler
+    ctx.fillRect(x - 4, y - 2, 2, 4);
+    ctx.fillStyle = '#d6dce6'; // spear
+    ctx.fillRect(x + 2, y - 7, 1, 9);
+  }
+
+  function drawSiegeFrame() {
+    var ctx = siegeAnim.ctx;
+    var state = siegeAnim.stateRef;
+    var plan = siegeAnim.plan;
+    if (!ctx || !state || !plan) return;
+    var grid = state.castle.grid;
+
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#26361f';
+    ctx.fillRect(0, 0, 320, 320);
+
+    // 1. Castle 10x10 tiles
+    for (var r = 0; r < KC.Castle.GRID_SIZE; r++) {
+      for (var c = 0; c < KC.Castle.GRID_SIZE; c++) {
+        var src = getTileSpritePath(grid, r, c);
+        var img = getSiegeTileImg(src);
+        if (img.complete && img.naturalWidth > 0) {
+          ctx.drawImage(img, c * 32, r * 32, 32, 32);
+        } else {
+          ctx.fillStyle = '#3c522f';
+          ctx.fillRect(c * 32, r * 32, 32, 32);
+        }
+        var cell = grid[r][c];
+        if (cell.underConstruction && cell.type !== 'keep') {
+          var scImg = getSiegeTileImg('./assets/tiles/scaffold_overlay.png');
+          if (scImg.complete && scImg.naturalWidth > 0) {
+            ctx.drawImage(scImg, c * 32, r * 32, 32, 32);
+          }
+        }
+        // Subtle moat shimmer
+        if (cell.type === 'moat' && !cell.underConstruction) {
+          var wave = Math.floor((siegeAnim.elapsed * 3 + r + c) % 4);
+          ctx.fillStyle = 'rgba(175, 224, 248, 0.35)';
+          ctx.fillRect(c * 32 + 4 + wave * 4, r * 32 + 10, 8, 2);
+          ctx.fillRect(c * 32 + 14 - wave * 3, r * 32 + 22, 9, 2);
+        }
+      }
+    }
+
+    // 2. Central 2x2 Keep
+    var keepImg = getSiegeTileImg('./assets/tiles/keep_' + siegeAnim.keepTier + '.png');
+    if (keepImg.complete && keepImg.naturalWidth > 0) {
+      ctx.drawImage(keepImg, 4 * 32, 4 * 32, 64, 64);
+    }
+
+    // 3. Subtle assault route highlight & wall impact markers
+    ctx.fillStyle = 'rgba(210, 56, 46, 0.16)';
+    plan.columns.forEach(function (col) {
+      var stop = col.blockedAt ? col.blockedAt.pathIndex : col.path.length - 1;
+      for (var i = 0; i <= stop && i < col.path.length; i++) {
+        ctx.fillRect(col.path[i].c * 32 + 2, col.path[i].r * 32 + 2, 28, 28);
+      }
+    });
+    var pulse = 0.45 + 0.4 * Math.sin(siegeAnim.elapsed * 7);
+    ctx.strokeStyle = 'rgba(255, 184, 72, ' + pulse.toFixed(2) + ')';
+    ctx.lineWidth = 2;
+    (plan.contactTiles || []).forEach(function (ct) {
+      ctx.strokeRect(ct.c * 32 + 1, ct.r * 32 + 1, 30, 30);
+    });
+
+    // 4. Active tower glow
+    ctx.strokeStyle = 'rgba(255, 232, 118, 0.55)';
+    plan.activeTowers.forEach(function (tw) {
+      ctx.strokeRect(tw.c * 32 + 2, tw.r * 32 + 2, 28, 28);
+    });
+
+    // 5. Fallen Corpses
+    for (var ci = 0; ci < siegeAnim.corpses.length; ci++) {
+      var cp = siegeAnim.corpses[ci];
+      var cx = Math.round(cp.x);
+      var cy = Math.round(cp.y);
+      ctx.fillStyle = 'rgba(130, 18, 22, 0.65)';
+      ctx.fillRect(cx - 4, cy + 1, 9, 4);
+      ctx.fillStyle = cp.crusade ? '#c8bfa8' : '#7a191e';
+      ctx.fillRect(cx - 4, cy, 7, 3);
+      ctx.fillStyle = '#8b93a0';
+      ctx.fillRect(cx + (cp.flip > 0 ? 3 : -5), cy, 2, 2);
+    }
+
+    // 6. Fire / Boiling Pitch pools
+    for (var fi = 0; fi < siegeAnim.fires.length; fi++) {
+      var f = siegeAnim.fires[fi];
+      var flk = Math.sin(siegeAnim.elapsed * 18 + fi) * 2;
+      ctx.fillStyle = 'rgba(232, 86, 26, 0.85)';
+      ctx.fillRect(Math.round(f.x - 5), Math.round(f.y - 3), 10, 6);
+      ctx.fillStyle = '#ffe169';
+      ctx.fillRect(Math.round(f.x - 3), Math.round(f.y - 5 + flk * 0.5), 6, 5);
+    }
+
+    // 7. Attacking Units (sorted by Y for clean depth)
+    var sorted = siegeAnim.units.filter(function (u) { return u.alive && u.delay <= 0; });
+    sorted.sort(function (a, b) { return a.y - b.y; });
+    for (var ui = 0; ui < sorted.length; ui++) {
+      drawPixelUnit(ctx, sorted[ui]);
+    }
+
+    // 8. Sallying Royal Defenders (cobalt blue & gold)
+    for (var di = 0; di < siegeAnim.defenders.length; di++) {
+      var df = siegeAnim.defenders[di];
+      var dx = Math.round(df.x);
+      var dy = Math.round(df.y + Math.sin(df.phase) * 1.2);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(dx - 4, dy + 3, 8, 3);
+      ctx.fillStyle = '#2d5fb3'; // royal cobalt cloak
+      ctx.fillRect(dx - 3, dy - 3, 6, 6);
+      ctx.fillStyle = '#f2cc66'; // gold crest & shield
+      ctx.fillRect(dx - 5, dy - 3, 3, 5);
+      ctx.fillStyle = '#e8eef5'; // steel helm & blade
+      ctx.fillRect(dx - 2, dy - 6, 4, 3);
+      ctx.fillRect(dx + 3, dy - 7, 1, 7);
+    }
+
+    // 9. Projectiles (golden defender arrows, enemy arrows, pitch fireballs)
+    for (var pi = 0; pi < siegeAnim.projectiles.length; pi++) {
+      var pr = siegeAnim.projectiles[pi];
+      var t = Math.min(1, pr.t);
+      var px = pr.sx + (pr.tx - pr.sx) * t;
+      var arc = Math.sin(t * Math.PI) * (pr.kind === 'pitch' ? 24 : 14);
+      var py = pr.sy + (pr.ty - pr.sy) * t - arc;
+      if (pr.kind === 'pitch') {
+        ctx.fillStyle = '#ff6a1a';
+        ctx.fillRect(Math.round(px - 3), Math.round(py - 3), 6, 6);
+        ctx.fillStyle = '#fff08a';
+        ctx.fillRect(Math.round(px - 1), Math.round(py - 1), 3, 3);
+      } else {
+        var ang = Math.atan2(pr.ty - pr.sy, pr.tx - pr.sx);
+        ctx.strokeStyle = pr.kind === 'arrow' ? '#ffe680' : '#ff7b6b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px - Math.cos(ang) * 4, py - Math.sin(ang) * 4);
+        ctx.lineTo(px + Math.cos(ang) * 4, py + Math.sin(ang) * 4);
+        ctx.stroke();
+      }
+    }
+
+    // 10. Particles
+    for (var ki = 0; ki < siegeAnim.particles.length; ki++) {
+      var pt = siegeAnim.particles[ki];
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+    }
+  }
+
+  function siegeAnimLoop(ts) {
+    if (!siegeAnim.canvas || !document.body.contains(siegeAnim.canvas)) {
+      stopSiegeCanvas();
+      return;
+    }
+    var dt = siegeAnim.lastTs ? Math.min(0.06, (ts - siegeAnim.lastTs) / 1000) : 0.016;
+    siegeAnim.lastTs = ts;
+    updateSiegeSim(dt);
+    drawSiegeFrame();
+
+    // Update live fallen count label smoothly
+    var fallenEl = $('siege-fallen-count');
+    if (fallenEl) fallenEl.textContent = String(siegeAnim.corpses.length);
+
+    siegeAnim.rafId = requestAnimationFrame(siegeAnimLoop);
+  }
+
+  function mountSiegeCanvas(state, siege, analysis) {
+    var canvas = $('siege-canvas');
+    if (!canvas) return;
+    var plan = siege.plan || KC.Castle.computeSiegePlan(state.castle.grid, siege.isCrusade);
+    var siegeKey = [siege.attackerName, siege.initialStrength, siege.isDrill ? 'D' : 'R', state.turn].join('|');
+
+    var isNewSiege = (siegeAnim.key !== siegeKey);
+    siegeAnim.canvas = canvas;
+    siegeAnim.ctx = canvas.getContext('2d');
+    siegeAnim.stateRef = state;
+    siegeAnim.siegeRef = siege;
+    siegeAnim.plan = plan;
+    siegeAnim.keepTier = analysis.keepTier;
+
+    if (isNewSiege) {
+      siegeAnim.key = siegeKey;
+      siegeAnim.lastBeat = siege.beat;
+      siegeAnim.lastOrder = siege.lastOrder || null;
+      siegeAnim.lastResolved = !!siege.resolved;
+      siegeAnim.units = initSiegeUnits(plan, siege);
+      siegeAnim.defenders = [];
+      siegeAnim.projectiles = [];
+      siegeAnim.particles = [];
+      siegeAnim.corpses = [];
+      siegeAnim.fires = [];
+      siegeAnim.elapsed = 0;
+      siegeAnim.towerCooldown = 0.35;
+    } else if (siege.beat !== siegeAnim.lastBeat || !!siege.resolved !== siegeAnim.lastResolved) {
+      siegeAnim.lastBeat = siege.beat;
+      siegeAnim.lastOrder = siege.lastOrder || null;
+      siegeAnim.lastResolved = !!siege.resolved;
+      triggerSiegeBeatBurst(siege, plan);
+    }
+
+    stopSiegeCanvas();
+    siegeAnim.lastTs = 0;
+    drawSiegeFrame();
+    siegeAnim.rafId = requestAnimationFrame(siegeAnimLoop);
   }
 
   function renderSiegeModal(state) {
     var s = state.activeSiege;
     if (!s) return;
     var analysis = KC.Castle.analyze(state.castle.grid);
+    var plan = s.plan || KC.Castle.computeSiegePlan(state.castle.grid, s.isCrusade);
     var prefix = s.isDrill ? '⚔ MOCK SIEGE DRILL' : (s.isCrusade ? '✝ PAPAL CRUSADE AT YOUR GATES!' : '⚔ SIEGE OF CROWN MARCH!');
     $('siege-title').textContent = prefix + ' — Beat ' + Math.min(s.beat, s.maxBeats) + '/' + s.maxBeats;
 
     var strPct = Math.round((s.strength / Math.max(1, s.initialStrength)) * 100);
-    var miniGrid = buildSiegeMiniGridHtml(state, s, analysis);
+    var battleCanvasHtml =
+      '<div class="siege-mini-wrap">' +
+        '<canvas id="siege-canvas" class="siege-canvas pixel-art" width="320" height="320"></canvas>' +
+        '<div class="siege-mini-legend">' +
+          '<span>⚔ Soldiers · 🛡 Knights · 🏹 Archers</span>' +
+          '<span>☠ Fallen: <strong id="siege-fallen-count">' + siegeAnim.corpses.length + '</strong></span>' +
+          (plan.activeTowers.length ? '<span>🟨 ' + plan.activeTowers.length + ' Tower(s)</span>' : '') +
+          (plan.exposedColumns > 0 ? '<span style="color:#ff8f7a">⚠ ' + plan.exposedColumns + ' Open Gap(s)!</span>' : '<span style="color:#9ce070">✓ Walls Sealed</span>') +
+        '</div>' +
+      '</div>';
 
     var rightCol =
       '<div>' +
@@ -1320,10 +2058,10 @@
     }
     rightCol += '</div>';
 
-    $('siege-body').innerHTML = '<div class="siege-grid-layout">' + miniGrid + rightCol + '</div>';
+    $('siege-body').innerHTML = '<div class="siege-grid-layout">' + battleCanvasHtml + rightCol + '</div>';
     $('siege-foot').innerHTML = s.resolved
       ? '<button type="button" class="btn btn-gold" id="btn-siege-done">Return to Castle Yard</button>'
-      : '<span style="font-size:0.86rem;color:#c5bba5;">Your 10×10 layout is fighting live on the left! Choose your order for Beat ' + s.beat + '.</span>';
+      : '<span style="font-size:0.86rem;color:#c5bba5;">Watch your 10×10 fortress fight live! Choose your command for Beat ' + s.beat + '.</span>';
 
     $('siege-body').querySelectorAll('[data-sorder]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -1343,6 +2081,7 @@
       });
     }
     openModal('modal-siege');
+    mountSiegeCanvas(state, s, analysis);
   }
 
   function showGameOverModal(res) {
@@ -1386,12 +2125,34 @@
     openModal('modal-hof');
   }
 
+  function refreshForbiddenModalUi(state) {
+    if (!state) return;
+    var f = state.flags || {};
+    var vAnger = Number(f.hagAnger || 0);
+    var vStatus = f.vixenDeparted ? 'DEPARTED' : (f.vixen_unmasked ? 'UNMASKED' : (f.chain_started_hag_vixen ? 'Disguised' : 'Not Met'));
+    var bStatus = f.bastardDefected ? 'DEFECTED' : (f.bastard_loyal ? 'LOYAL (' + (f.bastard_status || 'acknowledged') + ')' : (f.chain_started_bastard_son ? 'Met (' + (f.bastard_status || 'unknown') + ')' : 'Not Met'));
+    var rivalProv = (f.bastard_rival_id != null && state.provinces && state.provinces[f.bastard_rival_id]) ? state.provinces[f.bastard_rival_id] : null;
+
+    var relEl = $('forbidden-rel-status');
+    if (relEl) {
+      relEl.innerHTML =
+        '<div><strong>Hag / Vixen:</strong> ' + esc(vStatus) + ' · Anger: <strong>' + vAnger + '/3</strong>' +
+        (f.vixen_pact ? ' · Pact: ' + esc(f.vixen_pact) : '') + '</div>' +
+        '<div><strong>Bastard Son:</strong> ' + esc(bStatus) + ' · Anger: <strong>' + Number(f.bastardAnger || 0) + '</strong>' +
+        (rivalProv ? ' · Backed by ' + esc(rivalProv.lordName) : '') + '</div>';
+    }
+    if ($('btn-cheat-godmode')) $('btn-cheat-godmode').textContent = 'God Mode: ' + (state.godMode ? 'ON' : 'OFF');
+    if ($('btn-cheat-reveal')) $('btn-cheat-reveal').textContent = 'Reveal Flags/Intents: ' + (state.revealIntents ? 'ON' : 'OFF');
+    if ($('btn-cheat-vixen-dep')) $('btn-cheat-vixen-dep').textContent = 'Hag/Vixen Departed: ' + (f.vixenDeparted ? 'YES' : 'NO');
+    if ($('btn-cheat-vixen-unmask')) $('btn-cheat-vixen-unmask').textContent = 'Vixen Unmasked: ' + (f.vixen_unmasked ? 'YES' : 'NO');
+    if ($('btn-cheat-bastard-def')) $('btn-cheat-bastard-def').textContent = 'Bastard Defected: ' + (f.bastardDefected ? 'YES' : 'NO');
+  }
+
   function openForbiddenModal() {
     var state = KC.Game.getState();
     if (!state) return;
     KC.Audio.play('arcane');
-    $('btn-cheat-godmode').textContent = 'God Mode: ' + (state.godMode ? 'ON' : 'OFF');
-    $('btn-cheat-reveal').textContent = 'Reveal Flags/Intents: ' + (state.revealIntents ? 'ON' : 'OFF');
+    refreshForbiddenModalUi(state);
     $('forbidden-feedback').textContent = '';
     openModal('modal-forbidden');
   }
@@ -1472,12 +2233,25 @@
 
     document.querySelectorAll('[data-cheat]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var msg = KC.Game.applySecretCheat(btn.getAttribute('data-cheat'));
+        var action = btn.getAttribute('data-cheat');
+        var msg = KC.Game.applySecretCheat(action);
         var state = KC.Game.getState();
         $('forbidden-feedback').textContent = msg || '';
         if (state) {
-          $('btn-cheat-godmode').textContent = 'God Mode: ' + (state.godMode ? 'ON' : 'OFF');
-          $('btn-cheat-reveal').textContent = 'Reveal Flags/Intents: ' + (state.revealIntents ? 'ON' : 'OFF');
+          refreshForbiddenModalUi(state);
+          if (action && action.indexOf('summon_') === 0) {
+            outcomePetitionIndex = -1;
+            stopTypewriter();
+            stopRevealFx();
+            activeTab = 'court';
+            document.querySelectorAll('.tab-btn, .mnav-btn').forEach(function (b) {
+              b.classList.toggle('active', b.getAttribute('data-tab') === 'court');
+            });
+            ['court', 'castle', 'map', 'log'].forEach(function (t) {
+              $('tab-' + t).classList.toggle('active', t === 'court');
+            });
+            renderAll();
+          }
         }
       });
     });
@@ -1721,6 +2495,15 @@
 
   // Subscribe to Game engine events
   function init() {
+    syncTouchClass();
+    global.addEventListener('resize', function () {
+      var prev = isTouchDevice;
+      syncTouchClass();
+      if (prev !== isTouchDevice && KC.Game.getState()) {
+        renderAll();
+      }
+    });
+
     KC.Game.subscribe(function (evt, payload) {
       if (evt === 'deltas') showToastDeltas(payload);
       else if (evt === 'battle_report') showBattleModal(payload);
