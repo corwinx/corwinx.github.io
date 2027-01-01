@@ -24,7 +24,13 @@
   <link rel="preload" as="image" href="./assets/tiles/scaffolding.png">
   <link rel="preload" as="image" href="./assets/tiles/scaffold_overlay.png">
   <link rel="preload" as="image" href="./assets/tiles/wall_0.png">
+  <link rel="preload" as="image" href="./assets/tiles/wall_3.png">
+  <link rel="preload" as="image" href="./assets/tiles/wall_5.png">
+  <link rel="preload" as="image" href="./assets/tiles/wall_6.png">
+  <link rel="preload" as="image" href="./assets/tiles/wall_9.png">
   <link rel="preload" as="image" href="./assets/tiles/wall_10.png">
+  <link rel="preload" as="image" href="./assets/tiles/wall_12.png">
+  <link rel="preload" as="image" href="./assets/tiles/wall_15.png">
   <link rel="preload" as="image" href="./assets/tiles/tower.png">
   <link rel="preload" as="image" href="./assets/tiles/gatehouse.png">
   <link rel="preload" as="image" href="./assets/tiles/moat.png">
@@ -32,15 +38,17 @@
   <link rel="preload" as="image" href="./assets/tiles/barracks.png">
   <link rel="preload" as="image" href="./assets/tiles/rubble.png">
   <link rel="preload" as="image" href="./assets/tiles/keep_1.png">
-  <link rel="stylesheet" href="./style.css?v=6">
-  <script src="./js/rng.js?v=6" defer></script>
-  <script src="./js/audio.js?v=6" defer></script>
-  <script src="./js/data_world.js?v=6" defer></script>
-  <script src="./js/data_scenarios.js?v=6" defer></script>
-  <script src="./js/castle.js?v=6" defer></script>
-  <script src="./js/state.js?v=6" defer></script>
-  <script src="./js/game.js?v=6" defer></script>
-  <script src="./js/ui.js?v=6" defer></script>
+  <link rel="preload" as="image" href="./assets/tiles/keep_2.png">
+  <link rel="preload" as="image" href="./assets/tiles/keep_3.png">
+  <link rel="stylesheet" href="./style.css?v=7">
+  <script src="./js/rng.js?v=7" defer></script>
+  <script src="./js/audio.js?v=7" defer></script>
+  <script src="./js/data_world.js?v=7" defer></script>
+  <script src="./js/data_scenarios.js?v=7" defer></script>
+  <script src="./js/castle.js?v=7" defer></script>
+  <script src="./js/state.js?v=7" defer></script>
+  <script src="./js/game.js?v=7" defer></script>
+  <script src="./js/ui.js?v=7" defer></script>
 </head>
 <body>
   <!-- TITLE SCREEN -->
@@ -320,23 +328,13 @@
         <label class="field-label">Difficulty</label>
         <div id="difficulty-grid" class="option-grid three-col"></div>
 
-        <div class="mode-seed-row">
-          <div class="mode-box">
-            <label class="field-label">Chronicle Mode</label>
-            <div class="segmented" id="mode-toggle">
-              <button type="button" class="seg-btn active" data-mode="historical">Historical</button>
-              <button type="button" class="seg-btn" data-mode="folklore">Folklore</button>
-            </div>
-            <p class="field-help" id="mode-help">Grounded 13th-century feudal politics, church intrigue, and border war.</p>
+        <div class="seed-box" style="margin-top:0.4rem;">
+          <label class="field-label" for="input-seed">Run Seed</label>
+          <div class="input-row">
+            <input id="input-seed" type="text" maxlength="24" class="kc-input mono" autocomplete="off">
+            <button type="button" id="btn-random-seed" class="btn btn-secondary" title="New Random Seed">🎲</button>
           </div>
-          <div class="seed-box">
-            <label class="field-label" for="input-seed">Run Seed</label>
-            <div class="input-row">
-              <input id="input-seed" type="text" maxlength="24" class="kc-input mono" autocomplete="off">
-              <button type="button" id="btn-random-seed" class="btn btn-secondary" title="New Random Seed">🎲</button>
-            </div>
-            <p class="field-help">Share a seed to replay the exact realm, lords, and harvests.</p>
-          </div>
+          <p class="field-help">Share a seed to replay the exact realm, lords, harvests, and legends.</p>
         </div>
       </div>
       <div class="modal-foot">
@@ -358,7 +356,7 @@
     </div>
 
     <!-- ANIMATED BATTLE REPORT MODAL -->
-    <div id="modal-battle" class="modal-card parchment-modal hidden">
+    <div id="modal-battle" class="modal-card parchment-modal battle-modal hidden">
       <div class="modal-head">
         <h2 id="battle-title">Battle Report</h2>
         <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
@@ -439,14 +437,15 @@
         <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
-        <h3 class="panel-heading">Two Paths to Victory</h3>
+        <h3 class="panel-heading">Three Paths to Victory</h3>
         <ul class="guide-list">
           <li><strong>1. The Anointed Sovereign (Pious Crown):</strong> Control at least <strong>5 of 7 provinces</strong>, upgrade your <strong>Central Keep to Tier III</strong>, and hold <strong>Papal Favor ≥ 70</strong> (not excommunicated).</li>
-          <li><strong>2. The Iron Usurper (Defy the Pope):</strong> Control at least <strong>5 of 7 provinces</strong>, upgrade your <strong>Central Keep to Tier III</strong>, survive <strong>Excommunication</strong>, and <strong>defeat the Papal Crusade</strong> at your castle walls.</li>
+          <li><strong>2. The Concord of Crowns (Diplomatic Victory):</strong> Keep at least 1 rival realm on the map, raise <strong>Relations above 50 with every remaining rival</strong>, hold <strong>Papal Favor ≥ 70</strong> (not excommunicated), and upgrade your <strong>Central Keep to at least Tier II</strong>.</li>
+          <li><strong>3. The Iron Usurper (Defy the Pope):</strong> Control at least <strong>5 of 7 provinces</strong>, upgrade your <strong>Central Keep to Tier III</strong>, survive <strong>Excommunication</strong>, and <strong>defeat the Papal Crusade</strong> at your castle walls.</li>
         </ul>
         <h3 class="panel-heading">Why Your 10×10 Castle Matters</h3>
         <ul class="guide-list">
-          <li><strong>Live Siege Defense:</strong> When rival lords, claimants, or a Papal Crusade attack your capital, enemy soldiers, knights, and archers physically march across your 10×10 layout while your towers and garrison fight back!</li>
+          <li><strong>Live Battlefield Sieges:</strong> Watch 14×14 animated sieges both when enemies assault your custom fortress and when your soldiers, knights, archers, and battering rams storm rival strongholds!</li>
           <li><strong>Close the Wall Loop:</strong> Surrounding your Keep with Curtain Walls (+ a Gatehouse) seals the courtyard, granting a massive <strong>Enclosure Defense Bonus</strong>, blocking enemy rams, and cutting border raid losses in half.</li>
           <li><strong>Corner Towers &amp; Moats:</strong> Towers next to walls rain flanking arrow volleys during sieges; Moats directly outside walls slow attackers and reduce rubble damage.</li>
           <li><strong>Granaries &amp; Barracks:</strong> Granaries preserve Autumn harvests against Winter famine; Barracks increase your Manpower cap and battle morale.</li>
@@ -512,6 +511,7 @@
           <button type="button" class="btn btn-arcane" data-cheat="smite_siege">Smite Active Siege/Crusade</button>
           <button type="button" class="btn btn-arcane" data-cheat="keep_3">Upgrade Keep to Tier III</button>
           <button type="button" class="btn btn-arcane" data-cheat="reveal" id="btn-cheat-reveal">Reveal Hidden Flags/Intents</button>
+          <button type="button" class="btn btn-arcane" data-cheat="reveal_hints" id="btn-cheat-reveal-hints">Reveal Choice Hints &amp; Chains: OFF</button>
           <button type="button" class="btn btn-arcane" data-cheat="godmode" id="btn-cheat-godmode">God Mode: OFF</button>
         </div>
         <div class="forbidden-section-title">Petitioner Relationships &amp; Flags</div>

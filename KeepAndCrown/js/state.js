@@ -22,7 +22,7 @@
     var rulerName = (opts && opts.rulerName ? String(opts.rulerName).trim() : '') || 'Edward';
     var houseId = (opts && WD.HOUSES[opts.houseId]) ? opts.houseId : 'stone';
     var diffId = (opts && WD.DIFFICULTIES[opts.difficultyId]) ? opts.difficultyId : 'lord';
-    var folkloreMode = !!(opts && opts.folkloreMode);
+    var folkloreMode = true;
     var seedStr = (opts && opts.seed ? String(opts.seed).trim() : '') || KC.RNG.randomSeedCode();
 
     var house = WD.HOUSES[houseId];
@@ -136,7 +136,8 @@
       cheatUsed: false,
       godMode: false,
       revealIntents: false,
-      status: 'playing', // 'playing' | 'victory_anointed' | 'victory_usurper' | 'defeat'
+      revealHints: false,
+      status: 'playing', // 'playing' | 'victory_anointed' | 'victory_diplomatic' | 'victory_usurper' | 'defeat'
       endResult: null
     };
 
@@ -155,6 +156,9 @@
     }
     if (raw.castle.grid.length !== KC.Castle.GRID_SIZE) return null;
     if (raw.provinces.length !== 7) return null;
+
+    raw.config.folkloreMode = true;
+    raw.revealHints = !!raw.revealHints;
 
     raw.resources.gold = safeInt(raw.resources.gold, 0);
     raw.resources.food = Math.max(0, safeInt(raw.resources.food, 0));
@@ -283,6 +287,8 @@
     var epithet = 'the Steadfast';
     if (outcomeType === 'victory_usurper') {
       epithet = 'Defier of the Papal State';
+    } else if (outcomeType === 'victory_diplomatic') {
+      epithet = state.meters.favor >= 85 ? 'the Blessed Peacemaker' : 'the Peacemaker';
     } else if (outcomeType === 'victory_anointed') {
       if (state.meters.favor >= 85) epithet = 'the Anointed';
       else if (state.stats.tilesBuilt >= 16) epithet = 'the Master Builder';
@@ -309,6 +315,7 @@
     baseScore += Math.max(0, state.resources.gold) * 0.4;
     baseScore += (state.meters.morale + state.meters.loyalty + state.meters.favor) * 4;
     if (outcomeType === 'victory_anointed') baseScore += 1200 + Math.max(0, (44 - state.turn) * 20);
+    if (outcomeType === 'victory_diplomatic') baseScore += 1300 + Math.max(0, (44 - state.turn) * 20);
     if (outcomeType === 'victory_usurper') baseScore += 1500 + Math.max(0, (44 - state.turn) * 22);
     if (state.papal.crusadeDefeated) baseScore += 450;
 

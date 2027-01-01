@@ -2014,15 +2014,20 @@ html, body {
   margin-bottom: 0.35rem;
 }
 
-.siege-modal {
-  width: min(880px, 100%);
+.siege-modal,
+.battle-modal {
+  width: min(980px, 98vw);
 }
 
 .siege-grid-layout {
   display: grid;
-  grid-template-columns: 320px 1fr;
-  gap: 0.9rem;
+  grid-template-columns: minmax(320px, 430px) 1fr;
+  gap: 1rem;
   align-items: start;
+}
+
+.siege-grid-layout > * {
+  min-width: 0;
 }
 
 .siege-mini-wrap {
@@ -2030,17 +2035,37 @@ html, body {
   flex-direction: column;
   align-items: center;
   gap: 0.45rem;
+  width: 100%;
+  max-width: 100%;
 }
 
 .siege-canvas {
   display: block;
-  width: min(320px, 82vw);
-  height: min(320px, 82vw);
+  width: min(430px, 100%);
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
   border: 3px solid var(--oxblood-lt);
-  box-shadow: 0 0 0 2px var(--gold-dk), 0 0 20px rgba(184, 60, 60, 0.5);
-  background: #26361f;
+  box-shadow: 0 0 0 2px var(--gold-dk), 0 0 22px rgba(184, 60, 60, 0.5);
+  background: #24351c;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+
+.battle-modal .siege-canvas {
+  border-color: var(--oak-dk);
+  box-shadow: 0 0 0 2px var(--gold-dk), 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.battle-legend {
+  color: var(--oak-dk) !important;
+  font-weight: 700;
+}
+
+.battle-beats-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
 }
 
 .siege-mini-grid {

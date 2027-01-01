@@ -4287,7 +4287,6 @@
     if (ev.requiresFlag && !state.flags[ev.requiresFlag]) return false;
     if (ev.forbidFlag && state.flags[ev.forbidFlag]) return false;
     if (ev.requiresRival && !getLivingRivals(state).length) return false;
-    if (ev.folklore && !state.config.folkloreMode) return false;
     if (ev.seasons && ev.seasons.indexOf(KC.WorldData.SEASONS[state.seasonIndex]) === -1) return false;
     // Prevent repeating recent events or repeating a chain
     if (ev.chain && state.flags['chain_started_' + ev.chain]) return false;
@@ -4317,10 +4316,8 @@
     }
     state.delayedQueue = remainingQueue;
 
-    // 2. Fill remaining slots from eligible historical + (if enabled) folklore pool
-    var allPool = state.config.folkloreMode
-      ? HISTORICAL_POOL.concat(FOLKLORE_POOL)
-      : HISTORICAL_POOL;
+    // 2. Fill remaining slots from the unified historical + folklore pool
+    var allPool = HISTORICAL_POOL.concat(FOLKLORE_POOL);
 
     var candidates = allPool.filter(function (ev) {
       return !usedIds[ev.id] && isDrawableRandomly(ev, state);
@@ -4334,7 +4331,6 @@
         if (ev.requiresFlag && !state.flags[ev.requiresFlag]) return false;
         if (ev.forbidFlag && state.flags[ev.forbidFlag]) return false;
         if (ev.requiresRival && !getLivingRivals(state).length) return false;
-        if (ev.folklore && !state.config.folkloreMode) return false;
         if (ev.chain && state.flags['chain_started_' + ev.chain]) return false;
         return !usedIds[ev.id];
       });
@@ -4385,9 +4381,9 @@
       }
     }
 
-    // Prioritize a folklore event ~28% of the time if folkloreMode is active and none selected yet
-    if (state.config.folkloreMode && rng.chance(0.28)) {
-      var folkCands = shuffled.filter(function (e) { return e.folklore; });
+    // Prioritize a folklore event ~28% of the time if none selected yet
+    if (rng.chance(0.28)) {
+      var folkCands = shuffled.filter(function (e) { return e.folklore && !usedIds[e.id]; });
       if (folkCands.length && selected.length < count) {
         selected.push(folkCands[0]);
         usedIds[folkCands[0].id] = true;

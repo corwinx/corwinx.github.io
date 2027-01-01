@@ -9,7 +9,6 @@
   var invasionCommitPct = 75;
   var newReignHouse = 'stone';
   var newReignDiff = 'lord';
-  var newReignFolklore = false;
 
   // Battle report multi-beat state
   var battleReportState = null;
@@ -300,14 +299,6 @@
         renderNewReignOptions();
       });
     });
-
-    $('mode-toggle').querySelectorAll('[data-mode]').forEach(function (btn) {
-      var isFolk = btn.getAttribute('data-mode') === 'folklore';
-      btn.classList.toggle('active', isFolk === newReignFolklore);
-    });
-    $('mode-help').textContent = newReignFolklore
-      ? 'Adds eerie 1991 Castles folklore: fey border stones, ghostly monks, cursed relics & omens.'
-      : 'Grounded 13th-century feudal politics, church intrigue, and border war.';
   }
 
   // ================= MAIN HUD & SIDEBAR =================
@@ -380,10 +371,14 @@
     // Victory tracker in sidebar
     var vt = $('victory-tracker');
     if (vt) {
+      var rivals = state.provinces.filter(function (p) { return p.owner !== 'player'; });
+      var friendlyRivals = rivals.filter(function (p) { return p.relation > 50; }).length;
+      var dipDone = rivals.length >= 1 && friendlyRivals === rivals.length && state.meters.favor >= 70 && !state.papal.excommunicated && analysis.keepTier >= 2;
       vt.innerHTML =
         '<div class="v-row ' + (playerProvs >= 5 ? 'done' : '') + '"><span>Provinces Held</span><strong>' + playerProvs + ' / 5</strong></div>' +
         '<div class="v-row ' + (analysis.keepTier >= 3 ? 'done' : '') + '"><span>Central Keep Tier</span><strong>Tier ' + analysis.keepTier + ' / 3</strong></div>' +
         '<div class="v-row ' + (state.meters.favor >= 70 && !state.papal.excommunicated ? 'done' : '') + '"><span>Anointed Path (Pope)</span><strong>' + state.meters.favor + ' / 70</strong></div>' +
+        '<div class="v-row ' + (dipDone ? 'done' : '') + '" title="All remaining rivals > 50 Relations, Keep Tier II+, and Papal Favor >= 70"><span>Diplomatic (&gt;50 Rel)</span><strong>' + (rivals.length ? (friendlyRivals + ' / ' + rivals.length + ' Rivals') : 'No Rivals') + '</strong></div>' +
         '<div class="v-row ' + (state.papal.crusadeDefeated ? 'done' : '') + '"><span>Usurper Path (Crusade)</span><strong>' + (state.papal.crusadeDefeated ? 'Defeated' : (state.papal.excommunicated ? 'Active' : 'Dormant')) + '</strong></div>' +
         (state.debt.principal > 0 ? '<div class="v-row" style="color:#f5a38e"><span>Crown Debt</span><strong>' + state.debt.principal + 'g</strong></div>' : '');
     }
@@ -514,24 +509,44 @@
       var pendingReveal = pet.dramaticReveal === 'hag_to_vixen' && !pet.revealDone && !pet.resolved;
       var wasUnveiled = pet.dramaticReveal === 'hag_to_vixen' && pet.revealDone;
 
+      var hintMode = (state.revealHints || state.config.difficultyId === 'steward')
+        ? 'full'
+        : (state.config.difficultyId === 'lord' ? 'polarity' : 'none');
+
       var choicesHtml = pet.choices.map(function (ch, ci) {
-        var hintsHtml = (ch.hints || []).map(function (h) {
-          var cls = 'hint-chip';
-          if (h.indexOf('+') === 0) cls += ' pos';
-          else if (h.indexOf('-') === 0) cls += ' neg';
-          else if (h.indexOf('?') === 0 || h.indexOf('✦') === 0 || h.indexOf('⚔') === 0) cls += ' myst';
-          return '<span class="' + cls + '">' + esc(h) + '</span>';
-        }).join('');
+        var hintsHtml = '';
+        if (hintMode === 'full') {
+          hintsHtml = (ch.hints || []).map(function (h) {
+            var cls = 'hint-chip';
+            if (h.indexOf('+') === 0) cls += ' pos';
+            else if (h.indexOf('-') === 0) cls += ' neg';
+            else if (h.indexOf('?') === 0 || h.indexOf('✦') === 0 || h.indexOf('⚔') === 0) cls += ' myst';
+            return '<span class="' + cls + '">' + esc(h) + '</span>';
+          }).join('');
+        } else if (hintMode === 'polarity') {
+          var seenPol = {};
+          var polChips = [];
+          (ch.hints || []).forEach(function (h) {
+            var m = String(h || '').trim().match(/^([+-])\s*(?:\d+[t%]?\s*)?([A-Za-z][A-Za-z /]*)/);
+            if (!m) return;
+            var label = m[1] + m[2].trim();
+            if (seenPol[label]) return;
+            seenPol[label] = true;
+            var cls = 'hint-chip ' + (m[1] === '+' ? 'pos' : 'neg');
+            polChips.push('<span class="' + cls + '">' + esc(label) + '</span>');
+          });
+          hintsHtml = polChips.join('');
+        }
         var chosenCls = pet.resolved && pet.chosenIndex === ci ? ' chosen' : '';
         return '<button type="button" class="choice-btn' + chosenCls + '" data-choice="' + ci + '"' + (pet.resolved ? ' disabled' : '') + '>' +
           '<span class="choice-label-row"><span class="choice-key">' + (ci + 1) + '</span>' + esc(ch.label) + '</span>' +
-          '<span class="choice-hints">' + hintsHtml + '</span>' +
+          (hintsHtml ? '<span class="choice-hints">' + hintsHtml + '</span>' : '') +
         '</button>';
       }).join('');
 
       var tags = '';
       if (pet.folklore) tags += '<span class="tag-pill folklore">Folklore</span>';
-      if (pet.chain) tags += '<span class="tag-pill">Chronicle Chain · Stage ' + pet.stage + '</span>';
+      if (pet.chain && hintMode === 'full') tags += '<span class="tag-pill">Chronicle Chain · Stage ' + pet.stage + '</span>';
       if (pendingReveal) tags += '<span class="tag-pill reveal-tag">★ Unmasking</span>';
       else if (wasUnveiled) tags += '<span class="tag-pill reveal-tag">★ Unmasked</span>';
 
@@ -1275,8 +1290,27 @@
 
   function showBattleModal(report) {
     battleReportState = { report: report, visibleBeats: 1 };
-    renderBattleModal();
+    var rivalGrid = report.rivalGrid || KC.Castle.buildRivalCastleGrid(report.enemyGarrisonStart || 40, report.provSpec || 'farmland');
+    var rivalPlan = report.rivalPlan || KC.Castle.computeSiegePlan(rivalGrid, (report.committed || 30) >= 55);
+    var keepTier = report.rivalKeepTier || 1;
+
+    $('battle-title').textContent = 'Assault on ' + report.targetName + ' (' + report.oddsLabel + ')';
+    $('battle-body').innerHTML =
+      '<div class="siege-grid-layout battle-grid-layout">' +
+        '<div class="siege-mini-wrap">' +
+          '<canvas id="battle-canvas" class="siege-canvas pixel-art" width="448" height="448"></canvas>' +
+          '<div class="siege-mini-legend battle-legend">' +
+            '<span>🛡 Your Army: ' + report.committed + '</span>' +
+            '<span>⚔ ' + esc(report.lordName) + ' (Keep ' + keepTier + ')</span>' +
+            '<span>☠ Fallen: <strong id="siege-fallen-count">0</strong></span>' +
+          '</div>' +
+        '</div>' +
+        '<div id="battle-beats-col" class="battle-beats-col"></div>' +
+      '</div>';
+
     openModal('modal-battle');
+    renderBattleModal();
+    mountBattleSiegeCanvas(report, rivalGrid, rivalPlan, keepTier, 1);
   }
 
   function renderBattleModal() {
@@ -1288,7 +1322,8 @@
       var b = r.beats[i];
       html += '<div class="battle-beat"><strong>' + esc(b.phase) + '</strong><span>' + esc(b.text) + '</span></div>';
     }
-    $('battle-body').innerHTML = html;
+    var col = $('battle-beats-col') || $('battle-body');
+    col.innerHTML = html;
     var btn = $('btn-battle-next');
     if (battleReportState.visibleBeats < r.beats.length) {
       btn.textContent = 'Next Beat (' + battleReportState.visibleBeats + '/' + r.beats.length + ')' + kbd(' (Space)');
@@ -1305,26 +1340,41 @@
         ? (battleReportState.report.won ? 'fanfare' : 'defeat')
         : 'clash');
       renderBattleModal();
+      triggerOffensiveBeat(battleReportState.report, battleReportState.visibleBeats);
     } else {
       battleReportState = null;
       closeModals();
     }
   }
 
-  // ================= LIVE ANIMATED CANVAS CASTLE SIEGE =================
+  // ================= LIVE 14x14 ANIMATED BATTLEFIELD SIEGE ENGINE =================
+  // Renders a 14x14 (448x448px) battlefield: 2-tile countryside perimeter + central 10x10 fortress.
+  // Supports both Defensive Sieges (enemy assaults player's castle) and Offensive Sieges (player storms rival castle).
+  var FIELD_TILES = 14;
+  var YARD_OFFSET = 2;
+  var TILE_PX = 32;
+  var CANVAS_PX = FIELD_TILES * TILE_PX; // 448
+
   var siegeTileImgCache = {};
   var siegeAnim = {
     rafId: null,
+    mode: 'defend', // 'defend' | 'attack'
     key: null,
     lastBeat: 0,
     lastOrder: null,
     lastResolved: false,
     canvas: null,
     ctx: null,
-    stateRef: null,
-    siegeRef: null,
+    grid: null,
     plan: null,
     keepTier: 1,
+    siegeRef: null,
+    battleReport: null,
+    battleBeat: 1,
+    breachedKeys: {},
+    camps: [],
+    scenery: [],
+    roadTiles: {},
     units: [],
     defenders: [],
     projectiles: [],
@@ -1333,8 +1383,7 @@
     fires: [],
     lastTs: 0,
     elapsed: 0,
-    towerCooldown: 0.4,
-    ramSoundCooldown: 0
+    towerCooldown: 0.4
   };
 
   function getSiegeTileImg(src) {
@@ -1353,21 +1402,81 @@
     }
   }
 
-  function tileCenterPx(r, c) {
-    return { x: c * 32 + 16, y: r * 32 + 16 };
+  // Convert castle-yard coordinates (0..9, or extended -2..11) to 448x448 canvas center pixel
+  function fieldCenterPx(r, c) {
+    return {
+      x: (c + YARD_OFFSET) * TILE_PX + 16,
+      y: (r + YARD_OFFSET) * TILE_PX + 16
+    };
   }
 
-  function makeSiegeUnit(kind, colIdx, path, stopIdx, spreadX, spreadY, delaySec, isCrusade) {
-    var start = tileCenterPx(path[0].r, path[0].c);
+  // Prepend 2 countryside approach tiles outside the 10x10 yard so armies march in from siege camps
+  function extendColumnPath(path) {
+    if (!path || !path.length) return [{ r: -2, c: 4 }, { r: -1, c: 4 }, { r: 0, c: 4 }, { r: 4, c: 4 }];
+    var p0 = path[0];
+    var pre = [];
+    if (p0.r === 0) pre = [{ r: -2, c: p0.c }, { r: -1, c: p0.c }];
+    else if (p0.r === 9) pre = [{ r: 11, c: p0.c }, { r: 10, c: p0.c }];
+    else if (p0.c === 0) pre = [{ r: p0.r, c: -2 }, { r: p0.r, c: -1 }];
+    else if (p0.c === 9) pre = [{ r: p0.r, c: 11 }, { r: p0.r, c: 10 }];
+    else pre = [{ r: -2, c: p0.c }, { r: -1, c: p0.c }];
+    return pre.concat(path);
+  }
+
+  function buildBattlefieldScenery(plan) {
+    var camps = [];
+    var roadTiles = {};
+    (plan.columns || []).forEach(function (col) {
+      var ext = extendColumnPath(col.path);
+      // Mark outer approach tiles as dirt roads
+      for (var i = 0; i < Math.min(3, ext.length); i++) {
+        roadTiles[(ext[i].r + YARD_OFFSET) + ',' + (ext[i].c + YARD_OFFSET)] = true;
+      }
+      var campTile = ext[0];
+      var fr = campTile.r + YARD_OFFSET;
+      var fc = campTile.c + YARD_OFFSET;
+      // Place tent & banner just beside the column entry in the outer perimeter
+      var tx = fc * TILE_PX + 16 + (fc <= 1 ? 10 : (fc >= 12 ? -10 : -24));
+      var ty = fr * TILE_PX + 16 + (fr <= 1 ? 4 : (fr >= 12 ? -6 : -22));
+      camps.push({
+        x: Math.max(22, Math.min(CANVAS_PX - 22, tx)),
+        y: Math.max(22, Math.min(CANVAS_PX - 22, ty)),
+        bx: Math.max(14, Math.min(CANVAS_PX - 14, fc * TILE_PX + 16 + (fc <= 1 ? 2 : 22))),
+        by: Math.max(16, Math.min(CANVAS_PX - 16, fr * TILE_PX + 16))
+      });
+    });
+
+    // Deterministic medieval trees & mossy boulders in the outer 2-tile countryside ring
+    var scenery = [];
+    var spots = [
+      [0, 0, 'tree'], [0, 1, 'tree'], [1, 0, 'rock'],
+      [0, 12, 'tree'], [0, 13, 'tree'], [1, 13, 'tree'],
+      [12, 0, 'tree'], [13, 0, 'tree'], [13, 1, 'rock'],
+      [12, 13, 'tree'], [13, 12, 'tree'], [13, 13, 'tree'],
+      [0, 9, 'tree'], [1, 11, 'rock'], [13, 9, 'tree'],
+      [12, 2, 'tree'], [3, 13, 'tree'], [8, 0, 'tree'],
+      [9, 13, 'rock'], [10, 12, 'tree'], [2, 0, 'tree'], [11, 1, 'tree']
+    ];
+    spots.forEach(function (sp) {
+      var key = sp[0] + ',' + sp[1];
+      if (!roadTiles[key]) {
+        scenery.push({ r: sp[0], c: sp[1], kind: sp[2] });
+      }
+    });
+    return { camps: camps, roadTiles: roadTiles, scenery: scenery };
+  }
+
+  function makeSiegeUnit(kind, colIdx, extPath, stopIdx, spreadX, spreadY, delaySec, faction) {
+    var start = fieldCenterPx(extPath[0].r, extPath[0].c);
     var jitterX = spreadX || 0;
     var jitterY = spreadY || 0;
     var maxHp = kind === 'ram' ? 120 : (kind === 'knight' ? 56 : (kind === 'soldier' ? 32 : 24));
-    var speed = kind === 'ram' ? 18 : (kind === 'knight' ? 34 : (kind === 'archer' ? 28 : 26));
-    var targetIdx = kind === 'archer' ? Math.max(0, stopIdx - 2) : stopIdx;
+    var speed = kind === 'ram' ? 22 : (kind === 'knight' ? 40 : (kind === 'archer' ? 32 : 30));
+    var targetIdx = kind === 'archer' ? Math.max(1, stopIdx - 2) : stopIdx;
     return {
       kind: kind,
       colIdx: colIdx,
-      path: path,
+      path: extPath,
       waypoint: 0,
       targetIdx: targetIdx,
       x: start.x + jitterX,
@@ -1381,35 +1490,34 @@
       alive: true,
       routing: false,
       hitFlash: 0,
-      fireCd: 0.8 + Math.random() * 1.4,
+      fireCd: 0.7 + Math.random() * 1.3,
       animPhase: Math.random() * 6.28,
-      crusade: !!isCrusade
+      faction: faction // 'enemy' | 'crusade' | 'player'
     };
   }
 
-  function initSiegeUnits(plan, siege) {
+  function initSiegeUnits(plan, faction) {
     var units = [];
-    var isCrusade = !!siege.isCrusade;
     plan.columns.forEach(function (col, ci) {
-      var path = col.path && col.path.length ? col.path : [{ r: 0, c: 4 }, { r: 4, c: 4 }];
-      var stopIdx = col.blockedAt ? Math.max(0, col.blockedAt.pathIndex - 1) : Math.max(0, path.length - 1);
+      var extPath = extendColumnPath(col.path);
+      var stopIdx = col.blockedAt ? Math.max(1, col.blockedAt.pathIndex + 2 - 1) : Math.max(1, extPath.length - 1);
       // 1 Battering Ram
-      units.push(makeSiegeUnit('ram', ci, path, stopIdx, 0, 0, 0.35, isCrusade));
+      units.push(makeSiegeUnit('ram', ci, extPath, stopIdx, 0, 0, 0.25, faction));
       // 3 Armored Knights
       for (var k = 0; k < 3; k++) {
-        units.push(makeSiegeUnit('knight', ci, path, stopIdx, (k - 1) * 7, ((k % 2) - 0.5) * 6, 0.1 + k * 0.28, isCrusade));
+        units.push(makeSiegeUnit('knight', ci, extPath, stopIdx, (k - 1) * 8, ((k % 2) - 0.5) * 7, 0.08 + k * 0.22, faction));
       }
-      // 7 Foot Soldiers
-      for (var s = 0; s < 7; s++) {
-        var sx = ((s % 3) - 1) * 8 + (Math.random() - 0.5) * 3;
-        var sy = (Math.floor(s / 3) - 1) * 7 + (Math.random() - 0.5) * 3;
-        units.push(makeSiegeUnit('soldier', ci, path, stopIdx, sx, sy, 0.2 + s * 0.22, isCrusade));
+      // 8 Foot Soldiers
+      for (var s = 0; s < 8; s++) {
+        var sx = ((s % 3) - 1) * 9 + (Math.random() - 0.5) * 3;
+        var sy = (Math.floor(s / 3) - 1) * 8 + (Math.random() - 0.5) * 3;
+        units.push(makeSiegeUnit('soldier', ci, extPath, stopIdx, sx, sy, 0.14 + s * 0.18, faction));
       }
       // 4 Archers
       for (var a = 0; a < 4; a++) {
-        var ax = (a - 1.5) * 7;
-        var ay = ((a % 2) ? 6 : -6);
-        units.push(makeSiegeUnit('archer', ci, path, stopIdx, ax, ay, 0.45 + a * 0.25, isCrusade));
+        var ax = (a - 1.5) * 8;
+        var ay = ((a % 2) ? 7 : -7);
+        units.push(makeSiegeUnit('archer', ci, extPath, stopIdx, ax, ay, 0.35 + a * 0.2, faction));
       }
     });
     return units;
@@ -1442,25 +1550,26 @@
       x: u.x,
       y: u.y,
       kind: u.kind,
-      crusade: u.crusade,
+      faction: u.faction,
       flip: Math.random() < 0.5 ? 1 : -1
     });
   }
 
-  function spawnSallyDefenders(plan, count) {
+  function spawnSallyDefenders(plan, count, faction) {
     var gates = plan.activeGates.length ? plan.activeGates : [{ r: 4, c: 4 }, { r: 5, c: 5 }];
     for (var i = 0; i < count; i++) {
       var g = gates[i % gates.length];
-      var pos = tileCenterPx(g.r, g.c);
+      var pos = fieldCenterPx(g.r, g.c);
       siegeAnim.defenders.push({
         x: pos.x + (Math.random() - 0.5) * 8,
         y: pos.y + (Math.random() - 0.5) * 8,
         homeX: pos.x,
         homeY: pos.y,
-        life: 4.5 + Math.random() * 1.5,
-        speed: 44,
+        hp: 42,
+        life: 4.8 + Math.random() * 1.4,
+        speed: 48,
         phase: Math.random() * 6.28,
-        returning: false
+        faction: faction // 'player' | 'enemy'
       });
     }
   }
@@ -1469,13 +1578,11 @@
     var living = siegeAnim.units.filter(function (u) { return u.alive; });
     if (!living.length) return;
 
-    // Sync living army count down toward siege.strength / siege.initialStrength
     var ratio = siege.resolved && siege.outcome === 'won'
       ? 0.14
       : Math.max(0.18, siege.strength / Math.max(1, siege.initialStrength));
     var desiredAlive = Math.max(0, Math.round(siegeAnim.units.length * ratio));
     var toFell = Math.max(0, living.length - desiredAlive);
-    // Prioritize felling soldiers/archers before knights/rams
     var killOrder = living.slice().sort(function (a, b) {
       var w = { soldier: 1, archer: 2, knight: 3, ram: 4 };
       return (w[a.kind] || 2) - (w[b.kind] || 2);
@@ -1485,11 +1592,10 @@
     var shooters = plan.activeTowers.length ? plan.activeTowers : [{ r: 4, c: 4 }, { r: 5, c: 5 }];
 
     if (order === 'pitch') {
-      // Launch blazing pitch fireballs from towers & contact walls
       var sources = plan.activeTowers.concat(plan.contactTiles || []);
       if (!sources.length) sources = [{ r: 4, c: 4 }, { r: 5, c: 5 }];
-      for (var p = 0; p < Math.min(8, living.length); p++) {
-        var src = tileCenterPx(sources[p % sources.length].r, sources[p % sources.length].c);
+      for (var p = 0; p < Math.min(9, living.length); p++) {
+        var src = fieldCenterPx(sources[p % sources.length].r, sources[p % sources.length].c);
         var tgt = living[p % living.length];
         siegeAnim.projectiles.push({
           kind: 'pitch',
@@ -1500,23 +1606,21 @@
           dmg: 28
         });
       }
-      // Persistent fire patches at contact tiles
       (plan.contactTiles || []).forEach(function (ct) {
-        var cp = tileCenterPx(ct.r, ct.c);
+        var cp = fieldCenterPx(ct.r, ct.c);
         siegeAnim.fires.push({ x: cp.x + (Math.random() - 0.5) * 10, y: cp.y + (Math.random() - 0.5) * 10, life: 5.0 });
       });
     } else if (order === 'sally') {
-      spawnSallyDefenders(plan, plan.activeGates.length ? 7 : 4);
+      spawnSallyDefenders(plan, plan.activeGates.length ? 7 : 4, 'player');
     } else {
-      // Heavy defensive arrow volley
       for (var v = 0; v < Math.min(12, living.length); v++) {
-        var ts = tileCenterPx(shooters[v % shooters.length].r, shooters[v % shooters.length].c);
+        var ts = fieldCenterPx(shooters[v % shooters.length].r, shooters[v % shooters.length].c);
         var tu = living[v % living.length];
         siegeAnim.projectiles.push({
           kind: 'arrow',
           sx: ts.x, sy: ts.y,
           tx: tu.x, ty: tu.y,
-          t: 0, dur: 0.32 + Math.random() * 0.2,
+          t: 0, dur: 0.34 + Math.random() * 0.2,
           targetUnit: tu,
           dmg: 18
         });
@@ -1525,8 +1629,7 @@
 
     for (var f = 0; f < toFell && f < killOrder.length; f++) {
       var victim = killOrder[f];
-      // Fire a lethal arrow toward the victim or drop them shortly
-      var sh = tileCenterPx(shooters[f % shooters.length].r, shooters[f % shooters.length].c);
+      var sh = fieldCenterPx(shooters[f % shooters.length].r, shooters[f % shooters.length].c);
       siegeAnim.projectiles.push({
         kind: order === 'pitch' ? 'pitch' : 'arrow',
         sx: sh.x, sy: sh.y,
@@ -1542,13 +1645,101 @@
         siegeAnim.units.forEach(function (u) {
           if (u.alive) u.routing = true;
         });
-        spawnSiegeParticles(160, 160, '#ffe37a', 26, 55);
+        var kc = fieldCenterPx(4.5, 4.5);
+        spawnSiegeParticles(kc.x, kc.y, '#ffe37a', 28, 60);
       } else if (siege.outcome === 'lost') {
-        // Surviving enemies surge straight to Keep
         siegeAnim.units.forEach(function (u) {
           if (u.alive) u.targetIdx = u.path.length - 1;
         });
-        siegeAnim.fires.push({ x: 154, y: 156, life: 99 }, { x: 168, y: 164, life: 99 });
+        var kp = fieldCenterPx(4.5, 4.5);
+        siegeAnim.fires.push({ x: kp.x - 10, y: kp.y - 6, life: 99 }, { x: kp.x + 10, y: kp.y + 8, life: 99 });
+      }
+    }
+  }
+
+  function triggerOffensiveBeat(report, beatNum) {
+    if (siegeAnim.mode !== 'attack' || !siegeAnim.plan) return;
+    siegeAnim.battleBeat = beatNum;
+    var plan = siegeAnim.plan;
+    var living = siegeAnim.units.filter(function (u) { return u.alive; });
+    var shooters = plan.activeTowers.length ? plan.activeTowers : [{ r: 4, c: 4 }, { r: 5, c: 5 }];
+    var lossFrac = Math.min(0.85, (report.playerLosses || 0) / Math.max(1, report.committed || 20));
+
+    if (beatNum === 2) {
+      // Beat 2: Rams at the Gate — rival towers pour arrows & boiling pitch on our rams & soldiers
+      for (var p = 0; p < Math.min(8, living.length); p++) {
+        var src = fieldCenterPx(shooters[p % shooters.length].r, shooters[p % shooters.length].c);
+        var tgt = living[p % living.length];
+        siegeAnim.projectiles.push({
+          kind: p % 2 === 0 ? 'pitch' : 'enemy_arrow',
+          sx: src.x, sy: src.y,
+          tx: tgt.x, ty: tgt.y,
+          t: 0, dur: 0.36 + p * 0.04,
+          targetUnit: tgt,
+          dmg: p < Math.round(living.length * lossFrac * 0.45) ? 999 : 14
+        });
+      }
+      (plan.contactTiles || []).forEach(function (ct) {
+        var cp = fieldCenterPx(ct.r, ct.c);
+        spawnSiegeParticles(cp.x, cp.y, '#e8c47a', 14, 46);
+      });
+    } else if (beatNum === 3) {
+      // Beat 3: Steel in the Bailey
+      if (report.won) {
+        // Breach rival gatehouse/wall tiles into rubble and surge into the bailey!
+        (plan.contactTiles || []).forEach(function (ct) {
+          siegeAnim.breachedKeys[ct.r + ',' + ct.c] = true;
+          var bp = fieldCenterPx(ct.r, ct.c);
+          spawnSiegeParticles(bp.x, bp.y, '#d6c4a0', 18, 56);
+          siegeAnim.fires.push({ x: bp.x, y: bp.y, life: 6.5 });
+        });
+        siegeAnim.units.forEach(function (u) {
+          if (u.alive && u.kind !== 'archer') {
+            u.targetIdx = u.path.length - 1;
+          }
+        });
+        // Spawn enemy defenders inside courtyard who clash and fall
+        spawnSallyDefenders(plan, 6, 'enemy');
+        // Fell remaining player losses proportionally
+        var targetAliveWin = Math.max(4, Math.round(siegeAnim.units.length * (1 - lossFrac)));
+        var extraFell = Math.max(0, living.length - targetAliveWin);
+        for (var i = 0; i < extraFell && i < living.length; i++) {
+          if (living[i].kind !== 'ram') fellSiegeUnit(living[i]);
+        }
+      } else {
+        // Rival cavalry countercharge!
+        spawnSallyDefenders(plan, 8, 'enemy');
+        var targetAliveLoss = Math.max(3, Math.round(siegeAnim.units.length * (1 - lossFrac)));
+        var toDrop = Math.max(0, living.length - targetAliveLoss);
+        for (var j = 0; j < toDrop && j < living.length; j++) {
+          var sTile = fieldCenterPx(shooters[j % shooters.length].r, shooters[j % shooters.length].c);
+          siegeAnim.projectiles.push({
+            kind: 'enemy_arrow',
+            sx: sTile.x, sy: sTile.y,
+            tx: living[j].x, ty: living[j].y,
+            t: 0, dur: 0.25 + j * 0.04,
+            targetUnit: living[j],
+            dmg: 999
+          });
+        }
+      }
+    } else if (beatNum >= 4) {
+      // Beat 4: Capture or Repulse
+      if (report.won) {
+        // Clear remaining enemy defenders into corpses and burst golden victory sparks over the Keep
+        siegeAnim.defenders.forEach(function (df) {
+          siegeAnim.corpses.push({ x: df.x, y: df.y, kind: 'soldier', faction: 'enemy', flip: 1 });
+          spawnSiegeParticles(df.x, df.y, '#d63636', 6, 36);
+        });
+        siegeAnim.defenders = [];
+        var keepC = fieldCenterPx(4.5, 4.5);
+        spawnSiegeParticles(keepC.x, keepC.y, '#ffe67a', 34, 68);
+        spawnSiegeParticles(keepC.x, keepC.y, '#5a94e8', 18, 52);
+      } else {
+        // Player survivors withdraw back across the outer countryside
+        siegeAnim.units.forEach(function (u) {
+          if (u.alive) u.routing = true;
+        });
       }
     }
   }
@@ -1556,13 +1747,21 @@
   function updateSiegeSim(dt) {
     siegeAnim.elapsed += dt;
     var plan = siegeAnim.plan;
-    var grid = siegeAnim.stateRef ? siegeAnim.stateRef.castle.grid : null;
+    var grid = siegeAnim.grid;
     if (!plan || !grid) return;
 
+    var isAttack = siegeAnim.mode === 'attack';
     var siege = siegeAnim.siegeRef;
-    var beatProgress = siege && siege.resolved
-      ? (siege.outcome === 'lost' ? 1.0 : 0.7)
-      : Math.min(1.0, ((siege ? siege.beat : 1) + 0.35) / Math.max(1, (siege ? siege.maxBeats : 3)));
+    var beatProgress;
+    if (isAttack) {
+      beatProgress = siegeAnim.battleBeat >= 3 ? 1.0 : (siegeAnim.battleBeat === 2 ? 0.85 : 0.56);
+    } else {
+      beatProgress = siege && siege.resolved
+        ? (siege.outcome === 'lost' ? 1.0 : 0.75)
+        : Math.min(1.0, ((siege ? siege.beat : 1) + 0.45) / Math.max(1, (siege ? siege.maxBeats : 3)));
+    }
+
+    var centerPx = fieldCenterPx(4.5, 4.5);
 
     // 1. Update attacking units
     for (var i = 0; i < siegeAnim.units.length; i++) {
@@ -1574,19 +1773,21 @@
 
       var maxAllowedIdx = u.routing
         ? 0
-        : Math.min(u.targetIdx, Math.max(0, Math.round(u.targetIdx * beatProgress) + (u.kind === 'archer' ? 0 : 1)));
+        : Math.min(u.targetIdx, Math.max(1, Math.round(u.targetIdx * beatProgress) + (u.kind === 'archer' ? 0 : 1)));
       if (maxAllowedIdx > u.targetIdx) maxAllowedIdx = u.targetIdx;
 
-      var curTileR = Math.max(0, Math.min(9, Math.floor(u.y / 32)));
-      var curTileC = Math.max(0, Math.min(9, Math.floor(u.x / 32)));
-      var curCell = grid[curTileR][curTileC];
+      var yardR = Math.floor(u.y / TILE_PX) - YARD_OFFSET;
+      var yardC = Math.floor(u.x / TILE_PX) - YARD_OFFSET;
+      var inYard = yardR >= 0 && yardR < 10 && yardC >= 0 && yardC < 10;
+      var curCell = inYard ? grid[yardR][yardC] : null;
       var inMoat = curCell && curCell.type === 'moat' && !curCell.underConstruction;
       if (inMoat && Math.random() < dt * 2.5) {
         spawnSiegeParticles(u.x, u.y + 3, '#9ad7f5', 2, 16);
       }
-      var spd = u.speed * (inMoat ? 0.52 : 1.0) * (u.routing ? 1.45 : 1.0);
+      var spd = u.speed * (inMoat ? 0.55 : 1.0) * (u.routing ? 1.45 : 1.0);
 
-      var destPt = tileCenterPx(u.path[u.waypoint].r, u.path[u.waypoint].c);
+      var wp = u.path[u.waypoint] || u.path[0];
+      var destPt = fieldCenterPx(wp.r, wp.c);
       var dx = (destPt.x + u.ox) - u.x;
       var dy = (destPt.y + u.oy) - u.y;
       var dist = Math.hypot(dx, dy);
@@ -1598,9 +1799,8 @@
         if (u.routing) {
           if (u.waypoint > 0) u.waypoint--;
           else {
-            // Exited off-map
-            u.x += (u.x < 160 ? -spd : spd) * dt;
-            u.y += (u.y < 160 ? -spd : spd) * dt;
+            u.x += (u.x < centerPx.x ? -spd : spd) * dt;
+            u.y += (u.y < centerPx.y ? -spd : spd) * dt;
           }
         } else if (u.waypoint < maxAllowedIdx) {
           u.waypoint++;
@@ -1609,11 +1809,11 @@
           u.fireCd -= dt;
           if (u.fireCd <= 0) {
             if (u.kind === 'archer') {
-              u.fireCd = 1.4 + Math.random() * 1.1;
+              u.fireCd = 1.25 + Math.random() * 0.9;
               var col = plan.columns[u.colIdx];
-              var aim = col && col.blockedAt ? tileCenterPx(col.blockedAt.r, col.blockedAt.c) : { x: 160, y: 160 };
+              var aim = col && col.blockedAt ? fieldCenterPx(col.blockedAt.r, col.blockedAt.c) : centerPx;
               siegeAnim.projectiles.push({
-                kind: 'enemy_arrow',
+                kind: isAttack ? 'arrow' : 'enemy_arrow',
                 sx: u.x, sy: u.y,
                 tx: aim.x + (Math.random() - 0.5) * 14,
                 ty: aim.y + (Math.random() - 0.5) * 14,
@@ -1621,48 +1821,56 @@
                 targetUnit: null, dmg: 0
               });
             } else if (u.kind === 'ram') {
-              u.fireCd = 1.25;
+              u.fireCd = 1.15;
               var col2 = plan.columns[u.colIdx];
-              var hitPos = col2 && col2.blockedAt ? tileCenterPx(col2.blockedAt.r, col2.blockedAt.c) : { x: 160, y: 160 };
-              spawnSiegeParticles((u.x + hitPos.x) * 0.5, (u.y + hitPos.y) * 0.5, '#e8c47a', 5, 30);
+              var hitPos = col2 && col2.blockedAt ? fieldCenterPx(col2.blockedAt.r, col2.blockedAt.c) : centerPx;
+              spawnSiegeParticles((u.x + hitPos.x) * 0.5, (u.y + hitPos.y) * 0.5, '#e8c47a', 6, 34);
             } else {
-              // Soldier/Knight melee clash spark at wall
-              u.fireCd = 0.9 + Math.random() * 0.8;
-              spawnSiegeParticles(u.x, u.y - 3, '#fff0b3', 2, 22);
+              u.fireCd = 0.85 + Math.random() * 0.7;
+              spawnSiegeParticles(u.x, u.y - 3, '#fff0b3', 3, 24);
             }
           }
         }
       }
     }
 
-    // 2. Continuous defensive tower & keep arrow fire while siege active
+    // 2. Continuous fortress tower/keep arrow fire against advancing attackers
+    var fortressFallen = isAttack
+      ? (siegeAnim.battleReport && siegeAnim.battleReport.won && siegeAnim.battleBeat >= 4)
+      : (siege && siege.resolved && siege.outcome === 'lost');
+
     siegeAnim.towerCooldown -= dt;
-    if (siegeAnim.towerCooldown <= 0 && !(siege && siege.resolved && siege.outcome === 'lost')) {
-      siegeAnim.towerCooldown = Math.max(0.28, 0.72 - plan.activeTowers.length * 0.08);
+    if (siegeAnim.towerCooldown <= 0 && !fortressFallen) {
+      siegeAnim.towerCooldown = Math.max(0.28, 0.70 - plan.activeTowers.length * 0.07);
       var targets = siegeAnim.units.filter(function (u) { return u.alive && u.delay <= 0 && !u.routing; });
       if (targets.length) {
         var towers = plan.activeTowers.length ? plan.activeTowers : [{ r: 4, c: 4 }, { r: 5, c: 5 }];
         var tTile = towers[Math.floor(Math.random() * towers.length)];
-        var origin = tileCenterPx(tTile.r, tTile.c);
+        var origin = fieldCenterPx(tTile.r, tTile.c);
         var chosen = targets[Math.floor(Math.random() * targets.length)];
-        // Ambient arrows chip HP; only fell unit if living count exceeds target floor
-        var livingNow = targets.length;
-        var minKeep = siege && siege.resolved && siege.outcome === 'won'
-          ? 0
-          : Math.max(4, Math.round(siegeAnim.units.length * (siege.strength / Math.max(1, siege.initialStrength)) * 0.82));
+
+        var minKeep;
+        if (isAttack) {
+          var lFrac = Math.min(0.75, (siegeAnim.battleReport.playerLosses || 0) / Math.max(1, siegeAnim.battleReport.committed || 20));
+          minKeep = Math.max(5, Math.round(siegeAnim.units.length * (1 - lFrac * 0.65)));
+        } else {
+          minKeep = siege && siege.resolved && siege.outcome === 'won'
+            ? 0
+            : Math.max(4, Math.round(siegeAnim.units.length * (siege.strength / Math.max(1, siege.initialStrength)) * 0.82));
+        }
         siegeAnim.projectiles.push({
-          kind: 'arrow',
+          kind: isAttack ? 'enemy_arrow' : 'arrow',
           sx: origin.x, sy: origin.y,
           tx: chosen.x, ty: chosen.y,
-          t: 0, dur: 0.34,
+          t: 0, dur: 0.36,
           targetUnit: chosen,
-          dmg: livingNow > minKeep ? 14 : 4,
-          nonLethal: livingNow <= minKeep
+          dmg: targets.length > minKeep ? 14 : 4,
+          nonLethal: targets.length <= minKeep
         });
       }
     }
 
-    // 3. Sallying defenders
+    // 3. Sallying / Courtyard Defenders
     for (var d = siegeAnim.defenders.length - 1; d >= 0; d--) {
       var def = siegeAnim.defenders[d];
       def.life -= dt;
@@ -1673,7 +1881,7 @@
       }
       var nearest = null;
       var bestD = 9999;
-      if (def.life > 1.2) {
+      if (def.life > 1.0) {
         for (var ui = 0; ui < siegeAnim.units.length; ui++) {
           var eu = siegeAnim.units[ui];
           if (!eu.alive || eu.routing) continue;
@@ -1686,14 +1894,24 @@
       var ddx = tx - def.x;
       var ddy = ty - def.y;
       var ddist = Math.hypot(ddx, ddy);
-      if (ddist > 4) {
+      if (ddist > 5) {
         def.x += (ddx / ddist) * Math.min(ddist, def.speed * dt);
         def.y += (ddy / ddist) * Math.min(ddist, def.speed * dt);
       } else if (nearest) {
         spawnSiegeParticles((def.x + nearest.x) * 0.5, (def.y + nearest.y) * 0.5, '#fff4b8', 4, 34);
-        nearest.hitFlash = 0.25;
-        nearest.hp -= 40 * dt;
-        if (nearest.hp <= 0) fellSiegeUnit(nearest);
+        if (isAttack && siegeAnim.battleReport && siegeAnim.battleReport.won) {
+          // Player knights overwhelm enemy garrison defenders in the bailey
+          def.hp -= 46 * dt;
+          if (def.hp <= 0) {
+            siegeAnim.corpses.push({ x: def.x, y: def.y, kind: 'soldier', faction: 'enemy', flip: 1 });
+            spawnSiegeParticles(def.x, def.y, '#d63636', 7, 36);
+            siegeAnim.defenders.splice(d, 1);
+          }
+        } else {
+          nearest.hitFlash = 0.25;
+          nearest.hp -= 38 * dt;
+          if (nearest.hp <= 0) fellSiegeUnit(nearest);
+        }
       }
     }
 
@@ -1722,7 +1940,7 @@
       }
     }
 
-    // 5. Particles & Fire patches
+    // 5. Particles & Fires
     for (var k = siegeAnim.particles.length - 1; k >= 0; k--) {
       var pt = siegeAnim.particles[k];
       pt.x += pt.vx * dt;
@@ -1740,25 +1958,22 @@
     var x = Math.round(u.x);
     var y = Math.round(u.y + Math.sin(u.animPhase) * (u.kind === 'ram' ? 0.5 : 1.1));
     var flash = u.hitFlash > 0;
-    var tunic = flash ? '#ffffff' : (u.crusade ? '#e8e0cc' : '#a82228');
-    var trim = flash ? '#ffffff' : (u.crusade ? '#c42424' : '#e0b24a');
+    var tunic = flash ? '#ffffff' : (u.faction === 'player' ? '#2c60b8' : (u.faction === 'crusade' ? '#e8e0cc' : '#a82228'));
+    var trim = flash ? '#ffffff' : (u.faction === 'player' ? '#f2cc62' : (u.faction === 'crusade' ? '#c42424' : '#e0b24a'));
+    var plume = u.faction === 'player' ? '#f2cc62' : '#e03636';
 
-    // Ground shadow
     ctx.fillStyle = 'rgba(0,0,0,0.42)';
     ctx.fillRect(x - 4, y + 3, 8, 3);
 
     if (u.kind === 'ram') {
-      // Wheeled wooden siege ram
       ctx.fillStyle = '#3b2514';
       ctx.fillRect(x - 9, y - 5, 18, 9);
       ctx.fillStyle = '#754c28';
       ctx.fillRect(x - 8, y - 4, 16, 7);
-      ctx.fillStyle = '#9c6c3b';
+      ctx.fillStyle = u.faction === 'player' ? '#3668ba' : '#9c6c3b';
       ctx.fillRect(x - 8, y - 4, 16, 2);
-      // Iron ram head
       ctx.fillStyle = '#cfd6e0';
       ctx.fillRect(x - 3, y - 7, 6, 3);
-      // Wheels
       ctx.fillStyle = '#1d140e';
       ctx.fillRect(x - 10, y - 3, 2, 3);
       ctx.fillRect(x + 8, y - 3, 2, 3);
@@ -1768,129 +1983,275 @@
     }
 
     if (u.kind === 'knight') {
-      // Armored Knight with plume, plate & kite shield
-      ctx.fillStyle = flash ? '#ffffff' : '#9aa4b2'; // plate legs & body
+      ctx.fillStyle = flash ? '#ffffff' : '#9aa4b2';
       ctx.fillRect(x - 3, y - 3, 6, 6);
-      ctx.fillStyle = tunic; // surcoat
+      ctx.fillStyle = tunic;
       ctx.fillRect(x - 2, y - 2, 4, 4);
-      ctx.fillStyle = flash ? '#ffffff' : '#d8e0ea'; // helm
+      ctx.fillStyle = flash ? '#ffffff' : '#d8e0ea';
       ctx.fillRect(x - 2, y - 6, 4, 3);
-      ctx.fillStyle = '#e03636'; // plume
+      ctx.fillStyle = plume;
       ctx.fillRect(x - 1, y - 8, 3, 2);
-      ctx.fillStyle = trim; // shield
+      ctx.fillStyle = trim;
       ctx.fillRect(x - 5, y - 3, 3, 5);
-      ctx.fillStyle = '#e6eef5'; // lance/sword
+      ctx.fillStyle = '#e6eef5';
       ctx.fillRect(x + 3, y - 7, 1, 8);
       return;
     }
 
     if (u.kind === 'archer') {
-      // Hooded Archer with curved bow
-      ctx.fillStyle = flash ? '#ffffff' : '#3a4a2c'; // cloak
+      ctx.fillStyle = flash ? '#ffffff' : (u.faction === 'player' ? '#244b7a' : '#3a4a2c');
       ctx.fillRect(x - 2, y - 2, 4, 5);
-      ctx.fillStyle = tunic; // hood
+      ctx.fillStyle = tunic;
       ctx.fillRect(x - 2, y - 5, 4, 3);
-      ctx.fillStyle = '#f2c9a0'; // face
+      ctx.fillStyle = '#f2c9a0';
       ctx.fillRect(x - 1, y - 4, 2, 2);
-      ctx.fillStyle = '#c89b54'; // bow
+      ctx.fillStyle = '#c89b54';
       ctx.fillRect(x + 2, y - 5, 1, 6);
       ctx.fillRect(x + 3, y - 4, 1, 4);
       return;
     }
 
-    // Foot Soldier (kettle helm, tunic, shield, spear)
+    // Foot Soldier
     ctx.fillStyle = tunic;
     ctx.fillRect(x - 2, y - 2, 4, 5);
-    ctx.fillStyle = flash ? '#ffffff' : '#8e96a3'; // kettle helm
+    ctx.fillStyle = flash ? '#ffffff' : '#8e96a3';
     ctx.fillRect(x - 3, y - 5, 6, 2);
-    ctx.fillStyle = '#f0c79e'; // face
+    ctx.fillStyle = '#f0c79e';
     ctx.fillRect(x - 1, y - 3, 2, 1);
-    ctx.fillStyle = trim; // buckler
+    ctx.fillStyle = trim;
     ctx.fillRect(x - 4, y - 2, 2, 4);
-    ctx.fillStyle = '#d6dce6'; // spear
+    ctx.fillStyle = '#d6dce6';
     ctx.fillRect(x + 2, y - 7, 1, 9);
+  }
+
+  function drawSiegeCamp(ctx, camp, attackerFaction) {
+    var tx = Math.round(camp.x);
+    var ty = Math.round(camp.y);
+    var tentMain = attackerFaction === 'player' ? '#2b59a8' : (attackerFaction === 'crusade' ? '#e6dec8' : '#8f2226');
+    var tentStripe = attackerFaction === 'player' ? '#ecc75b' : (attackerFaction === 'crusade' ? '#bf2424' : '#d6a442');
+
+    // Medieval pavilion tent
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.fillRect(tx - 11, ty + 4, 22, 5);
+    ctx.fillStyle = tentMain;
+    ctx.fillRect(tx - 10, ty - 4, 20, 10);
+    ctx.fillStyle = tentStripe;
+    ctx.fillRect(tx - 4, ty - 4, 8, 10);
+    // Pointed roof
+    ctx.fillStyle = tentMain;
+    ctx.fillRect(tx - 8, ty - 7, 16, 3);
+    ctx.fillRect(tx - 5, ty - 10, 10, 3);
+    ctx.fillRect(tx - 2, ty - 12, 4, 2);
+    // Tent entrance shadow
+    ctx.fillStyle = '#1b1412';
+    ctx.fillRect(tx - 2, ty, 4, 6);
+
+    // Waving war banner next to tent
+    var bx = Math.round(camp.bx);
+    var by = Math.round(camp.by);
+    var wave = Math.round(Math.sin(siegeAnim.elapsed * 6 + bx) * 1.4);
+    ctx.fillStyle = '#5c3c22';
+    ctx.fillRect(bx, by - 14, 2, 18);
+    ctx.fillStyle = tentMain;
+    ctx.fillRect(bx + 2, by - 13, 10, 6);
+    ctx.fillStyle = tentStripe;
+    ctx.fillRect(bx + 4, by - 11 + (wave > 0 ? 1 : 0), 6, 2);
+
+    // Tiny flickering campfire
+    var flk = Math.sin(siegeAnim.elapsed * 16 + tx) > 0 ? 1 : 0;
+    ctx.fillStyle = '#402c1b';
+    ctx.fillRect(tx + 12, ty + 3, 5, 3);
+    ctx.fillStyle = '#f27824';
+    ctx.fillRect(tx + 13, ty + 1 - flk, 3, 3);
+    ctx.fillStyle = '#ffe57a';
+    ctx.fillRect(tx + 14, ty + 1, 1, 2);
+  }
+
+  function drawCountrysideScenery(ctx, item) {
+    var x = item.c * TILE_PX + 16;
+    var y = item.r * TILE_PX + 16;
+    if (item.kind === 'rock') {
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.fillRect(x - 6, y + 3, 12, 4);
+      ctx.fillStyle = '#666c75';
+      ctx.fillRect(x - 6, y - 2, 12, 6);
+      ctx.fillStyle = '#8b939e';
+      ctx.fillRect(x - 4, y - 4, 8, 4);
+      return;
+    }
+    // Pixel-art medieval pine/oak tree
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(x - 6, y + 5, 13, 4);
+    ctx.fillStyle = '#4f331c';
+    ctx.fillRect(x - 2, y + 1, 4, 6);
+    ctx.fillStyle = '#1f4222';
+    ctx.fillRect(x - 8, y - 4, 16, 7);
+    ctx.fillStyle = '#2d5c2f';
+    ctx.fillRect(x - 6, y - 9, 12, 7);
+    ctx.fillStyle = '#457a41';
+    ctx.fillRect(x - 4, y - 12, 8, 4);
+  }
+
+  function drawKeepBanner(ctx, ownerIsPlayer) {
+    var cx = (4 + YARD_OFFSET) * TILE_PX + 32;
+    var cy = (4 + YARD_OFFSET) * TILE_PX + 4;
+    var wave = Math.round(Math.sin(siegeAnim.elapsed * 6) * 1.2);
+    ctx.fillStyle = '#382515';
+    ctx.fillRect(cx - 1, cy - 16, 2, 18);
+    ctx.fillStyle = ownerIsPlayer ? '#2b59a8' : '#9c1f24';
+    ctx.fillRect(cx + 1, cy - 15, 13, 8);
+    ctx.fillStyle = '#f2cc62';
+    ctx.fillRect(cx + 4, cy - 13 + (wave > 0 ? 1 : 0), 7, 3);
   }
 
   function drawSiegeFrame() {
     var ctx = siegeAnim.ctx;
-    var state = siegeAnim.stateRef;
+    var grid = siegeAnim.grid;
     var plan = siegeAnim.plan;
-    if (!ctx || !state || !plan) return;
-    var grid = state.castle.grid;
+    if (!ctx || !grid || !plan) return;
+
+    var isAttack = siegeAnim.mode === 'attack';
+    var attackerFaction = isAttack ? 'player' : (siegeAnim.siegeRef && siegeAnim.siegeRef.isCrusade ? 'crusade' : 'enemy');
+    var grassImg = getSiegeTileImg('./assets/tiles/grass.png');
+    var grassAltImg = getSiegeTileImg('./assets/tiles/grass_alt.png');
+    var rubbleImg = getSiegeTileImg('./assets/tiles/rubble.png');
 
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#26361f';
-    ctx.fillRect(0, 0, 320, 320);
+    ctx.fillStyle = '#24351c';
+    ctx.fillRect(0, 0, CANVAS_PX, CANVAS_PX);
 
-    // 1. Castle 10x10 tiles
-    for (var r = 0; r < KC.Castle.GRID_SIZE; r++) {
-      for (var c = 0; c < KC.Castle.GRID_SIZE; c++) {
-        var src = getTileSpritePath(grid, r, c);
-        var img = getSiegeTileImg(src);
-        if (img.complete && img.naturalWidth > 0) {
-          ctx.drawImage(img, c * 32, r * 32, 32, 32);
+    // 1. Outer 14x14 countryside ring + dirt approach roads
+    for (var fr = 0; fr < FIELD_TILES; fr++) {
+      for (var fc = 0; fc < FIELD_TILES; fc++) {
+        var inYard = fr >= YARD_OFFSET && fr < YARD_OFFSET + 10 && fc >= YARD_OFFSET && fc < YARD_OFFSET + 10;
+        if (inYard) continue;
+        var gImg = ((fr + fc) % 3 === 0) ? grassAltImg : grassImg;
+        if (gImg.complete && gImg.naturalWidth > 0) {
+          ctx.drawImage(gImg, fc * TILE_PX, fr * TILE_PX, TILE_PX, TILE_PX);
         } else {
-          ctx.fillStyle = '#3c522f';
-          ctx.fillRect(c * 32, r * 32, 32, 32);
+          ctx.fillStyle = ((fr + fc) % 2 === 0) ? '#2f4524' : '#293e20';
+          ctx.fillRect(fc * TILE_PX, fr * TILE_PX, TILE_PX, TILE_PX);
         }
-        var cell = grid[r][c];
-        if (cell.underConstruction && cell.type !== 'keep') {
-          var scImg = getSiegeTileImg('./assets/tiles/scaffold_overlay.png');
-          if (scImg.complete && scImg.naturalWidth > 0) {
-            ctx.drawImage(scImg, c * 32, r * 32, 32, 32);
-          }
-        }
-        // Subtle moat shimmer
-        if (cell.type === 'moat' && !cell.underConstruction) {
-          var wave = Math.floor((siegeAnim.elapsed * 3 + r + c) % 4);
-          ctx.fillStyle = 'rgba(175, 224, 248, 0.35)';
-          ctx.fillRect(c * 32 + 4 + wave * 4, r * 32 + 10, 8, 2);
-          ctx.fillRect(c * 32 + 14 - wave * 3, r * 32 + 22, 9, 2);
+        // Subtle darker countryside vignette outside castle perimeter
+        ctx.fillStyle = 'rgba(14, 22, 12, 0.24)';
+        ctx.fillRect(fc * TILE_PX, fr * TILE_PX, TILE_PX, TILE_PX);
+
+        if (siegeAnim.roadTiles[fr + ',' + fc]) {
+          ctx.fillStyle = 'rgba(128, 98, 64, 0.58)';
+          ctx.fillRect(fc * TILE_PX + 5, fr * TILE_PX + 2, 22, 28);
+          ctx.fillStyle = 'rgba(92, 68, 42, 0.55)';
+          ctx.fillRect(fc * TILE_PX + 8, fr * TILE_PX + 8, 5, 4);
+          ctx.fillRect(fc * TILE_PX + 17, fr * TILE_PX + 18, 6, 4);
         }
       }
     }
 
-    // 2. Central 2x2 Keep
-    var keepImg = getSiegeTileImg('./assets/tiles/keep_' + siegeAnim.keepTier + '.png');
-    if (keepImg.complete && keepImg.naturalWidth > 0) {
-      ctx.drawImage(keepImg, 4 * 32, 4 * 32, 64, 64);
+    // 2. Subtle border delineating the 10x10 Castle Yard perimeter inside the 14x14 battlefield
+    ctx.strokeStyle = 'rgba(218, 184, 102, 0.32)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(YARD_OFFSET * TILE_PX + 0.5, YARD_OFFSET * TILE_PX + 0.5, 10 * TILE_PX - 1, 10 * TILE_PX - 1);
+
+    // 3. Central 10x10 Castle tiles (offset by +2, +2)
+    for (var r = 0; r < KC.Castle.GRID_SIZE; r++) {
+      for (var c = 0; c < KC.Castle.GRID_SIZE; c++) {
+        var px = (c + YARD_OFFSET) * TILE_PX;
+        var py = (r + YARD_OFFSET) * TILE_PX;
+        var cell = grid[r][c];
+        var breached = !!siegeAnim.breachedKeys[r + ',' + c];
+        var img = breached ? rubbleImg : getSiegeTileImg(getTileSpritePath(grid, r, c));
+        if (img.complete && img.naturalWidth > 0) {
+          ctx.drawImage(img, px, py, TILE_PX, TILE_PX);
+        } else {
+          ctx.fillStyle = (cell.type === 'wall' || cell.type === 'tower' || cell.type === 'gatehouse') ? '#7d838c' : (cell.type === 'moat' ? '#2c688a' : '#3c522f');
+          ctx.fillRect(px, py, TILE_PX, TILE_PX);
+          if (cell.type === 'wall' || cell.type === 'tower' || cell.type === 'gatehouse') {
+            ctx.fillStyle = '#555a63';
+            ctx.fillRect(px + 2, py + 2, TILE_PX - 4, TILE_PX - 4);
+            ctx.fillStyle = '#9aa1ab';
+            ctx.fillRect(px + 4, py + 4, TILE_PX - 8, 6);
+          }
+        }
+        if (!breached && cell.underConstruction && cell.type !== 'keep') {
+          var scImg = getSiegeTileImg('./assets/tiles/scaffold_overlay.png');
+          if (scImg.complete && scImg.naturalWidth > 0) {
+            ctx.drawImage(scImg, px, py, TILE_PX, TILE_PX);
+          }
+        }
+        if (!breached && cell.type === 'moat' && !cell.underConstruction) {
+          var wave = Math.floor((siegeAnim.elapsed * 3 + r + c) % 4);
+          ctx.fillStyle = 'rgba(175, 224, 248, 0.35)';
+          ctx.fillRect(px + 4 + wave * 4, py + 10, 8, 2);
+          ctx.fillRect(px + 14 - wave * 3, py + 22, 9, 2);
+        }
+      }
     }
 
-    // 3. Subtle assault route highlight & wall impact markers
-    ctx.fillStyle = 'rgba(210, 56, 46, 0.16)';
+    // 4. Central 2x2 Keep + Ownership Banner
+    var keepImg = getSiegeTileImg('./assets/tiles/keep_' + siegeAnim.keepTier + '.png');
+    var kPx = (4 + YARD_OFFSET) * TILE_PX;
+    var kPy = (4 + YARD_OFFSET) * TILE_PX;
+    if (keepImg.complete && keepImg.naturalWidth > 0) {
+      ctx.drawImage(keepImg, kPx, kPy, 64, 64);
+    } else {
+      var kFallback = getSiegeTileImg('./assets/tiles/keep_1.png');
+      if (kFallback.complete && kFallback.naturalWidth > 0) {
+        ctx.drawImage(kFallback, kPx, kPy, 64, 64);
+      } else {
+        ctx.fillStyle = '#6f7580';
+        ctx.fillRect(kPx + 4, kPy + 4, 56, 56);
+        ctx.fillStyle = '#9aa1ad';
+        ctx.fillRect(kPx + 10, kPy + 10, 44, 44);
+      }
+    }
+    var keepOwnedByPlayer = !isAttack
+      ? !(siegeAnim.siegeRef && siegeAnim.siegeRef.resolved && siegeAnim.siegeRef.outcome === 'lost')
+      : !!(siegeAnim.battleReport && siegeAnim.battleReport.won && siegeAnim.battleBeat >= 4);
+    drawKeepBanner(ctx, keepOwnedByPlayer);
+
+    // 5. Countryside trees, boulders & siege camps
+    for (var si = 0; si < siegeAnim.scenery.length; si++) {
+      drawCountrysideScenery(ctx, siegeAnim.scenery[si]);
+    }
+    for (var ci0 = 0; ci0 < siegeAnim.camps.length; ci0++) {
+      drawSiegeCamp(ctx, siegeAnim.camps[ci0], attackerFaction);
+    }
+
+    // 6. Assault route tint & wall impact highlights
+    ctx.fillStyle = isAttack ? 'rgba(62, 126, 218, 0.14)' : 'rgba(210, 56, 46, 0.15)';
     plan.columns.forEach(function (col) {
       var stop = col.blockedAt ? col.blockedAt.pathIndex : col.path.length - 1;
       for (var i = 0; i <= stop && i < col.path.length; i++) {
-        ctx.fillRect(col.path[i].c * 32 + 2, col.path[i].r * 32 + 2, 28, 28);
+        ctx.fillRect((col.path[i].c + YARD_OFFSET) * TILE_PX + 2, (col.path[i].r + YARD_OFFSET) * TILE_PX + 2, 28, 28);
       }
     });
     var pulse = 0.45 + 0.4 * Math.sin(siegeAnim.elapsed * 7);
     ctx.strokeStyle = 'rgba(255, 184, 72, ' + pulse.toFixed(2) + ')';
     ctx.lineWidth = 2;
     (plan.contactTiles || []).forEach(function (ct) {
-      ctx.strokeRect(ct.c * 32 + 1, ct.r * 32 + 1, 30, 30);
+      if (!siegeAnim.breachedKeys[ct.r + ',' + ct.c]) {
+        ctx.strokeRect((ct.c + YARD_OFFSET) * TILE_PX + 1, (ct.r + YARD_OFFSET) * TILE_PX + 1, 30, 30);
+      }
     });
 
-    // 4. Active tower glow
-    ctx.strokeStyle = 'rgba(255, 232, 118, 0.55)';
+    ctx.strokeStyle = isAttack ? 'rgba(255, 124, 112, 0.55)' : 'rgba(255, 232, 118, 0.55)';
     plan.activeTowers.forEach(function (tw) {
-      ctx.strokeRect(tw.c * 32 + 2, tw.r * 32 + 2, 28, 28);
+      ctx.strokeRect((tw.c + YARD_OFFSET) * TILE_PX + 2, (tw.r + YARD_OFFSET) * TILE_PX + 2, 28, 28);
     });
 
-    // 5. Fallen Corpses
+    // 7. Fallen Corpses
     for (var ci = 0; ci < siegeAnim.corpses.length; ci++) {
       var cp = siegeAnim.corpses[ci];
       var cx = Math.round(cp.x);
       var cy = Math.round(cp.y);
       ctx.fillStyle = 'rgba(130, 18, 22, 0.65)';
       ctx.fillRect(cx - 4, cy + 1, 9, 4);
-      ctx.fillStyle = cp.crusade ? '#c8bfa8' : '#7a191e';
+      ctx.fillStyle = cp.faction === 'player' ? '#244b8f' : (cp.faction === 'crusade' ? '#c8bfa8' : '#7a191e');
       ctx.fillRect(cx - 4, cy, 7, 3);
       ctx.fillStyle = '#8b93a0';
       ctx.fillRect(cx + (cp.flip > 0 ? 3 : -5), cy, 2, 2);
     }
 
-    // 6. Fire / Boiling Pitch pools
+    // 8. Fires / Boiling Pitch pools
     for (var fi = 0; fi < siegeAnim.fires.length; fi++) {
       var f = siegeAnim.fires[fi];
       var flk = Math.sin(siegeAnim.elapsed * 18 + fi) * 2;
@@ -1900,35 +2261,35 @@
       ctx.fillRect(Math.round(f.x - 3), Math.round(f.y - 5 + flk * 0.5), 6, 5);
     }
 
-    // 7. Attacking Units (sorted by Y for clean depth)
+    // 9. Attacking Units (sorted by Y)
     var sorted = siegeAnim.units.filter(function (u) { return u.alive && u.delay <= 0; });
     sorted.sort(function (a, b) { return a.y - b.y; });
     for (var ui = 0; ui < sorted.length; ui++) {
       drawPixelUnit(ctx, sorted[ui]);
     }
 
-    // 8. Sallying Royal Defenders (cobalt blue & gold)
+    // 10. Sallying Defenders (blue-and-gold when defending, crimson-and-gold when enemy countercharges)
     for (var di = 0; di < siegeAnim.defenders.length; di++) {
       var df = siegeAnim.defenders[di];
       var dx = Math.round(df.x);
       var dy = Math.round(df.y + Math.sin(df.phase) * 1.2);
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.fillRect(dx - 4, dy + 3, 8, 3);
-      ctx.fillStyle = '#2d5fb3'; // royal cobalt cloak
+      ctx.fillStyle = df.faction === 'player' ? '#2d5fb3' : '#a82228';
       ctx.fillRect(dx - 3, dy - 3, 6, 6);
-      ctx.fillStyle = '#f2cc66'; // gold crest & shield
+      ctx.fillStyle = df.faction === 'player' ? '#f2cc66' : '#e0b24a';
       ctx.fillRect(dx - 5, dy - 3, 3, 5);
-      ctx.fillStyle = '#e8eef5'; // steel helm & blade
+      ctx.fillStyle = '#e8eef5';
       ctx.fillRect(dx - 2, dy - 6, 4, 3);
       ctx.fillRect(dx + 3, dy - 7, 1, 7);
     }
 
-    // 9. Projectiles (golden defender arrows, enemy arrows, pitch fireballs)
+    // 11. Projectiles
     for (var pi = 0; pi < siegeAnim.projectiles.length; pi++) {
       var pr = siegeAnim.projectiles[pi];
       var t = Math.min(1, pr.t);
       var px = pr.sx + (pr.tx - pr.sx) * t;
-      var arc = Math.sin(t * Math.PI) * (pr.kind === 'pitch' ? 24 : 14);
+      var arc = Math.sin(t * Math.PI) * (pr.kind === 'pitch' ? 26 : 16);
       var py = pr.sy + (pr.ty - pr.sy) * t - arc;
       if (pr.kind === 'pitch') {
         ctx.fillStyle = '#ff6a1a';
@@ -1946,7 +2307,7 @@
       }
     }
 
-    // 10. Particles
+    // 12. Particles
     for (var ki = 0; ki < siegeAnim.particles.length; ki++) {
       var pt = siegeAnim.particles[ki];
       ctx.fillStyle = pt.color;
@@ -1964,10 +2325,43 @@
     updateSiegeSim(dt);
     drawSiegeFrame();
 
-    // Update live fallen count label smoothly
     var fallenEl = $('siege-fallen-count');
     if (fallenEl) fallenEl.textContent = String(siegeAnim.corpses.length);
 
+    siegeAnim.rafId = requestAnimationFrame(siegeAnimLoop);
+  }
+
+  function mountBattleSiegeCanvas(report, rivalGrid, rivalPlan, keepTier, beatNum) {
+    var canvas = $('battle-canvas');
+    if (!canvas) return;
+    var env = buildBattlefieldScenery(rivalPlan);
+    siegeAnim.mode = 'attack';
+    siegeAnim.key = 'ATK|' + report.targetName + '|' + report.committed + '|' + (report.won ? 'W' : 'L');
+    siegeAnim.canvas = canvas;
+    siegeAnim.ctx = canvas.getContext('2d');
+    siegeAnim.grid = rivalGrid;
+    siegeAnim.plan = rivalPlan;
+    siegeAnim.keepTier = keepTier;
+    siegeAnim.siegeRef = null;
+    siegeAnim.battleReport = report;
+    siegeAnim.battleBeat = beatNum || 1;
+    siegeAnim.breachedKeys = {};
+    siegeAnim.camps = env.camps;
+    siegeAnim.scenery = env.scenery;
+    siegeAnim.roadTiles = env.roadTiles;
+    siegeAnim.units = initSiegeUnits(rivalPlan, 'player');
+    siegeAnim.defenders = [];
+    siegeAnim.projectiles = [];
+    siegeAnim.particles = [];
+    siegeAnim.corpses = [];
+    siegeAnim.fires = [];
+    siegeAnim.elapsed = 0;
+    siegeAnim.towerCooldown = 0.35;
+
+    stopSiegeCanvas();
+    siegeAnim.lastTs = 0;
+    if ($('siege-fallen-count')) $('siege-fallen-count').textContent = '0';
+    drawSiegeFrame();
     siegeAnim.rafId = requestAnimationFrame(siegeAnimLoop);
   }
 
@@ -1975,22 +2369,29 @@
     var canvas = $('siege-canvas');
     if (!canvas) return;
     var plan = siege.plan || KC.Castle.computeSiegePlan(state.castle.grid, siege.isCrusade);
-    var siegeKey = [siege.attackerName, siege.initialStrength, siege.isDrill ? 'D' : 'R', state.turn].join('|');
+    var siegeKey = ['DEF', siege.attackerName, siege.initialStrength, siege.isDrill ? 'D' : 'R', state.turn].join('|');
 
-    var isNewSiege = (siegeAnim.key !== siegeKey);
+    var isNewSiege = (siegeAnim.key !== siegeKey || siegeAnim.mode !== 'defend');
+    siegeAnim.mode = 'defend';
     siegeAnim.canvas = canvas;
     siegeAnim.ctx = canvas.getContext('2d');
-    siegeAnim.stateRef = state;
+    siegeAnim.grid = state.castle.grid;
     siegeAnim.siegeRef = siege;
+    siegeAnim.battleReport = null;
     siegeAnim.plan = plan;
     siegeAnim.keepTier = analysis.keepTier;
 
     if (isNewSiege) {
+      var env = buildBattlefieldScenery(plan);
       siegeAnim.key = siegeKey;
       siegeAnim.lastBeat = siege.beat;
       siegeAnim.lastOrder = siege.lastOrder || null;
       siegeAnim.lastResolved = !!siege.resolved;
-      siegeAnim.units = initSiegeUnits(plan, siege);
+      siegeAnim.breachedKeys = {};
+      siegeAnim.camps = env.camps;
+      siegeAnim.scenery = env.scenery;
+      siegeAnim.roadTiles = env.roadTiles;
+      siegeAnim.units = initSiegeUnits(plan, siege.isCrusade ? 'crusade' : 'enemy');
       siegeAnim.defenders = [];
       siegeAnim.projectiles = [];
       siegeAnim.particles = [];
@@ -2007,6 +2408,7 @@
 
     stopSiegeCanvas();
     siegeAnim.lastTs = 0;
+    if ($('siege-fallen-count')) $('siege-fallen-count').textContent = String(siegeAnim.corpses.length);
     drawSiegeFrame();
     siegeAnim.rafId = requestAnimationFrame(siegeAnimLoop);
   }
@@ -2020,12 +2422,14 @@
     $('siege-title').textContent = prefix + ' — Beat ' + Math.min(s.beat, s.maxBeats) + '/' + s.maxBeats;
 
     var strPct = Math.round((s.strength / Math.max(1, s.initialStrength)) * 100);
+    var siegeKeyPreview = ['DEF', s.attackerName, s.initialStrength, s.isDrill ? 'D' : 'R', state.turn].join('|');
+    var initialFallen = (siegeAnim.mode === 'defend' && siegeAnim.key === siegeKeyPreview) ? siegeAnim.corpses.length : 0;
     var battleCanvasHtml =
       '<div class="siege-mini-wrap">' +
-        '<canvas id="siege-canvas" class="siege-canvas pixel-art" width="320" height="320"></canvas>' +
+        '<canvas id="siege-canvas" class="siege-canvas pixel-art" width="448" height="448"></canvas>' +
         '<div class="siege-mini-legend">' +
           '<span>⚔ Soldiers · 🛡 Knights · 🏹 Archers</span>' +
-          '<span>☠ Fallen: <strong id="siege-fallen-count">' + siegeAnim.corpses.length + '</strong></span>' +
+          '<span>☠ Fallen: <strong id="siege-fallen-count">' + initialFallen + '</strong></span>' +
           (plan.activeTowers.length ? '<span>🟨 ' + plan.activeTowers.length + ' Tower(s)</span>' : '') +
           (plan.exposedColumns > 0 ? '<span style="color:#ff8f7a">⚠ ' + plan.exposedColumns + ' Open Gap(s)!</span>' : '<span style="color:#9ce070">✓ Walls Sealed</span>') +
         '</div>' +
@@ -2061,7 +2465,7 @@
     $('siege-body').innerHTML = '<div class="siege-grid-layout">' + battleCanvasHtml + rightCol + '</div>';
     $('siege-foot').innerHTML = s.resolved
       ? '<button type="button" class="btn btn-gold" id="btn-siege-done">Return to Castle Yard</button>'
-      : '<span style="font-size:0.86rem;color:#c5bba5;">Watch your 10×10 fortress fight live! Choose your command for Beat ' + s.beat + '.</span>';
+      : '<span style="font-size:0.86rem;color:#c5bba5;">Watch your 14×14 battlefield siege live! Choose your command for Beat ' + s.beat + '.</span>';
 
     $('siege-body').querySelectorAll('[data-sorder]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -2143,6 +2547,7 @@
     }
     if ($('btn-cheat-godmode')) $('btn-cheat-godmode').textContent = 'God Mode: ' + (state.godMode ? 'ON' : 'OFF');
     if ($('btn-cheat-reveal')) $('btn-cheat-reveal').textContent = 'Reveal Flags/Intents: ' + (state.revealIntents ? 'ON' : 'OFF');
+    if ($('btn-cheat-reveal-hints')) $('btn-cheat-reveal-hints').textContent = 'Reveal Choice Hints & Chains: ' + (state.revealHints ? 'ON' : 'OFF');
     if ($('btn-cheat-vixen-dep')) $('btn-cheat-vixen-dep').textContent = 'Hag/Vixen Departed: ' + (f.vixenDeparted ? 'YES' : 'NO');
     if ($('btn-cheat-vixen-unmask')) $('btn-cheat-vixen-unmask').textContent = 'Vixen Unmasked: ' + (f.vixen_unmasked ? 'YES' : 'NO');
     if ($('btn-cheat-bastard-def')) $('btn-cheat-bastard-def').textContent = 'Bastard Defected: ' + (f.bastardDefected ? 'YES' : 'NO');
@@ -2290,20 +2695,13 @@
       $('input-seed').value = KC.RNG.randomSeedCode();
       KC.Audio.play('click');
     });
-    $('mode-toggle').querySelectorAll('[data-mode]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        newReignFolklore = b.getAttribute('data-mode') === 'folklore';
-        KC.Audio.play('click');
-        renderNewReignOptions();
-      });
-    });
     $('btn-launch-reign').addEventListener('click', function () {
       KC.Audio.unlock();
       KC.Game.startNewReign({
         rulerName: $('input-ruler-name').value,
         houseId: newReignHouse,
         difficultyId: newReignDiff,
-        folkloreMode: newReignFolklore,
+        folkloreMode: true,
         seed: $('input-seed').value
       });
       closeModals();

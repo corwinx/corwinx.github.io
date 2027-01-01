@@ -4,9 +4,12 @@
   var KC = global.KC = global.KC || {};
 
   var RULER_NAMES = [
-    'Edward', 'Eleanor', 'Robert', 'Matilda', 'Aldric', 'Margaret',
-    'Geoffrey', 'Beatrice', 'Hugh', 'Isabella', 'Stephen', 'Aveline',
-    'Godfrey', 'Philippa', 'Baldwin', 'Hawise', 'Richard', 'Joan'
+    'Corwin', 'Edward', 'Robert', 'Aldric', 'Geoffrey', 'Hugh',
+    'Stephen', 'Godfrey', 'Baldwin', 'Richard', 'Cedric', 'Alaric',
+    'Wulfric', 'Osric', 'Oswin', 'Edric', 'Gareth', 'Rowan',
+    'Tristan', 'Percival', 'Leofric', 'Edmund', 'William', 'Henry',
+    'Walter', 'Simon', 'Roger', 'Raymond', 'Ranulf', 'Theobald',
+    'Malcolm', 'Duncan', 'Alistair', 'Fulk', 'Giles', 'Bramwell'
   ];
 
   var HOUSES = {
@@ -56,7 +59,7 @@
     steward: {
       id: 'steward',
       name: 'Steward',
-      desc: 'Forgiving economy, gentler winters, slower rivals.',
+      desc: 'Forgiving economy, gentler winters, full choice amounts & chain tags shown.',
       startMult: 1.18,
       winterFoodMult: 1.22,
       aiAggression: 0.72,
@@ -67,7 +70,7 @@
     lord: {
       id: 'lord',
       name: 'Lord',
-      desc: 'Balanced classic feudal struggle (6–9 year campaign).',
+      desc: 'Balanced classic struggle. Choices show +/- direction only; chain tags hidden.',
       startMult: 1.0,
       winterFoodMult: 1.40,
       aiAggression: 1.0,
@@ -78,7 +81,7 @@
     iron: {
       id: 'iron',
       name: 'Iron Crown',
-      desc: 'Brutal winters, ruthless rivals, relentless Papal scrutiny.',
+      desc: 'Brutal winters & ruthless rivals. All choice reward hints & chain tags hidden.',
       startMult: 0.86,
       winterFoodMult: 1.62,
       aiAggression: 1.32,

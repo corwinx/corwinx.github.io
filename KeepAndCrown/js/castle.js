@@ -713,6 +713,66 @@
     };
   }
 
+  // Procedurally builds a 10x10 rival fortress matching a province's garrison & specialization
+  function buildRivalCastleGrid(garrison, spec) {
+    var grid = createInitialGrid();
+    var g = Number(garrison) || 35;
+    var keepTier = g >= 74 ? 3 : (g >= 48 ? 2 : 1);
+    for (var kr = 4; kr <= 5; kr++) {
+      for (var kc = 4; kc <= 5; kc++) {
+        grid[kr][kc].keepTier = keepTier;
+        grid[kr][kc].targetTier = keepTier;
+      }
+    }
+
+    // Clear initial granary so we can lay out rival courtyard cleanly
+    grid[6][4] = makeCell('grass');
+
+    // Outer curtain wall ring at rows/cols 2..7
+    var ring = [2, 7];
+    for (var c = 2; c <= 7; c++) {
+      grid[2][c] = makeCell('wall');
+      grid[7][c] = makeCell('wall');
+    }
+    for (var r = 3; r <= 6; r++) {
+      grid[r][2] = makeCell('wall');
+      grid[r][7] = makeCell('wall');
+    }
+
+    // Gatehouses on Northern & Western faces (facing player assault columns)
+    grid[2][5] = makeCell('gatehouse');
+    if (g >= 42) grid[4][2] = makeCell('gatehouse');
+
+    // Corner towers based on garrison & stone/iron wealth
+    grid[2][2] = makeCell('tower');
+    grid[2][7] = makeCell('tower');
+    if (g >= 40 || spec === 'quarry' || spec === 'iron') {
+      grid[7][2] = makeCell('tower');
+      grid[7][7] = makeCell('tower');
+    }
+
+    // Exterior moat along approaches for stronger or river/port strongholds
+    if (g >= 56 || spec === 'port' || spec === 'farmland') {
+      for (var mc = 2; mc <= 7; mc++) {
+        if (mc !== 5) grid[1][mc] = makeCell('moat');
+      }
+    }
+    if (g >= 68 || spec === 'quarry') {
+      for (var mr = 2; mr <= 7; mr++) {
+        if (mr !== 4) grid[mr][1] = makeCell('moat');
+      }
+    }
+
+    // Courtyard buildings reflecting specialization
+    grid[3][3] = makeCell((spec === 'iron' || spec === 'quarry') ? 'barracks' : 'granary');
+    grid[6][6] = makeCell((spec === 'farmland' || spec === 'abbey') ? 'granary' : 'barracks');
+    if (g >= 52) {
+      grid[6][3] = makeCell('barracks');
+    }
+
+    return grid;
+  }
+
   KC.Castle = {
     GRID_SIZE: GRID_SIZE,
     STRUCTURES: STRUCTURES,
@@ -729,6 +789,7 @@
     instantFinishAll: instantFinishAll,
     setKeepTier: setKeepTier,
     applySiegeDamage: applySiegeDamage,
-    computeSiegePlan: computeSiegePlan
+    computeSiegePlan: computeSiegePlan,
+    buildRivalCastleGrid: buildRivalCastleGrid
   };
 })(window);

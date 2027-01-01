@@ -204,7 +204,21 @@
         return true;
       }
 
-      // Victory 2: The Iron Usurper
+      // Victory 2: The Concord of Crowns (Diplomatic Victory)
+      var livingRivals = state.provinces.filter(function (p) { return p.owner !== 'player'; });
+      var allRivalsFriendly = livingRivals.length >= 1 && livingRivals.every(function (p) { return p.relation > 50; });
+      if (allRivalsFriendly && state.meters.favor >= 70 && !state.papal.excommunicated && analysis.keepTier >= 2) {
+        finishGame(
+          state,
+          'victory_diplomatic',
+          'The Concord of Crowns',
+          'Every remaining border lord has sworn friendship above all grievance, the Papal State blesses your just stewardship, and your stone stronghold secures a lasting peace across the realm.',
+          null
+        );
+        return true;
+      }
+
+      // Victory 3: The Iron Usurper
       if (playerProvs >= 5 && analysis.keepTier >= 3 && state.papal.everExcommunicated && state.papal.crusadeDefeated) {
         finishGame(
           state,
@@ -757,6 +771,11 @@
       : KC.State.clamp(0.38 + (1 - effectiveRatio) * 0.35, 0.32, 0.72);
     var playerLosses = Math.min(troops, Math.max(1, Math.round(troops * playerLossRate) + winterExtraLoss));
 
+    var enemyGarrisonStart = prov.garrison;
+    var rivalGrid = KC.Castle.buildRivalCastleGrid(enemyGarrisonStart, prov.spec);
+    var rivalPlan = KC.Castle.computeSiegePlan(rivalGrid, troops >= 55);
+    var rivalKeepTier = (rivalGrid[4] && rivalGrid[4][4] && rivalGrid[4][4].keepTier) ? rivalGrid[4][4].keepTier : 1;
+
     var enemyLosses = won
       ? prov.garrison
       : Math.min(prov.garrison - 4, Math.max(3, Math.round(prov.garrison * KC.State.clamp(effectiveRatio * 0.58, 0.18, 0.62))));
@@ -812,6 +831,12 @@
     state.lastBattleReport = {
       targetName: prov.name,
       lordName: prov.lordName,
+      provId: prov.id,
+      provSpec: prov.spec,
+      enemyGarrisonStart: enemyGarrisonStart,
+      rivalKeepTier: rivalKeepTier,
+      rivalGrid: rivalGrid,
+      rivalPlan: rivalPlan,
       won: won,
       committed: troops,
       playerLosses: playerLosses,
@@ -1558,6 +1583,10 @@
       case 'reveal':
         state.revealIntents = !state.revealIntents;
         msg = 'Hidden Event Flags, Relationships & Rival Intents ' + (state.revealIntents ? 'REVEALED' : 'hidden') + '.';
+        break;
+      case 'reveal_hints':
+        state.revealHints = !state.revealHints;
+        msg = 'Choice Reward Amounts & Chain Tags ' + (state.revealHints ? 'REVEALED (overrides difficulty)' : 'set to difficulty default') + '.';
         break;
       case 'godmode':
         state.godMode = !state.godMode;
