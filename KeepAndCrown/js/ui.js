@@ -985,13 +985,17 @@
 
     renderToolInfoCard(state);
 
-    // Manpower slider
+    // Manpower slider (soldiers who campaigned this season cannot become builders until next turn)
+    var lockedTroops = KC.Game.getLockedCampaignTroops ? KC.Game.getLockedCampaignTroops(state) : 0;
+    var maxBuilders = KC.Game.getMaxBuilders ? KC.Game.getMaxBuilders(state) : Math.max(0, state.manpower.total);
     $('mp-builders').textContent = state.manpower.builders;
     $('mp-garrison').textContent = state.manpower.garrison;
     var slider = $('mp-slider');
-    slider.max = Math.max(0, state.manpower.total);
-    slider.value = state.manpower.builders;
-    $('mp-cap-note').textContent = 'Total: ' + state.manpower.total + ' / ' + analysis.manpowerCap + ' Cap';
+    slider.max = maxBuilders;
+    slider.value = Math.min(state.manpower.builders, maxBuilders);
+    slider.disabled = maxBuilders <= 0;
+    $('mp-cap-note').textContent = 'Total: ' + state.manpower.total + ' / ' + analysis.manpowerCap + ' Cap' +
+      (lockedTroops > 0 ? ' · ⚔ ' + lockedTroops + ' fought this season (locked from builder duty)' : '');
     $('btn-recruit-castle').textContent = 'Recruit +10 (' + KC.Game.getRecruitCost(state) + 'g)';
 
     // Architecture Breakdown

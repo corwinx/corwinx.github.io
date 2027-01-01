@@ -239,12 +239,13 @@
     hag:      'The Hag of the Causeway',
     vixen:    'Lady of Whispers',
     bastard:  'Young Sellsword',
-    diplomat: 'Foreign Envoy'
+    diplomat: 'Royal Diplomat'
   };
 
   var PORTRAIT_PATHS = {
     peasant:  './assets/portrait_peasant.png',
     noble:    './assets/portrait_noble.png',
+    noble_f:  './assets/portrait_noble_f.png',
     bishop:   './assets/portrait_bishop.png',
     merchant: './assets/portrait_merchant.png',
     mason:    './assets/portrait_mason.png',
@@ -255,6 +256,10 @@
     bastard:  './assets/portrait_bastard.png',
     diplomat: './assets/portrait_diplomat.png'
   };
+
+  function isFemaleNobleName(name) {
+    return /^(Baroness|Lady|Countess|Duchess)\b/i.test(String(name || '').trim());
+  }
 
   function generateWorld(rng, difficultyId) {
     var diff = DIFFICULTIES[difficultyId] || DIFFICULTIES.lord;
@@ -327,11 +332,13 @@
 
     var courtiers = {};
     Object.keys(COURTIER_NAMES).forEach(function (role) {
+      var pickedName = rng.pick(COURTIER_NAMES[role]);
+      var isFemNoble = role === 'noble' && isFemaleNobleName(pickedName);
       courtiers[role] = {
         role: role,
-        title: COURTIER_ROLES[role],
-        name: rng.pick(COURTIER_NAMES[role]),
-        portrait: PORTRAIT_PATHS[role],
+        title: isFemNoble ? 'Crown Baroness' : COURTIER_ROLES[role],
+        name: pickedName,
+        portrait: isFemNoble ? PORTRAIT_PATHS.noble_f : PORTRAIT_PATHS[role],
         memory: {}
       };
     });
@@ -351,6 +358,7 @@
     PROVINCE_SLOTS: PROVINCE_SLOTS,
     PERSONALITIES: PERSONALITIES,
     PORTRAIT_PATHS: PORTRAIT_PATHS,
+    isFemaleNobleName: isFemaleNobleName,
     generateWorld: generateWorld
   };
 })(window);

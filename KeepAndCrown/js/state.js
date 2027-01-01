@@ -109,7 +109,8 @@
       turnActions: {
         mapUsed: false,
         papalUsed: false,
-        lastUndo: null
+        lastUndo: null,
+        campaignedTroops: 0
       },
       activeSiege: null,
       lastBattleReport: null,
@@ -169,11 +170,21 @@
     raw.manpower.builders = clamp(safeInt(raw.manpower.builders, 0), 0, raw.manpower.total);
     raw.manpower.garrison = raw.manpower.total - raw.manpower.builders;
 
+    if (!raw.turnActions || typeof raw.turnActions !== 'object') {
+      raw.turnActions = { mapUsed: false, papalUsed: false, lastUndo: null, campaignedTroops: 0 };
+    } else {
+      raw.turnActions.campaignedTroops = clamp(safeInt(raw.turnActions.campaignedTroops, 0), 0, raw.manpower.garrison);
+    }
+
     raw.meters.morale = clamp(safeInt(raw.meters.morale, 50), 0, 100);
     raw.meters.loyalty = clamp(safeInt(raw.meters.loyalty, 50), 0, 100);
     raw.meters.favor = clamp(safeInt(raw.meters.favor, 50), 0, 100);
 
     if (raw.courtiers && typeof raw.courtiers === 'object') {
+      if (raw.courtiers.noble && KC.WorldData && KC.WorldData.isFemaleNobleName && KC.WorldData.isFemaleNobleName(raw.courtiers.noble.name)) {
+        raw.courtiers.noble.portrait = './assets/portrait_noble_f.png';
+        if (raw.courtiers.noble.title === 'Crown Baron') raw.courtiers.noble.title = 'Crown Baroness';
+      }
       if (!raw.courtiers.hag) {
         raw.courtiers.hag = {
           role: 'hag',
@@ -204,11 +215,13 @@
       if (!raw.courtiers.diplomat) {
         raw.courtiers.diplomat = {
           role: 'diplomat',
-          title: 'Foreign Envoy',
+          title: 'Royal Diplomat',
           name: 'Herald Reynard',
           portrait: './assets/portrait_diplomat.png',
           memory: {}
         };
+      } else if (raw.courtiers.diplomat.title === 'Foreign Envoy') {
+        raw.courtiers.diplomat.title = 'Royal Diplomat';
       }
     }
     return raw;

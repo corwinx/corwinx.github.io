@@ -1432,6 +1432,9 @@
     {
       id: 'chain_heiress_2a',
       role: 'noble',
+      portraitOverride: './assets/portrait_noble_f.png',
+      speakerNameOverride: 'Baroness Eleanor of Westmarch',
+      speakerTitleOverride: 'Heiress of Westmarch',
       chain: 'heiress_inheritance',
       stage: 2,
       title: 'The Cousin Raises Sellswords (II)',
@@ -1457,6 +1460,9 @@
     {
       id: 'chain_heiress_3a',
       role: 'noble',
+      portraitOverride: './assets/portrait_noble_f.png',
+      speakerNameOverride: 'Baroness Eleanor of Westmarch',
+      speakerTitleOverride: 'Baroness of Westmarch',
       chain: 'heiress_inheritance',
       stage: 3,
       title: 'Oath of the Staunch Banneret (III)',
@@ -3343,7 +3349,7 @@
     },
 
     // =========================================================================
-    // NEW PETITIONER: THE DIPLOMAT (4 Dynamic Map Rival Envoys + 2 Foreign/Papal)
+    // NEW PETITIONER: THE ROYAL DIPLOMAT (Singular Envoy Relaying Foreign & Rival Offers)
     // =========================================================================
     {
       id: 'diplomat_trade_truce',
@@ -3354,7 +3360,7 @@
       text: function (state, courtier) {
         var riv = getScenarioRival(state, 'diplomat_rival_id');
         var lord = riv ? (riv.lordName + ' of ' + riv.name) : 'a neighboring march lord';
-        return courtier.name + ' unrolls a wax-sealed parchment bearing the arms of ' + lord + '. "My liege has no wish to bleed both our marches this year, Your Grace. Sign a three-season border truce and open the river toll-gates, and wagons of timber and silver shall roll cleanly between our keeps."';
+        return courtier.name + ' returns from the border road and unrolls a wax-sealed letter from ' + lord + '. "I met with their stewards at the ford, Your Grace. They have no wish to bleed both marches this year—sign a three-season border truce and open the river toll-gates, and wagons of timber and silver will roll cleanly between our keeps."';
       },
       choices: [
         {
@@ -3363,17 +3369,17 @@
           reaction: 'good',
           effects: { gold: 75, timber: 22 },
           rivalEffect: { mode: 'truce', turns: 3, relationDelta: 16, targetKey: 'diplomat_rival_id' },
-          outcome: 'Wax seals meet upon the oak table. Within the week, timber barges glide down the border river under white truce-pennants, swelling your stores and quieting the march.',
-          log: 'Signed a three-season truce and timber compact with a neighboring rival’s diplomat.'
+          outcome: 'Your diplomat rides back with the sealed treaty. Within the week, timber barges glide down the border river under white truce-pennants, swelling your stores and quieting the march.',
+          log: 'Your Royal Diplomat sealed a three-season truce and timber compact with a neighboring realm.'
         },
         {
-          label: 'Demand a Heavy Toll Fee Before Signing',
+          label: 'Instruct Him to Demand a Heavy Toll Fee First',
           hints: ['+120 Gold', '-10 Rival Relation', '+4 Loyalty'],
           reaction: 'warn',
           effects: { gold: 120, loyalty: 4 },
           rivalEffect: { mode: 'relation', delta: -10, targetKey: 'diplomat_rival_id' },
-          outcome: 'The envoy’s smile turns frosty as he counts out 120 Gold in toll-silver, departing without signing a lasting truce.',
-          log: 'Extracted 120 Gold in border tolls from a rival diplomat without granting a truce.'
+          outcome: 'Your diplomat drives a hard bargain at the border ford, returning with 120 Gold in toll-silver—though the neighboring lord refuses to sign a lasting truce.',
+          log: 'Your Royal Diplomat extracted 120 Gold in border tolls without granting a truce.'
         },
         {
           label: 'Reject Parley — Keep Your Swords Sharp for Conquest',
@@ -3381,8 +3387,8 @@
           reaction: 'neutral',
           effects: { manpower: 8, loyalty: 5 },
           rivalEffect: { mode: 'relation', delta: -14, targetKey: 'diplomat_rival_id' },
-          outcome: 'You return the scroll unsealed. Your war-eager knights cheer as the diplomat rides swiftly back across the border.',
-          log: 'Rejected a rival diplomat’s truce offer to keep conquest open.'
+          outcome: 'You hand the scroll back unsealed. Your war-eager knights cheer as your diplomat dispatches your cold refusal across the border.',
+          log: 'Refused a border truce offer relayed by your Royal Diplomat.'
         }
       ]
     },
@@ -3395,36 +3401,36 @@
       text: function (state, courtier) {
         var riv = getScenarioRival(state, 'diplomat_rival_id');
         var lord = riv ? (riv.lordName + ' of ' + riv.name) : 'a rival border lord';
-        return courtier.name + ' bows with icy formality on behalf of ' + lord + '. "My master’s banners are already mustered along the river ridge. Send 95 Gold as traditional march-tribute before sunset, and you shall enjoy peace for three seasons—refuse, and our outriders will test your curtain walls!"';
+        return courtier.name + ' hurries into the hall carrying a grim ultimatum sent by ' + lord + '. "Their banners are already mustered along the river ridge, Your Grace. They demand 95 Gold as traditional march-tribute before sunset in exchange for three seasons of peace—or their outriders will test our curtain walls!"';
       },
       choices: [
         {
-          label: 'Defy the Threat — "Tell Your Master to Meet Our Arrows!"',
+          label: 'Defy the Threat — "Tell Them to Meet Our Arrows!"',
           hints: ['+9 Loyalty', '+6 Morale', '-20 Rival Relation', '?Captain Alerts Watch'],
           reaction: 'good',
           effects: { loyalty: 9, morale: 6 },
           rivalEffect: { mode: 'relation', delta: -20, targetKey: 'diplomat_rival_id' },
           queueSecondary: { id: 'cross_captain_diplomat_alert', delayMin: 1, delayMax: 1 },
-          outcome: 'Your hall erupts in iron-gauntleted applause. The envoy snaps his scroll shut and gallops back toward the ridge while your Captain rushes to inspect the battlements.',
-          log: 'Defied a rival diplomat’s tribute ultimatum; your court rallied behind your resolve.'
+          outcome: 'Your hall erupts in iron-gauntleted applause. Your diplomat nods gravely and sends word of your defiance to the ridge while your Captain rushes to inspect the battlements.',
+          log: 'Defied a border tribute ultimatum relayed by your Royal Diplomat; your court rallied behind your resolve.'
         },
         {
-          label: 'Pay 95 Gold to Buy Peace & 3-Season Truce',
+          label: 'Send 95 Gold to Buy Peace & a 3-Season Truce',
           hints: ['-95 Gold', '-6 Loyalty', '+18 Rival Relation', '3-Season Truce'],
           reaction: 'warn',
           effects: { gold: -95, loyalty: -6 },
           rivalEffect: { mode: 'truce', turns: 3, relationDelta: 18, targetKey: 'diplomat_rival_id' },
-          outcome: 'Your barons scowl as silver chests leave the gate, yet enemy banners withdraw peacefully from the ridge for three full seasons.',
-          log: 'Paid 95 Gold tribute through a foreign diplomat to secure a three-season truce.'
+          outcome: 'Your barons scowl as your diplomat escorts the silver chests out the gate, yet enemy banners withdraw peacefully from the ridge for three full seasons.',
+          log: 'Dispatched 95 Gold tribute via your Royal Diplomat to secure a three-season truce.'
         },
         {
-          label: 'Offer Surplus Grain Instead of Gold',
+          label: 'Have Him Offer Surplus Grain Instead of Gold',
           hints: ['-70 Food', '+10 Rival Relation', '2-Season Truce'],
           reaction: 'neutral',
           effects: { food: -70 },
           rivalEffect: { mode: 'truce', turns: 2, relationDelta: 10, targetKey: 'diplomat_rival_id' },
-          outcome: 'The shrewd envoy accepts seventy sacks of barley to feed his master’s horses, sealing a two-season pause along the march.',
-          log: 'Appeased a threatening rival diplomat with 70 Food for a two-season truce.'
+          outcome: 'Your shrewd diplomat convinces the rival’s quartermaster to accept seventy sacks of barley for their warhorses, securing a two-season pause along the march.',
+          log: 'Appeased a threatening border lord with 70 Food negotiated by your Royal Diplomat.'
         }
       ]
     },
@@ -3437,17 +3443,17 @@
       text: function (state, courtier) {
         var riv = getScenarioRival(state, 'diplomat_rival_id');
         var lord = riv ? (riv.lordName + ' of ' + riv.name) : 'a rival house';
-        return courtier.name + ' leans in beneath the tapestries with a coded letter from ' + lord + '. "Neither of us profits while third-party raiders fatten on the marches. Pledge a quiet pact today: we share border intelligence to weaken another rival’s watch, and leave each other’s hamlets untouched."';
+        return courtier.name + ' leans in beneath the tapestries with a coded letter slipped to him by ' + lord + '’s chamberlain. "They propose a quiet understanding, Your Grace: share border ciphers to weaken a third rival’s watch, and our two houses leave each other’s hamlets untouched."';
       },
       choices: [
         {
-          label: 'Accept the Secret Border Pact',
+          label: 'Authorize the Secret Border Pact',
           hints: ['-35 Gold', 'Weakens Rival (-14 Gar)', '+16 Rival Relation', '3-Season Truce'],
           reaction: 'good',
           effects: { gold: -35, weakenRival: 14 },
           rivalEffect: { mode: 'truce', turns: 3, relationDelta: 16, targetKey: 'diplomat_rival_id' },
-          outcome: 'Maps and patrol ciphers change hands by candlelight; joint outriders cripple a neighboring garrison while peace settles over your shared border.',
-          log: 'Struck a secret intelligence pact through a rival diplomat, weakening a third border garrison.'
+          outcome: 'Your diplomat exchanges maps and patrol ciphers by candlelight; joint outriders cripple a neighboring garrison while peace settles over your shared border.',
+          log: 'Your Royal Diplomat brokered a secret intelligence pact, weakening a third border garrison.'
         },
         {
           label: 'Expose the Double-Dealing to the Papal State & Barons',
@@ -3455,8 +3461,8 @@
           reaction: 'good',
           effects: { favor: 10, loyalty: 7 },
           rivalEffect: { mode: 'relation', delta: -16, targetKey: 'diplomat_rival_id' },
-          outcome: 'You read the secret letter aloud before the court and Papal clerks; your integrity shines even as the envoy storms from the hall.',
-          log: 'Publicly exposed a rival diplomat’s backroom scheme, winning Papal and noble praise.'
+          outcome: 'You read the coded letter aloud before the court and Papal clerks; your integrity shines even as furious riders carry the news back across the border.',
+          log: 'Publicly exposed a rival house’s backroom scheme brought by your Royal Diplomat.'
         }
       ]
     },
@@ -3469,7 +3475,7 @@
       text: function (state, courtier) {
         var riv = getScenarioRival(state, 'diplomat_rival_id');
         var lord = riv ? (riv.lordName + ' of ' + riv.name) : 'a bordering lord';
-        return courtier.name + ' arrives under white flag from ' + lord + ' with a parchment roll of fourteen border skirmishers captured in fog along the river. "Sixty Gold returns every man hale with his mail—or they winter in my master’s dungeon."';
+        return courtier.name + ' returns from parley under white flag with a parchment roll from ' + lord + ' listing fourteen of your border skirmishers captured in river fog. "They ask sixty Gold to return every man hale with his mail—otherwise they winter in irons."';
       },
       choices: [
         {
@@ -3478,8 +3484,8 @@
           reaction: 'good',
           effects: { gold: -60, manpower: 14, morale: 8 },
           rivalEffect: { mode: 'relation', delta: 10, targetKey: 'diplomat_rival_id' },
-          outcome: 'Fourteen battered, grateful soldiers march back through your gatehouse to cheering wives and comrades.',
-          log: 'Ransomed fourteen captured march soldiers through a rival diplomat.'
+          outcome: 'Your diplomat delivers the ransom at dawn; fourteen battered, grateful soldiers march back through your gatehouse to cheering wives and comrades.',
+          log: 'Your Royal Diplomat ransomed fourteen captured march soldiers safely home.'
         },
         {
           label: 'Seize Border Tolls & Threaten Reprisals Until Released',
@@ -3487,8 +3493,8 @@
           reaction: 'warn',
           effects: { gold: 45, manpower: 6, loyalty: 4 },
           rivalEffect: { mode: 'relation', delta: -15, targetKey: 'diplomat_rival_id' },
-          outcome: 'Your hard-eyed threat forces the rival to release half the captives immediately and leaves 45 Gold of seized toll-goods in your hands, though border fury rises.',
-          log: 'Used stern border reprisals against a rival diplomat to recover half your captives.'
+          outcome: 'Your diplomat’s ice-cold ultimatum forces the rival to release half the captives immediately and leaves 45 Gold of seized toll-goods in your hands, though border fury rises.',
+          log: 'Used stern border reprisals via your Royal Diplomat to recover half your captives.'
         }
       ]
     },
@@ -3496,9 +3502,9 @@
       id: 'diplomat_overseas_mercenaries',
       role: 'diplomat',
       minTurn: 3,
-      title: 'Envoy of the Count of Flanders',
+      title: 'Dispatches From the Count of Flanders',
       text: function (state, courtier) {
-        return 'Bearing the black-lion tabard of Flanders, ' + courtier.name + ' presents a sealed overseas charter. "Flemish towns hunger for borderland grain after storms flooded our polders. Ship us 80 Food, and the Count shall send seasoned crossbowmen and dressed stone from Ghent—or bright gold florins."';
+        return courtier.name + ' presents a salt-stained charter bearing the black-lion seal of Flanders. "The Flemish factors at the coast sent this through me, Your Grace. Storms flooded their polders and their towns hunger for grain—ship 80 Food, and the Count will send seasoned crossbowmen and dressed stone from Ghent, or bright gold florins."';
       },
       choices: [
         {
@@ -3506,8 +3512,8 @@
           hints: ['-80 Food', '+16 Manpower', '+34 Stone', '+5 Loyalty'],
           reaction: 'good',
           effects: { food: -80, manpower: 16, stone: 34, loyalty: 5 },
-          outcome: 'Flemish cogs unload sixteen disciplined pavise crossbowmen and thirty-four heavy blocks of dressed Ghent stone at the river quay.',
-          log: 'Traded grain with the Flemish diplomat for seasoned crossbowmen and cut stone.'
+          outcome: 'Your diplomat arranges the quay shipment; Flemish cogs unload sixteen disciplined pavise crossbowmen and thirty-four heavy blocks of dressed Ghent stone.',
+          log: 'Your Royal Diplomat traded grain with Flanders for seasoned crossbowmen and cut stone.'
         },
         {
           label: 'Sell the Grain for 140 Gold Florins',
@@ -3515,15 +3521,15 @@
           reaction: 'good',
           effects: { food: -80, gold: 140, morale: 4 },
           outcome: 'Heavy Flemish florins clink into your strongbox before the tide turns.',
-          log: 'Sold 80 Food to the Count of Flanders’s envoy for 140 Gold.'
+          log: 'Sold 80 Food to Flanders for 140 Gold through your Royal Diplomat.'
         },
         {
           label: 'Keep Your Granaries Sealed for Your Own People',
           hints: ['+6 Morale'],
           reaction: 'neutral',
           effects: { morale: 6 },
-          outcome: 'Townsfolk cheer as you keep every bushel stacked safely inside your granaries.',
-          log: 'Declined the Flemish grain envoy to guard domestic food stores.'
+          outcome: 'Townsfolk cheer as your diplomat sends polite regrets overseas and keeps every bushel safely inside your granaries.',
+          log: 'Declined the Flemish grain trade relayed by your Royal Diplomat.'
         }
       ]
     },
@@ -3531,9 +3537,9 @@
       id: 'diplomat_papal_nuncio',
       role: 'diplomat',
       minTurn: 4,
-      title: 'Nuncio of the Papal State',
+      title: 'A Gold-Bullated Dispatch From the Papal State',
       text: function (state, courtier) {
-        return 'Clad in scarlet-trimmed cobalt, ' + courtier.name + ' arrives directly from the Papal State with a gold-bullated parchment. "His Holiness seeks noble patrons to endow a coastal pilgrims’ hospice—yet discreet secular charters are also quietly available to generous sovereigns."';
+        return courtier.name + ' lays a gold-bullated parchment from the Papal State upon your oak table. "I spoke at length with the Pope’s couriers, Your Grace. His Holiness seeks noble patrons to endow a coastal pilgrims’ hospice—though my contacts hint a quiet secular toll-rebate could be negotiated instead, at the risk of Papal displeasure."';
       },
       choices: [
         {
@@ -3541,16 +3547,16 @@
           hints: ['-75 Gold', '-18 Stone', '+18 Favor', '+6 Morale'],
           reaction: 'good',
           effects: { gold: -75, stone: -18, favor: 18, morale: 6 },
-          outcome: 'The Nuncio blesses your banners before the entire court and dispatches glowing praise straight to the Pope.',
-          log: 'Endowed a Papal State pilgrims’ hospice, earning high favor with the Pope.'
+          outcome: 'Your diplomat seals the endowment charter; Papal couriers bless your banners before the entire court and carry glowing praise straight to the Pope.',
+          log: 'Endowed a Papal State pilgrims’ hospice through your Royal Diplomat, earning high Papal favor.'
         },
         {
           label: 'Negotiate a Secular Church-Toll Rebate Instead',
           hints: ['+125 Gold', '-10 Favor', '+5 Loyalty'],
           reaction: 'warn',
           effects: { gold: 125, favor: -10, loyalty: 5 },
-          outcome: 'After tense haggling behind closed doors, you retain 125 Gold in church-road tolls while the Nuncio departs with a tight-lipped frown.',
-          log: 'Kept 125 Gold in church tolls despite the Papal State Nuncio’s displeasure.'
+          outcome: 'After tense back-channel haggling by your diplomat, you retain 125 Gold in church-road tolls while the Papal couriers depart with tight-lipped frowns.',
+          log: 'Kept 125 Gold in church tolls through back-channel diplomacy despite Papal displeasure.'
         }
       ]
     },
@@ -4424,14 +4430,20 @@
     var body = typeof ev.text === 'function' ? ev.text(state, courtier) : ev.text;
     var prelude = typeof ev.preludeText === 'function' ? ev.preludeText(state, hagCourtier) : (ev.preludeText || null);
 
-    var speakerTitle = courtier.title;
+    var speakerName = ev.speakerNameOverride || courtier.name;
+    var speakerTitle = ev.speakerTitleOverride || courtier.title;
+    var portrait = ev.portraitOverride || courtier.portrait;
+
     if (ev.role === 'bastard') {
       if (state.flags.bastard_status === 'acknowledged') speakerTitle = 'Acknowledged Royal Son';
       else if (state.flags.bastard_status === 'secret') speakerTitle = 'Secret Royal Son';
       else if (state.flags.bastard_status === 'rejected' || ev.id === 'chain_bastard_3_claimant') speakerTitle = 'Scorned Claimant';
-    } else if (ev.role === 'diplomat' && ev.requiresRival) {
-      var dipRiv = getScenarioRival(state, 'diplomat_rival_id');
-      if (dipRiv) speakerTitle = 'Envoy of ' + dipRiv.name;
+    } else if (ev.role === 'diplomat') {
+      // The diplomat is always one singular Royal Diplomat relaying messages on others' behalf
+      speakerTitle = courtier.title || 'Royal Diplomat';
+    } else if (ev.role === 'noble' && !ev.portraitOverride && KC.WorldData && KC.WorldData.isFemaleNobleName && KC.WorldData.isFemaleNobleName(speakerName)) {
+      portrait = './assets/portrait_noble_f.png';
+      if (speakerTitle === 'Crown Baron') speakerTitle = 'Crown Baroness';
     }
 
     return {
@@ -4441,9 +4453,9 @@
       folklore: !!ev.folklore,
       chain: ev.chain || null,
       stage: ev.stage || 1,
-      speakerName: courtier.name,
+      speakerName: speakerName,
       speakerTitle: speakerTitle,
-      portrait: courtier.portrait,
+      portrait: portrait,
       dramaticReveal: ev.dramaticReveal || null,
       preludeTitle: ev.preludeTitle || null,
       preludeText: prelude,

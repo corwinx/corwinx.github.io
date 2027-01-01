@@ -459,10 +459,21 @@
     emit('state', state);
   }
 
+  function getLockedCampaignTroops(state) {
+    if (!state || !state.turnActions) return 0;
+    return KC.State.clamp(Math.round(state.turnActions.campaignedTroops || 0), 0, state.manpower.total);
+  }
+
+  function getMaxBuilders(state) {
+    if (!state) return 0;
+    return Math.max(0, state.manpower.total - getLockedCampaignTroops(state));
+  }
+
   function setBuilderCount(val) {
     var state = currentState;
     if (!state || state.status !== 'playing') return;
-    var b = KC.State.clamp(Math.round(val), 0, state.manpower.total);
+    var maxB = getMaxBuilders(state);
+    var b = KC.State.clamp(Math.round(val), 0, maxB);
     state.manpower.builders = b;
     state.manpower.garrison = state.manpower.total - b;
     KC.State.saveGame(state);
@@ -781,6 +792,14 @@
       : Math.min(prov.garrison - 4, Math.max(3, Math.round(prov.garrison * KC.State.clamp(effectiveRatio * 0.58, 0.18, 0.62))));
 
     applyDeltas(state, { manpower: -playerLosses });
+
+    // Soldiers who marched to fight this season cannot be reassigned as builders until next turn
+    var survivingSoldiers = Math.max(0, troops - playerLosses);
+    if (!state.turnActions) state.turnActions = { mapUsed: false, papalUsed: false, lastUndo: null, campaignedTroops: 0 };
+    state.turnActions.campaignedTroops = Math.min(
+      state.manpower.garrison,
+      (state.turnActions.campaignedTroops || 0) + survivingSoldiers
+    );
 
     var spoils = { gold: 0, food: 0, stone: 0 };
     if (won) {
@@ -1494,7 +1513,7 @@
     if (state.seasonIndex === 0) {
       state.year++;
     }
-    state.turnActions = { mapUsed: false, papalUsed: false, lastUndo: null };
+    state.turnActions = { mapUsed: false, papalUsed: false, lastUndo: null, campaignedTroops: 0 };
     state.lastSummary = summary;
 
     // 10. Check Win/Loss before drawing next season's petitions
@@ -1693,6 +1712,8 @@
     allPetitionsResolved: allPetitionsResolved,
     setTaxRate: setTaxRate,
     toggleWinterBraziers: toggleWinterBraziers,
+    getLockedCampaignTroops: getLockedCampaignTroops,
+    getMaxBuilders: getMaxBuilders,
     setBuilderCount: setBuilderCount,
     recruitLevy: recruitLevy,
     actOnTile: actOnTile,
